@@ -8,6 +8,7 @@ const SIZES = {
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
   xl: 'sm:max-w-4xl',
+  '2xl': 'sm:max-w-5xl',
 };
 
 const FOCUSABLE_SELECTOR = [
@@ -29,11 +30,13 @@ export default function Modal({
   size = 'md',
   closeOnBackdrop = true,
   initialFocusRef,
+  variant = 'dark',
 }) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
   const descriptionId = useId();
+  const isLight = variant === 'light';
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -108,19 +111,37 @@ export default function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative max-h-[90vh] w-full animate-scale-in overflow-y-auto rounded-t-2xl bg-surface shadow-xl outline-none sm:rounded-2xl',
+          'relative max-h-[90vh] w-full animate-scale-in overflow-y-auto rounded-t-2xl shadow-xl outline-none sm:rounded-2xl',
+          isLight ? 'bg-store-surface' : 'bg-surface',
           SIZES[size],
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        <div
+          className={cn(
+            'flex items-start justify-between gap-4 border-b px-5 py-4',
+            isLight ? 'border-store-line' : 'border-line',
+          )}
+        >
           <div>
             {title ? (
-              <h2 id={titleId} className="text-base font-semibold text-ink">
+              <h2
+                id={titleId}
+                className={cn(
+                  'text-base font-semibold',
+                  isLight ? 'text-store-ink' : 'text-ink',
+                )}
+              >
                 {title}
               </h2>
             ) : null}
             {description ? (
-              <p id={descriptionId} className="mt-0.5 text-xs text-ink-muted">
+              <p
+                id={descriptionId}
+                className={cn(
+                  'mt-0.5 text-xs',
+                  isLight ? 'text-store-ink-muted' : 'text-ink-muted',
+                )}
+              >
                 {description}
               </p>
             ) : null}
@@ -128,17 +149,27 @@ export default function Modal({
           <button
             type="button"
             onClick={() => onCloseRef.current?.()}
-            className="rounded-md p-1.5 text-ink-faint transition hover:bg-surface-hover hover:text-ink-soft"
+            className={cn(
+              'rounded-md p-1.5 transition',
+              isLight
+                ? 'text-store-ink-faint hover:bg-store-soft hover:text-store-ink-soft'
+                : 'text-ink-faint hover:bg-surface-hover hover:text-ink-soft',
+            )}
             aria-label="Cerrar"
           >
-            <TbX size={18} />
+            <TbX size={27} />
           </button>
         </div>
 
         <div className="px-5 py-4">{children}</div>
 
         {footer ? (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
+          <div
+            className={cn(
+              'flex flex-wrap justify-end gap-2 border-t px-5 py-3',
+              isLight ? 'border-store-line' : 'border-line',
+            )}
+          >
             {footer}
           </div>
         ) : null}

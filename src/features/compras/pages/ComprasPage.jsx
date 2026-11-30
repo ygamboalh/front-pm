@@ -201,7 +201,7 @@ export default function ComprasPage() {
                   : 'Abre una compra para poder crear encargos'
               }
             >
-              <TbPackage size={17} /> Nuevo encargo
+              <TbPackage size={26} /> Nuevo encargo
             </Button>
             <Button
               onClick={openCreate}
@@ -212,7 +212,7 @@ export default function ComprasPage() {
                   : undefined
               }
             >
-              <TbPlus size={17} /> Abrir compra
+              <TbPlus size={26} /> Abrir compra
             </Button>
           </>
         }
@@ -223,7 +223,7 @@ export default function ComprasPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <div className="flex items-start gap-3">
               <TbShoppingCart
-                size={20}
+                size={30}
                 className="mt-0.5 shrink-0 text-brand-300"
                 aria-hidden="true"
               />
@@ -239,7 +239,7 @@ export default function ComprasPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" onClick={encargoModal.open}>
-                <TbPackage size={16} /> Nuevo encargo
+                <TbPackage size={24} /> Nuevo encargo
               </Button>
               <Button variant="secondary" size="sm" onClick={() => openDetail(openShopping)}>
                 Ver compra abierta
@@ -310,7 +310,7 @@ export default function ComprasPage() {
                   >
                     {!status ? (
                       <Button size="sm" onClick={openCreate} disabled={Boolean(openShopping)}>
-                        <TbPlus size={16} /> Abrir compra
+                        <TbPlus size={24} /> Abrir compra
                       </Button>
                     ) : null}
                   </TableEmpty>

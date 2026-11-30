@@ -9,6 +9,7 @@ import {
 import Modal from '@/shared/components/ui/Modal';
 import Button from '@/shared/components/ui/Button';
 import Badge from '@/shared/components/ui/Badge';
+import CategoryIcon from '@/shared/components/CategoryIcon';
 import Input from '@/shared/components/ui/Input';
 import { resolveMediaUrl } from '@/shared/api/media';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
@@ -57,7 +58,9 @@ export default function ProductDetailModal({
 }) {
   const [activeImage, setActiveImage] = useState(0);
   const [salePrice, setSalePrice] = useState('');
+  const [saleClient, setSaleClient] = useState('');
   const [saleError, setSaleError] = useState('');
+  const [saleClientError, setSaleClientError] = useState('');
 
   const images = useMemo(() => {
     if (!product) return [];
@@ -72,7 +75,9 @@ export default function ProductDetailModal({
     if (open && product) {
       setActiveImage(0);
       setSalePrice(String(product.sellPrice ?? 0));
+      setSaleClient(product.soldToClient ?? '');
       setSaleError('');
+      setSaleClientError('');
     }
   }, [open, product]);
 
@@ -103,8 +108,15 @@ export default function ProductDetailModal({
       return;
     }
 
+    const client = saleClient.trim();
+    if (client && !/^[0-9+\s()-]{6,}$/.test(client)) {
+      setSaleClientError('Escribe un teléfono válido');
+      return;
+    }
+
     setSaleError('');
-    onSell(priceNumber);
+    setSaleClientError('');
+    onSell(priceNumber, client);
   };
 
   return (
@@ -122,20 +134,20 @@ export default function ProductDetailModal({
             className="mr-auto text-danger hover:bg-danger/10 hover:text-danger"
             onClick={onDelete}
           >
-            <TbTrash size={16} /> Eliminar
+            <TbTrash size={24} /> Eliminar
           </Button>
           {canReturn ? (
             <Button variant="warning" onClick={onReturn} loading={returning}>
-              <TbArrowBackUp size={16} /> Reintegrar a la tienda
+              <TbArrowBackUp size={24} /> Reintegrar a la tienda
             </Button>
           ) : null}
           {salesEnabled && !isSold ? (
             <Button onClick={handleSell} loading={selling} disabled={!canSell}>
-              <TbShoppingCart size={16} /> Vender producto
+              <TbShoppingCart size={24} /> Vender producto
             </Button>
           ) : null}
           <Button variant="secondary" onClick={onEdit}>
-            <TbPencil size={16} /> Editar
+            <TbPencil size={24} /> Editar
           </Button>
           <Button variant="secondary" onClick={onClose}>
             Cerrar
@@ -198,7 +210,10 @@ export default function ProductDetailModal({
               ) : (
                 <Badge variant="percent">En gestor · {product.takenByVendor}</Badge>
               )}
-              <Badge variant="neutral">{product.category || 'Sin categoría'}</Badge>
+              <Badge variant="neutral">
+                <CategoryIcon category={product.category} size={18} />
+                {product.category || 'Sin categoría'}
+              </Badge>
               <Badge variant="neutral">
                 {SENT_BY_LABELS[product.sentBy] || product.sentBy || 'Sin envío'}
               </Badge>
@@ -235,8 +250,17 @@ export default function ProductDetailModal({
                   value={formatDate(product.dateTakenByVendor)}
                 />
               ) : null}
+              {product.dateReturnedFromVendor ? (
+                <Field
+                  label="Devolución de gestor"
+                  value={formatDate(product.dateReturnedFromVendor)}
+                />
+              ) : null}
               {product.arrivedAt ? (
                 <Field label="Llegada" value={formatDate(product.arrivedAt)} />
+              ) : null}
+              {product.preAsignedTo ? (
+                <Field label="Reservado para" value={product.preAsignedTo} />
               ) : null}
               {isSold ? (
                 <>
@@ -251,6 +275,7 @@ export default function ProductDetailModal({
                     tone={Number(product.gainReal) >= 0 ? 'text-gain' : 'text-danger'}
                   />
                   <Field label="Fecha de venta" value={formatDate(product.soldDate)} />
+                  <Field label="Cliente" value={product.soldToClient} />
                 </>
               ) : null}
             </dl>
@@ -261,7 +286,7 @@ export default function ProductDetailModal({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gain/25 bg-gain/10 px-4 py-3">
             <div>
               <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gain">
-                <TbCircleCheck size={14} aria-hidden="true" /> Producto vendido
+                <TbCircleCheck size={21} aria-hidden="true" /> Producto vendido
               </p>
               <p className="mt-1 text-sm text-ink-soft">
                 Precio final {formatCup(product.soldPrice)} · Ganancia real{' '}
@@ -281,7 +306,7 @@ export default function ProductDetailModal({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="sale-price" className="text-sm font-medium text-ink-soft">
-                    Precio del producto (cup)
+                    Precio del producto ($)
                   </label>
                   <div className="flex items-baseline gap-2">
                     <span
@@ -316,12 +341,25 @@ export default function ProductDetailModal({
                   step="1"
                   min="1"
                   tone="price"
-                  suffix="cup"
+                  prefix="$"
                   error={saleError || undefined}
                   value={salePrice}
                   onChange={(event) => {
                     setSalePrice(event.target.value);
                     setSaleError('');
+                  }}
+                />
+
+                <Input
+                  label="Teléfono del cliente"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="Opcional · 5354805750"
+                  error={saleClientError || undefined}
+                  value={saleClient}
+                  onChange={(event) => {
+                    setSaleClient(event.target.value);
+                    setSaleClientError('');
                   }}
                 />
 

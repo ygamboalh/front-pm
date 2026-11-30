@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SENT_BY_OPTIONS, SHOP_OPTIONS } from '@/shared/lib/constants';
-import { GAIN_PERCENT_OPTIONS } from './constants';
+import { GAIN_PERCENT_OPTIONS, DISCOUNT_OPTIONS } from './constants';
 
 const money = (message = 'Introduce un número válido') =>
   z.number({ invalid_type_error: message }).min(0, 'No puede ser negativo');
@@ -30,9 +30,23 @@ export const productSchema = z
       .refine((value) => GAIN_PERCENT_OPTIONS.includes(value), {
         message: 'Selecciona un porcentaje válido',
       }),
+    discountAplicable: z
+      .number({ invalid_type_error: 'Selecciona un descuento' })
+      .int()
+      .refine((value) => DISCOUNT_OPTIONS.includes(value), {
+        message: 'Selecciona un descuento válido',
+      }),
+    isInDiscount: z.boolean().optional(),
     received: z.boolean().optional(),
     arrivedAt: z.string().optional(),
+    videoUrl: z.string().trim().max(300, 'Máximo 300 caracteres').optional(),
+    preAsignedTo: z.string().trim().max(30, 'Máximo 30 caracteres').optional(),
     weight: money(),
+    quantity: z
+      .number({ invalid_type_error: 'Introduce una cantidad' })
+      .int('Debe ser un número entero')
+      .min(1, 'Mínimo 1')
+      .max(50, 'Máximo 50'),
   })
   .superRefine((values, ctx) => {
     if (values.shopSelect === 'Otra' && !values.customShopName?.trim()) {
@@ -112,11 +126,18 @@ export function getProductDefaults(product, configuration) {
       gainPercent: GAIN_PERCENT_OPTIONS.includes(Number(product.gainPercent))
         ? Number(product.gainPercent)
         : 30,
+      discountAplicable: DISCOUNT_OPTIONS.includes(Number(product.discountAplicable))
+        ? Number(product.discountAplicable)
+        : 0,
+      isInDiscount: Boolean(product.isInDiscount),
       received: false,
       arrivedAt:
         toDateInput(product.arrivedAt) ||
         (product.deliveredStatus === 'Recibido' ? toDateInput(new Date()) : ''),
+      videoUrl: product.videoUrl ?? '',
+      preAsignedTo: product.preAsignedTo ?? '',
       weight: Number(product.weight) || 0,
+      quantity: 1,
     };
   }
 
@@ -127,6 +148,8 @@ export function getProductDefaults(product, configuration) {
     shopSelect: SHOP_OPTIONS[0],
     customShopName: '',
     productDescription: '',
+    videoUrl: '',
+    preAsignedTo: '',
     sentBy: 'Avion',
     productCreatedAt: today,
     buyDate: today,
@@ -135,8 +158,11 @@ export function getProductDefaults(product, configuration) {
     shopPrice: 0,
     sellPrice: 0,
     gainPercent: 30,
+    discountAplicable: 0,
+    isInDiscount: false,
     received: false,
     arrivedAt: '',
     weight: 0,
+    quantity: 1,
   };
 }

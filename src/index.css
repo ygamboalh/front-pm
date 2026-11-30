@@ -38,7 +38,34 @@
     scrollbar-color: #24324d transparent;
   }
 
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .text-glow-brand {
     text-shadow: 0 0 22px rgb(59 130 246 / 0.45);
   }
+}
+
+html.store-light {
+  color-scheme: light;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+html.store-light * {
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+body.store-light {
+  color-scheme: light;
+  background-color: #f5f7fb;
+}
+
+body.store-light * {
+  scrollbar-color: #cbd5e1 transparent;
 }

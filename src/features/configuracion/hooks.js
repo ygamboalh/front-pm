@@ -19,6 +19,7 @@ export function useSaveConfiguration() {
       queryClient.setQueryData(queryKeys.configurations.current, configuration);
       queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
       queryClient.invalidateQueries({ queryKey: queryKeys.configurations.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.storefront.all });
     },
   });
 }

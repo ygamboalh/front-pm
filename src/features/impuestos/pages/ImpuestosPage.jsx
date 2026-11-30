@@ -126,7 +126,7 @@ export default function ImpuestosPage() {
         description="Pagos, comprobantes y ganancias por impuesto."
         actions={
           <Button onClick={openCreate}>
-            <TbPlus size={17} /> Nuevo impuesto
+            <TbPlus size={26} /> Nuevo impuesto
           </Button>
         }
       />
@@ -145,7 +145,7 @@ export default function ImpuestosPage() {
             onClick={() => setSearch('')}
             disabled={!hasFilters}
           >
-            <TbFilterOff size={16} /> Limpiar
+            <TbFilterOff size={24} /> Limpiar
           </Button>
         </div>
       </Card>
@@ -199,7 +199,7 @@ export default function ImpuestosPage() {
                   >
                     {!hasFilters ? (
                       <Button size="sm" onClick={openCreate}>
-                        <TbPlus size={16} /> Registrar impuesto
+                        <TbPlus size={24} /> Registrar impuesto
                       </Button>
                     ) : (
                       <Button size="sm" variant="secondary" onClick={() => setSearch('')}>

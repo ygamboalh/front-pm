@@ -1,10 +1,14 @@
 import { cn } from '@/shared/lib/cn';
 
-export function Skeleton({ className }) {
+export function Skeleton({ className, light = false }) {
   return (
     <span
       aria-hidden="true"
-      className={cn('block animate-pulse rounded-md bg-line/70', className)}
+      className={cn(
+        'block animate-pulse rounded-md',
+        light ? 'bg-store-line/80' : 'bg-line/70',
+        className,
+      )}
     />
   );
 }

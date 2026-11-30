@@ -1,4 +1,4 @@
-import { API_URL } from '@/shared/api/strapiClient';
+import { API_URL, strapiClient } from '@/shared/api/strapiClient';
 import { formatNumber } from '@/shared/lib/formatters';
 
 export function resolveStoreImage(path) {
@@ -11,12 +11,132 @@ export function normalizeWhatsAppNumber(value) {
   return String(value ?? '').replace(/\D/g, '');
 }
 
+export function storeProductPath(id) {
+  return `/tienda-online/producto/${encodeURIComponent(String(id ?? ''))}`;
+}
+
+function normalizeResourceKey(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\.[a-z0-9]+$/i, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function singularToken(token) {
+  if (token.length > 4 && token.endsWith('es')) return token.slice(0, -2);
+  if (token.length > 3 && token.endsWith('s')) return token.slice(0, -1);
+  return token;
+}
+
+function keyTokens(value) {
+  return normalizeResourceKey(value)
+    .split(' ')
+    .filter((token) => token && token !== 'de' && token !== 'del')
+    .map(singularToken);
+}
+
+/**
+ * Busca la imagen de la carpeta "resources" que mejor representa una categoría.
+ * Las imágenes se nombran por tipo de artículo (zapato-hombre, powerbank, etc.),
+ * así que se comparan sus palabras con las de la categoría.
+ */
+export function findCategoryResource(category, resources = []) {
+  const categoryTokens = keyTokens(category);
+  if (categoryTokens.length === 0) return null;
+
+  const categoryKey = normalizeResourceKey(category);
+  const hintTokens = categoryKey.includes('bateria') ? ['powerbank'] : [];
+
+  let best = null;
+  let bestScore = 0;
+
+  for (const resource of resources) {
+    const resourceTokens = keyTokens(resource?.name);
+    if (resourceTokens.length === 0) continue;
+
+    let score = 0;
+
+    if (
+      hintTokens.length > 0 &&
+      resourceTokens.every((token) => hintTokens.includes(token))
+    ) {
+      score = 100;
+    } else if (resourceTokens.every((token) => categoryTokens.includes(token))) {
+      score =
+        resourceTokens.length * 2 +
+        (resourceTokens.length === categoryTokens.length ? 1 : 0);
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = resource;
+    }
+  }
+
+  return best;
+}
+
+export function getYouTubeId(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+
+  if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text;
+
+  const patterns = [
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/i,
+    /youtu\.be\/([A-Za-z0-9_-]{11})/i,
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) return match[1];
+  }
+
+  return null;
+}
+
 export function buildWhatsAppLink(number, product) {
   const digits = normalizeWhatsAppNumber(number);
   if (!digits) return null;
 
-  const message = `Hola, me interesa "${product.description}" (${formatNumber(product.price)}cup). ¿Sigue disponible?`;
+  const message = `Hola, me interesa "${product.description}" ($${formatNumber(product.price)}). ¿Sigue disponible?`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+function storefrontGroupKey(product) {
+  return [
+    product.status,
+    product.category,
+    product.description,
+    product.price,
+    product.image ?? '',
+    product.videoUrl ?? '',
+  ].join('|');
+}
+
+/**
+ * Agrupa unidades idénticas para la tienda pública. Cada unidad sigue siendo
+ * un producto independiente en el panel; aquí solo se presenta como una
+ * tarjeta con la cantidad disponible.
+ */
+export function groupStorefrontProducts(products) {
+  const groups = new Map();
+
+  for (const product of products) {
+    const key = storefrontGroupKey(product);
+    const group = groups.get(key);
+
+    if (group) {
+      group.quantity += 1;
+    } else {
+      groups.set(key, { ...product, quantity: 1 });
+    }
+  }
+
+  return [...groups.values()];
 }
 
 export async function fetchStorefront() {
@@ -32,8 +152,31 @@ export async function fetchStorefront() {
 
   return {
     whatsappNumber: data?.whatsappNumber ?? '',
+    generalMessage: data?.generalMessage ?? '',
+    transferPercent: Number(data?.transferPercent) || 0,
+    localDeliveryTax: Number(data?.localDeliveryTax) || 0,
+    localFarDeliveryTax: Number(data?.localFarDeliveryTax) || 0,
+    farDeliveryTax: Number(data?.farDeliveryTax) || 0,
     categories: Array.isArray(data?.categories) ? data.categories : [],
+    resources: Array.isArray(data?.resources) ? data.resources : [],
     available: Array.isArray(data?.available) ? data.available : [],
     coming: Array.isArray(data?.coming) ? data.coming : [],
+    encargar: Array.isArray(data?.encargar) ? data.encargar : [],
   };
+}
+
+export async function registerStoreClient(formData) {
+  const { data } = await strapiClient.post('/api/clients/register', formData);
+  return data?.data ?? null;
+}
+
+export async function updateStoreProfile(formData) {
+  const { data } = await strapiClient.put('/api/clients/me', formData);
+  return data?.data ?? null;
+}
+
+export async function fetchStoreHistory() {
+  const { data } = await strapiClient.get('/api/clients/me/history');
+
+  return data?.data ?? { encargos: [], purchases: [] };
 }

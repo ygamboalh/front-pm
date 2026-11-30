@@ -53,14 +53,14 @@ export default function EncargoDetailModal({
             className="mr-auto text-danger hover:bg-danger/10 hover:text-danger"
             onClick={onDelete}
           >
-            <TbTrash size={16} /> Eliminar
+            <TbTrash size={24} /> Eliminar
           </Button>
           <Button variant="secondary" onClick={onEdit}>
-            <TbPencil size={16} /> Editar
+            <TbPencil size={24} /> Editar
           </Button>
           {!isDelivered && onMarkDelivered ? (
             <Button onClick={onMarkDelivered} loading={marking}>
-              <TbCircleCheck size={16} /> Marcar entregado
+              <TbCircleCheck size={24} /> Marcar entregado
             </Button>
           ) : null}
           <Button variant="secondary" onClick={onClose}>
@@ -150,7 +150,7 @@ export default function EncargoDetailModal({
                   rel="noreferrer"
                   className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-xs text-brand-300 hover:text-brand-200"
                 >
-                  <TbExternalLink size={14} className="shrink-0" aria-hidden="true" />
+                  <TbExternalLink size={21} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{encargo.productLink}</span>
                 </a>
               </div>

@@ -5,9 +5,12 @@ import {
   TbLayoutDashboard,
   TbPackage,
   TbPalette,
+  TbPlaneDeparture,
   TbReceipt,
   TbReportAnalytics,
+  TbShoppingBag,
   TbShoppingCart,
+  TbUsers,
   TbWorld,
 } from 'react-icons/tb';
 
@@ -29,6 +32,7 @@ const BASE_NAV_GROUPS = [
     label: 'Operaciones',
     items: [
       { to: '/encargos', label: 'Encargos', icon: TbPackage },
+      { to: '/pedidos', label: 'Pedidos', icon: TbShoppingBag },
       { to: '/compras', label: 'Compras', icon: TbShoppingCart },
       { to: '/caja', label: 'Caja', icon: TbCash },
     ],
@@ -39,6 +43,8 @@ const BASE_NAV_GROUPS = [
       { to: '/tienda', label: 'Tienda', icon: TbBuildingStore },
       { to: '/comprados', label: 'Comprados', icon: TbShoppingCart },
       { to: '/vendidos', label: 'Vendidos', icon: TbCash },
+      { to: '/encargar', label: 'Encargar', icon: TbPlaneDeparture },
+      { to: '/clientes', label: 'Clientes', icon: TbUsers },
     ],
   },
   {
@@ -70,4 +76,15 @@ export function findPageTitle(pathname) {
     }
   }
   return 'Panel';
+}
+
+export function findPageGroup(pathname) {
+  for (const group of NAV_GROUPS) {
+    for (const item of group.items) {
+      const matches =
+        item.to === pathname || (item.to !== '/' && pathname.startsWith(`${item.to}/`));
+      if (matches) return group.label;
+    }
+  }
+  return 'General';
 }

@@ -10,10 +10,13 @@ const INTEGER_FIELDS = [
   'totalBuySpent',
   'gainPercentForBusiness',
   'transferPercent',
+  'localDeliveryTax',
+  'localFarDeliveryTax',
+  'farDeliveryTax',
 ];
 
-const DECIMAL_FIELDS = ['poundPrice', 'totalWeight'];
-const STRING_FIELDS = ['contactPhone'];
+const DECIMAL_FIELDS = ['poundPrice', 'totalWeight', 'cardTax'];
+const STRING_FIELDS = ['contactPhone', 'generalMessage'];
 
 export function normalizeConfiguration(entry) {
   if (!entry) return null;
@@ -56,8 +59,12 @@ function buildPayload(values, current) {
     configCreatedAt: current?.configCreatedAt || new Date().toISOString(),
     usdPrice: Math.round(Number(values.usdPrice) || 0),
     poundPrice: Number(values.poundPrice) || 0,
+    cardTax: Number(values.cardTax) || 0,
     gainPercentForBusiness: Math.round(Number(values.gainPercentForBusiness) || 0),
     transferPercent: Math.round(Number(values.transferPercent) || 0),
+    localDeliveryTax: Math.round(Number(values.localDeliveryTax) || 0),
+    localFarDeliveryTax: Math.round(Number(values.localFarDeliveryTax) || 0),
+    farDeliveryTax: Math.round(Number(values.farDeliveryTax) || 0),
     totalGain: current?.totalGain ?? 0,
     totalEncargos: current?.totalEncargos ?? 0,
     pendingEncargos: current?.pendingEncargos ?? 0,
@@ -66,6 +73,8 @@ function buildPayload(values, current) {
     totalWeight: current?.totalWeight ?? 0,
     totalBuySpent: current?.totalBuySpent ?? 0,
     contactPhone: String(values.contactPhone ?? current?.contactPhone ?? '').trim(),
+    generalMessage:
+      String(values.generalMessage ?? current?.generalMessage ?? '').trim() || null,
   };
 }
 

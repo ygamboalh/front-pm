@@ -9,6 +9,7 @@ import {
   fetchSalesSummary,
   markProductSold,
   registerSaleInCash,
+  returnProductFromVendor,
   returnProductToStore,
   saveProduct,
 } from './api';
@@ -70,7 +71,7 @@ export function useSaveProduct() {
 
   return useMutation({
     mutationFn: saveProduct,
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 
@@ -101,6 +102,15 @@ export function useReturnProductToStore() {
 
   return useMutation({
     mutationFn: returnProductToStore,
+    onSuccess: invalidate,
+  });
+}
+
+export function useReturnProductFromVendor() {
+  const invalidate = useInvalidateProducts();
+
+  return useMutation({
+    mutationFn: returnProductFromVendor,
     onSuccess: invalidate,
   });
 }

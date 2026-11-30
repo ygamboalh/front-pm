@@ -1,20 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
+  TbArrowDownRight,
   TbArrowRight,
+  TbArrowUpRight,
+  TbCash,
+  TbChartLine,
   TbCircleCheck,
-  TbCurrencyDollar,
-  TbInfoCircle,
   TbPackage,
-  TbScale,
+  TbReportAnalytics,
   TbShoppingCart,
+  TbTruckDelivery,
+  TbWallet,
 } from 'react-icons/tb';
 import Card, { CardHeader } from '@/shared/components/ui/Card';
-import Metric from '@/shared/components/ui/Metric';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import EmptyState from '@/shared/components/ui/EmptyState';
 import ErrorState from '@/shared/components/ui/ErrorState';
+import CategoryIcon from '@/shared/components/CategoryIcon';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import {
   Table,
@@ -27,13 +32,320 @@ import {
   TableSkeleton,
 } from '@/shared/components/ui/Table';
 import { queryKeys } from '@/shared/api/queryKeys';
+import { resolveMediaThumbnail } from '@/shared/api/media';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { formatDate, formatCup, formatNumber, formatUsd } from '@/shared/lib/formatters';
+import { useCashMovements } from '@/features/caja/hooks';
+import { summarizeCash } from '@/features/caja/api';
+import { formatDate, formatCup, formatNumber } from '@/shared/lib/formatters';
 import { payStatusVariant } from '@/shared/lib/status';
 import { cn } from '@/shared/lib/cn';
-import { fetchDashboardOverview } from '../api';
+import { fetchDashboardOverview, fetchSoldHistory } from '../api';
+import {
+  buildDailySeries,
+  monthStats,
+  percentChange,
+  recentSales,
+  topCategories,
+} from '../metrics';
+import SalesChart from '../components/SalesChart';
 
-const PENDING_COLUMNS = 5;
+const PERIODS = [
+  { value: 7, label: '7D' },
+  { value: 30, label: '1M' },
+  { value: 90, label: '3M' },
+];
+
+const PENDING_COLUMNS = 4;
+
+function TrendPill({ value }) {
+  if (value === null || value === undefined) {
+    return <span className="text-[10px] text-ink-faint">Sin comparación</span>;
+  }
+
+  const positive = value >= 0;
+  const Icon = positive ? TbArrowUpRight : TbArrowDownRight;
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+        positive ? 'bg-gain/10 text-gain' : 'bg-danger/10 text-danger',
+      )}
+    >
+      <Icon size={18} aria-hidden="true" />
+      {Math.abs(value).toFixed(1).replace('.', ',')}%
+      <span className="font-normal text-ink-faint">vs mes ant.</span>
+    </span>
+  );
+}
+
+function KpiCard({ label, value, hint, icon: Icon, trend, tone = 'brand' }) {
+  const tones = {
+    brand: 'bg-brand-500/10 text-brand-300 ring-brand-500/20',
+    gain: 'bg-gain/10 text-gain ring-gain/20',
+    price: 'bg-price/10 text-price ring-price/20',
+    percent: 'bg-percent/10 text-percent ring-percent/20',
+  };
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+            {label}
+          </p>
+          <p className="mt-3 text-[26px] font-semibold leading-none tabular-nums text-ink">
+            {value}
+          </p>
+        </div>
+        <span
+          className={cn(
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset',
+            tones[tone] || tones.brand,
+          )}
+        >
+          <Icon size={27} aria-hidden="true" />
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-ink-muted">{hint}</p>
+        {trend !== undefined ? <TrendPill value={trend} /> : null}
+      </div>
+    </Card>
+  );
+}
+
+function CashCard({ cash, loading }) {
+  const navigate = useNavigate();
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+            Resumen de caja
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">Saldo disponible</p>
+        </div>
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-500/20">
+          <TbWallet size={27} aria-hidden="true" />
+        </span>
+      </div>
+
+      <p className="mt-3 text-[30px] font-semibold leading-none tabular-nums text-ink">
+        {loading ? '—' : formatCup(cash.balance)}
+      </p>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="rounded-xl bg-gain/10 px-3 py-2 ring-1 ring-inset ring-gain/20">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-gain/80">
+            Ingresos
+          </p>
+          <p className="mt-1 text-sm font-semibold tabular-nums text-gain">
+            {loading ? '—' : formatCup(cash.income)}
+          </p>
+        </div>
+        <div className="rounded-xl bg-danger/10 px-3 py-2 ring-1 ring-inset ring-danger/20">
+          <p className="text-[10px] font-medium uppercase tracking-wide text-danger/80">
+            Gastos
+          </p>
+          <p className="mt-1 text-sm font-semibold tabular-nums text-danger">
+            {loading ? '—' : formatCup(cash.expenses)}
+          </p>
+        </div>
+      </div>
+
+      <Button variant="secondary" className="mt-4 w-full" onClick={() => navigate('/caja')}>
+        Ir a caja <TbArrowRight size={23} aria-hidden="true" />
+      </Button>
+    </Card>
+  );
+}
+
+const QUICK_ACTIONS = [
+  {
+    to: '/tienda',
+    label: 'Vender producto',
+    description: 'Consulta el stock y registra una venta',
+    icon: TbCash,
+  },
+  {
+    to: '/encargos',
+    label: 'Nuevo encargo',
+    description: 'Registra un pedido de cliente',
+    icon: TbPackage,
+  },
+  {
+    to: '/caja',
+    label: 'Movimiento de caja',
+    description: 'Añade un ingreso o gasto',
+    icon: TbWallet,
+  },
+  {
+    to: '/compras',
+    label: 'Gestionar compras',
+    description: 'Abre o cierra una compra',
+    icon: TbShoppingCart,
+  },
+];
+
+function QuickActionsCard() {
+  return (
+    <Card className="p-4">
+      <p className="text-[15px] font-semibold text-ink">Acciones rápidas</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {QUICK_ACTIONS.map(({ to, label, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="flex flex-col gap-2 rounded-xl border border-line/60 bg-canvas/40 p-3 transition hover:border-brand-500/30 hover:bg-surface-hover"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500/10 text-brand-300">
+              <Icon size={26} aria-hidden="true" />
+            </span>
+            <span className="text-[12px] font-medium leading-snug text-ink">{label}</span>
+          </Link>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function RecentSalesCard({ sales }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Últimas ventas"
+        description="Movimientos de venta más recientes"
+        actions={
+          <Link
+            to="/vendidos"
+            className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
+          >
+            Ver todas <TbArrowRight size={20} aria-hidden="true" />
+          </Link>
+        }
+      />
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableHeaderCell>Producto</TableHeaderCell>
+            <TableHeaderCell align="right">Precio</TableHeaderCell>
+            <TableHeaderCell align="right">Ganancia</TableHeaderCell>
+            <TableHeaderCell align="right">Fecha</TableHeaderCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {sales.length === 0 ? (
+            <TableEmpty
+              colSpan={4}
+              icon={TbCircleCheck}
+              title="Todavía no hay ventas"
+              description="Las ventas que registres aparecerán aquí."
+            />
+          ) : (
+            sales.map((product) => {
+              const thumb = resolveMediaThumbnail(product.productImage, 'thumbnail');
+              return (
+                <TableRow key={product.documentId || product.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-2.5">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt=""
+                          className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-line"
+                        />
+                      ) : (
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-faint">
+                          <CategoryIcon category={product.category} size={21} />
+                        </span>
+                      )}
+                      <span className="min-w-0">
+                        <span className="block max-w-[220px] truncate text-[13px] font-medium text-ink">
+                          {product.productDescription || 'Producto'}
+                        </span>
+                        <span className="block truncate text-[11px] text-ink-muted">
+                          {product.category || 'Otros'}
+                        </span>
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell align="right" className="whitespace-nowrap tabular-nums text-price">
+                    {formatCup(product.soldPrice)}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className={cn(
+                      'whitespace-nowrap font-medium tabular-nums',
+                      Number(product.gainReal) >= 0 ? 'text-gain' : 'text-danger',
+                    )}
+                  >
+                    {formatCup(product.gainReal)}
+                  </TableCell>
+                  <TableCell align="right" className="whitespace-nowrap text-ink-muted">
+                    {formatDate(product.soldDate)}
+                  </TableCell>
+                </TableRow>
+              );
+            })
+          )}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+function TopCategoriesCard({ categories }) {
+  const maxGain = categories[0]?.gain ?? 0;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Top categorías"
+        description="Ganancia del mes en curso"
+        actions={<TbChartLine size={26} className="text-ink-faint" aria-hidden="true" />}
+      />
+      {categories.length === 0 ? (
+        <p className="px-5 py-8 text-center text-xs text-ink-muted">
+          Aún no hay ventas este mes para agrupar por categoría.
+        </p>
+      ) : (
+        <ul className="divide-y divide-line/60">
+          {categories.map((row) => (
+            <li key={row.category} className="px-5 py-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-soft ring-1 ring-line">
+                  <CategoryIcon category={row.category} size={23} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium text-ink">{row.category}</p>
+                  <p className="text-[11px] text-ink-muted">
+                    {formatNumber(row.count)} {row.count === 1 ? 'venta' : 'ventas'}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[13px] font-semibold tabular-nums text-gain">
+                    {formatCup(row.gain)}
+                  </p>
+                  <p className="text-[10px] tabular-nums text-ink-faint">
+                    {row.percent.toFixed(1).replace('.', ',')}%
+                  </p>
+                </div>
+              </div>
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-hover">
+                <div
+                  className="h-full rounded-full bg-brand-500"
+                  style={{ width: `${maxGain > 0 ? Math.max((row.gain / maxGain) * 100, 4) : 0}%` }}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
 
 function OpenShoppingCard({ shopping }) {
   if (!shopping) {
@@ -58,11 +370,10 @@ function OpenShoppingCard({ shopping }) {
   }
 
   const rows = [
-    { label: 'Peso total', value: `${formatNumber(shopping.totalWeight)} lb`, tone: 'text-ink-soft' },
+    { label: 'Peso total', value: `${formatNumber(shopping.totalWeight)} lb` },
     { label: 'Gasto en compra', value: formatCup(shopping.buySpent), tone: 'text-price' },
     { label: 'Gasto en envío', value: formatCup(shopping.shippingSpent), tone: 'text-price' },
-    { label: 'Ganancia', value: formatCup(shopping.gain), tone: 'text-gain' },
-    { label: 'Encargos', value: formatNumber(shopping.totalEncargos ?? 0), tone: 'text-ink' },
+    { label: 'Encargos', value: formatNumber(shopping.totalEncargos ?? 0) },
   ];
 
   return (
@@ -72,123 +383,141 @@ function OpenShoppingCard({ shopping }) {
         description="Compra actualmente en curso"
         actions={
           <Badge variant="brand">
-            <TbCircleCheck size={13} aria-hidden="true" /> Abierta
+            <TbCircleCheck size={20} aria-hidden="true" /> Abierta
           </Badge>
         }
       />
-      <dl className="divide-y divide-line">
+      <dl className="divide-y divide-line/60">
         {rows.map(({ label, value, tone }) => (
-          <div key={label} className="flex items-center justify-between gap-3 px-5 py-3">
+          <div key={label} className="flex items-center justify-between gap-3 px-5 py-2.5">
             <dt className="text-xs text-ink-muted">{label}</dt>
-            <dd className={cn('text-sm font-semibold tabular-nums', tone)}>{value}</dd>
+            <dd className={cn('text-[13px] font-semibold tabular-nums text-ink-soft', tone)}>
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
-      <div className="border-t border-line px-5 py-3">
+      <div className="border-t border-line/70 px-5 py-3">
         <Link
           to="/compras"
           className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
         >
-          Ver compra <TbArrowRight size={13} aria-hidden="true" />
+          Ver compra <TbArrowRight size={20} aria-hidden="true" />
         </Link>
       </div>
     </Card>
   );
 }
 
-function EncargosSummaryCard({ counts }) {
-  const total = counts?.total ?? 0;
-  const pending = counts?.pending ?? 0;
-  const delivered = counts?.delivered ?? 0;
-  const progress = total > 0 ? Math.round((delivered / total) * 100) : 0;
-
+function PendingEncargosCard({ encargos }) {
   return (
     <Card>
-      <CardHeader title="Resumen de encargos" description="Estado general de los encargos" />
-      <div className="space-y-3 px-5 py-4">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-ink-muted">Total</span>
-          <span className="text-sm font-semibold text-ink">{formatNumber(total)}</span>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-ink-muted">Pendientes</span>
-          <Badge variant={pending > 0 ? 'warning' : 'neutral'}>{formatNumber(pending)}</Badge>
-        </div>
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-ink-muted">Entregados</span>
-          <Badge variant={delivered > 0 ? 'success' : 'neutral'}>
-            {formatNumber(delivered)}
-          </Badge>
-        </div>
-        <div>
-          <div className="mb-1 flex items-center justify-between text-[11px] text-ink-muted">
-            <span>Progreso de entregas</span>
-            <span className="font-semibold tabular-nums text-percent">{progress}%</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover">
-            <div
-              className="h-full rounded-full bg-gain transition-all"
-              style={{ width: `${progress}%` }}
+      <CardHeader
+        title="Encargos pendientes"
+        description="Últimos pedidos sin entregar"
+        actions={
+          <Link
+            to="/encargos"
+            className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
+          >
+            Ver todos <TbArrowRight size={20} aria-hidden="true" />
+          </Link>
+        }
+      />
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableHeaderCell>Cliente</TableHeaderCell>
+            <TableHeaderCell>Producto</TableHeaderCell>
+            <TableHeaderCell>Pago</TableHeaderCell>
+            <TableHeaderCell align="right">Fecha</TableHeaderCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {encargos.length === 0 ? (
+            <TableEmpty
+              colSpan={PENDING_COLUMNS}
+              icon={TbCircleCheck}
+              title="Todo al día"
+              description="No hay encargos pendientes de entrega."
             />
-          </div>
-        </div>
-      </div>
-      <div className="border-t border-line px-5 py-3">
-        <Link
-          to="/encargos"
-          className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
-        >
-          Gestionar encargos <TbArrowRight size={13} aria-hidden="true" />
-        </Link>
-      </div>
+          ) : (
+            encargos.map((encargo) => (
+              <TableRow key={encargo.documentId || encargo.id}>
+                <TableCell className="font-medium text-ink">
+                  {encargo.ownerName || '—'}
+                </TableCell>
+                <TableCell className="max-w-[260px] truncate">
+                  {encargo.productDescription || '—'}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={payStatusVariant(encargo.payStatus)}>
+                    {encargo.payStatus || 'Sin estado'}
+                  </Badge>
+                </TableCell>
+                <TableCell align="right" className="whitespace-nowrap text-ink-muted">
+                  {formatDate(encargo.encargoCreatedAt)}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
     </Card>
   );
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-8 w-64" />
-      </div>
+    <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }).map((_, index) => (
-          <Card key={`stat-skeleton-${index}`} className="space-y-3 p-5">
+          <Card key={`kpi-${index}`} className="space-y-3 p-5">
             <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-8 w-28" />
             <Skeleton className="h-3 w-32" />
           </Card>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Encargos pendientes" description="Cargando…" />
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableHeaderCell>Cliente</TableHeaderCell>
-                <TableHeaderCell>Producto</TableHeaderCell>
-                <TableHeaderCell>Pago</TableHeaderCell>
-                <TableHeaderCell>Tienda</TableHeaderCell>
-                <TableHeaderCell>Fecha</TableHeaderCell>
-              </TableRow>
-            </TableHead>
-            <TableSkeleton rows={4} columns={5} />
-          </Table>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card className="space-y-4 p-5">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-64 w-full" />
         </Card>
         <div className="space-y-4">
           <Card className="space-y-3 p-5">
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-2/3" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="h-16 w-full" />
           </Card>
           <Card className="space-y-3 p-5">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-3 w-full" />
-            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
           </Card>
         </div>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card>
+          <CardHeader title="Últimas ventas" description="Cargando…" />
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>Producto</TableHeaderCell>
+                <TableHeaderCell align="right">Precio</TableHeaderCell>
+                <TableHeaderCell align="right">Ganancia</TableHeaderCell>
+                <TableHeaderCell align="right">Fecha</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableSkeleton rows={4} columns={4} />
+          </Table>
+        </Card>
+        <Card className="space-y-3 p-5">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+        </Card>
       </div>
     </div>
   );
@@ -196,194 +525,236 @@ function DashboardSkeleton() {
 
 export default function DashboardPage() {
   const user = useAuthStore((state) => state.user);
-  const navigate = useNavigate();
+  const [period, setPeriod] = useState(30);
+
   const overviewQuery = useQuery({
     queryKey: queryKeys.dashboard.overview,
     queryFn: fetchDashboardOverview,
     retry: 1,
     staleTime: 60 * 1000,
   });
+  const soldQuery = useQuery({
+    queryKey: queryKeys.dashboard.soldHistory,
+    queryFn: fetchSoldHistory,
+    staleTime: 60 * 1000,
+  });
+  const cashQuery = useCashMovements();
 
+  const sold = useMemo(() => soldQuery.data ?? [], [soldQuery.data]);
+  const series = useMemo(() => buildDailySeries(sold, period), [sold, period]);
+  const periodTotals = useMemo(
+    () =>
+      series.reduce(
+        (totals, item) => ({
+          amount: totals.amount + item.amount,
+          gain: totals.gain + item.gain,
+          count: totals.count + item.count,
+        }),
+        { amount: 0, gain: 0, count: 0 },
+      ),
+    [series],
+  );
+  const month = useMemo(() => monthStats(sold, 0), [sold]);
+  const previousMonth = useMemo(() => monthStats(sold, -1), [sold]);
+  const categories = useMemo(() => topCategories(sold, 0, 5), [sold]);
+  const recent = useMemo(() => recentSales(sold, 5), [sold]);
+  const cash = useMemo(() => summarizeCash(cashQuery.data ?? []), [cashQuery.data]);
+
+  const salesTrend = percentChange(month.amount, previousMonth.amount);
+  const gainTrend = percentChange(month.gain, previousMonth.gain);
   const displayName = user?.username || user?.email?.split('@')[0] || 'equipo';
+  const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
+
   const data = overviewQuery.data;
   const configuration = data?.configuration ?? null;
-  const counts = data?.counts ?? { total: 0, pending: 0, delivered: 0 };
+  const counts = data?.counts ?? {
+    total: 0,
+    pending: 0,
+    delivered: 0,
+    stock: 0,
+    purchased: 0,
+  };
+  const loading = overviewQuery.isLoading || soldQuery.isLoading;
+
+  if (overviewQuery.isError || soldQuery.isError) {
+    return (
+      <Card>
+        <ErrorState
+          title="No se pudo cargar el panel"
+          error={overviewQuery.error || soldQuery.error}
+          onRetry={() => {
+            overviewQuery.refetch();
+            soldQuery.refetch();
+          }}
+        />
+      </Card>
+    );
+  }
+
+  if (loading) return <DashboardSkeleton />;
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-sm text-ink-muted">Panel de administración</p>
-          <h2 className="mt-1 text-2xl font-semibold capitalize text-ink">
-            Hola, {displayName} 👋
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            Resumen de tu negocio conectado a Strapi en tiempo real.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="success">
-            <span className="h-1.5 w-1.5 rounded-full bg-gain" /> Datos en vivo
-          </Badge>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/configuracion')}>
-            Configuración
-          </Button>
-        </div>
-      </header>
-
-      {overviewQuery.isError ? (
-        <Card>
-          <ErrorState
-            title="No se pudo cargar el panel"
-            error={overviewQuery.error}
-            onRetry={overviewQuery.refetch}
-          />
-        </Card>
-      ) : overviewQuery.isLoading ? (
-        <DashboardSkeleton />
-      ) : (
-        <>
-          {!configuration ? (
-            <Card className="border-price/25 bg-price/10">
-              <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
-                <div className="flex items-start gap-3">
-                  <TbInfoCircle
-                    size={18}
-                    className="mt-0.5 shrink-0 text-price"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <p className="text-sm font-medium text-price">
-                      Configura los precios del negocio
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-price/85">
-                      Aún no hay una configuración publicada. Define el precio del Zelle y de
-                      la libra para empezar a calcular ganancias.
-                    </p>
-                  </div>
-                </div>
-                <Button size="sm" onClick={() => navigate('/configuracion')}>
-                  Configurar ahora
-                </Button>
-              </div>
-            </Card>
-          ) : null}
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Metric
-              label="Precio del Zelle"
-              value={configuration ? formatCup(configuration.usdPrice) : '—'}
-              hint={configuration ? 'Moneda local por USD' : 'Sin configurar'}
-              icon={TbCurrencyDollar}
-              tone="price"
-              footer={
-                <Link
-                  to="/configuracion"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
-                >
-                  Editar <TbArrowRight size={13} aria-hidden="true" />
-                </Link>
-              }
-            />
-            <Metric
-              label="Precio de la libra"
-              value={configuration ? formatUsd(configuration.poundPrice) : '—'}
-              hint={configuration ? 'Coste por libra de envío' : 'Sin configurar'}
-              icon={TbScale}
-              tone="price"
-              footer={
-                <Link
-                  to="/configuracion"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
-                >
-                  Editar <TbArrowRight size={13} aria-hidden="true" />
-                </Link>
-              }
-            />
-            <Metric
-              label="Encargos pendientes"
-              value={formatNumber(counts.pending)}
-              hint={`${formatNumber(counts.total)} encargos en total`}
-              icon={TbPackage}
-              tone="warning"
-            />
-            <Metric
-              label="Encargos entregados"
-              value={formatNumber(counts.delivered)}
-              hint={
-                counts.total > 0
-                  ? `${Math.round((counts.delivered / counts.total) * 100)}% del total`
-                  : 'Todavía sin encargos'
-              }
-              icon={TbCircleCheck}
-              tone="gain"
-            />
-          </div>
-
-          <div className="grid items-start gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader
-                title="Encargos pendientes"
-                description="Últimos encargos sin entregar"
-                actions={
-                  <Link
-                    to="/encargos"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-brand-300 hover:text-brand-200"
-                  >
-                    Ver todos <TbArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                }
+    <div className="space-y-5">
+      {!configuration ? (
+        <Card className="border-price/25 bg-price/10">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+            <div className="flex items-start gap-3">
+              <TbReportAnalytics
+                size={27}
+                className="mt-0.5 shrink-0 text-price"
+                aria-hidden="true"
               />
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeaderCell>Cliente</TableHeaderCell>
-                    <TableHeaderCell>Producto</TableHeaderCell>
-                    <TableHeaderCell>Pago</TableHeaderCell>
-                    <TableHeaderCell>Tienda</TableHeaderCell>
-                    <TableHeaderCell>Fecha</TableHeaderCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {data.pendingEncargos.length === 0 ? (
-                    <TableEmpty
-                      colSpan={PENDING_COLUMNS}
-                      icon={TbCircleCheck}
-                      title="Todo al día"
-                      description="No hay encargos pendientes de entrega."
-                    />
-                  ) : (
-                    data.pendingEncargos.map((encargo) => (
-                      <TableRow key={encargo.documentId || encargo.id}>
-                        <TableCell className="font-medium text-ink">
-                          {encargo.ownerName || '—'}
-                        </TableCell>
-                        <TableCell className="max-w-[220px] truncate">
-                          {encargo.productDescription || '—'}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={payStatusVariant(encargo.payStatus)}>
-                            {encargo.payStatus || 'Sin estado'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-ink-muted">{encargo.shopName || '—'}</TableCell>
-                        <TableCell className="whitespace-nowrap text-ink-muted">
-                          {formatDate(encargo.encargoCreatedAt)}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
+              <div>
+                <p className="text-sm font-medium text-price">
+                  Configura los precios del negocio
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-price/85">
+                  Define el precio del Zelle y de la libra para calcular precios y ganancias.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/configuracion"
+              className="inline-flex h-9 items-center rounded-lg bg-price px-3 text-sm font-medium text-canvas-deep transition hover:bg-price/90"
+            >
+              Configurar ahora
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
-            <div className="space-y-4">
-              <OpenShoppingCard shopping={data.openShopping} />
-              <EncargosSummaryCard counts={counts} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiCard
+          label="Ventas del mes"
+          value={formatCup(month.amount)}
+          hint={`${formatNumber(month.count)} ventas en ${monthLabel}`}
+          icon={TbCash}
+          trend={salesTrend}
+          tone="brand"
+        />
+        <KpiCard
+          label="Ganancia real"
+          value={formatCup(month.gain)}
+          hint="Ganancia de las ventas del mes"
+          icon={TbTruckDelivery}
+          trend={gainTrend}
+          tone="gain"
+        />
+        <KpiCard
+          label="En tienda"
+          value={formatNumber(counts.stock)}
+          hint={`${formatNumber(counts.purchased)} productos en camino`}
+          icon={TbPackage}
+          tone="percent"
+        />
+        <KpiCard
+          label="Encargos pendientes"
+          value={formatNumber(counts.pending)}
+          hint={`${formatNumber(counts.total)} encargos en total`}
+          icon={TbShoppingCart}
+          tone="price"
+        />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
+        <Card className="overflow-hidden">
+          <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+                Rendimiento
+              </p>
+              <h2 className="mt-1 text-lg font-semibold text-ink">Ventas del periodo</h2>
+              <div className="mt-2 flex flex-wrap items-end gap-3">
+                <p className="text-3xl font-semibold leading-none tabular-nums text-ink">
+                  {formatCup(periodTotals.amount)}
+                </p>
+                <span
+                  className={cn(
+                    'mb-1 inline-flex items-center gap-1 text-xs font-medium',
+                    periodTotals.gain >= 0 ? 'text-gain' : 'text-danger',
+                  )}
+                >
+                  {formatCup(periodTotals.gain)} de ganancia
+                </span>
+              </div>
+              <p className="mt-1 text-xs text-ink-muted">
+                {formatNumber(periodTotals.count)} ventas registradas
+              </p>
+            </div>
+
+            <div className="flex rounded-xl border border-line bg-canvas/40 p-1">
+              {PERIODS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setPeriod(option.value)}
+                  aria-pressed={period === option.value}
+                  className={cn(
+                    'rounded-lg px-3 py-1.5 text-[11px] font-medium transition',
+                    period === option.value
+                      ? 'bg-brand-600 text-white'
+                      : 'text-ink-muted hover:text-ink',
+                  )}
+                >
+                  {option.label}
+                </button>
+              ))}
             </div>
           </div>
-        </>
-      )}
+          <div className="px-2 pb-3 pt-1">
+            <SalesChart data={series} />
+          </div>
+          <div className="grid grid-cols-3 divide-x divide-line/60 border-t border-line/60">
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                Ventas
+              </p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-ink">
+                {formatNumber(periodTotals.count)}
+              </p>
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                Ganancia
+              </p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-gain">
+                {formatCup(periodTotals.gain)}
+              </p>
+            </div>
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                Ticket promedio
+              </p>
+              <p className="mt-1 text-sm font-semibold tabular-nums text-ink">
+                {formatCup(
+                  periodTotals.count > 0
+                    ? Math.round(periodTotals.amount / periodTotals.count)
+                    : 0,
+                )}
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        <div className="space-y-4">
+          <CashCard cash={cash} loading={cashQuery.isLoading} />
+          <QuickActionsCard />
+        </div>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <RecentSalesCard sales={recent} />
+        <TopCategoriesCard categories={categories} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <PendingEncargosCard encargos={data?.pendingEncargos ?? []} />
+        <OpenShoppingCard shopping={data?.openShopping ?? null} />
+      </div>
+
+      <p className="text-center text-[11px] text-ink-faint">
+        Panel de {displayName} · datos en vivo desde Strapi
+      </p>
     </div>
   );
 }

@@ -22,7 +22,7 @@ export default function ErrorState({
       )}
     >
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger">
-        <TbAlertTriangle size={22} aria-hidden="true" />
+        <TbAlertTriangle size={33} aria-hidden="true" />
       </span>
       <p className="mt-3 text-sm font-medium text-ink">{title}</p>
       {message ? (

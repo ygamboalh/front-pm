@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { PAY_STATUS_OPTIONS, SENT_BY_OPTIONS, SHOP_OPTIONS } from './constants';
+import {
+  DELIVERED_STATUS_OPTIONS,
+  PAY_STATUS_OPTIONS,
+  SENT_BY_OPTIONS,
+  SHOP_OPTIONS,
+} from './constants';
 
 const requiredString = (message) => z.string().trim().min(1, message);
 
@@ -11,6 +16,8 @@ export const encargoSchema = z
     customShopName: z.string().optional(),
     productLink: requiredString('Pega el enlace del producto'),
     productDescription: z.string().trim().min(2, 'Describe el producto'),
+    category: z.string().optional(),
+    deliveredStatus: z.enum(DELIVERED_STATUS_OPTIONS),
     payStatus: z.enum(PAY_STATUS_OPTIONS),
     productPrice: z
       .number({ invalid_type_error: 'Introduce un número válido' })
@@ -61,6 +68,10 @@ export function getEncargoDefaults(encargo) {
       ...resolveShop(encargo.shopName),
       productLink: encargo.productLink ?? '',
       productDescription: encargo.productDescription ?? '',
+      category: encargo.category ?? '',
+      deliveredStatus: DELIVERED_STATUS_OPTIONS.includes(encargo.deliveredStatus)
+        ? encargo.deliveredStatus
+        : 'Pendiente',
       payStatus: PAY_STATUS_OPTIONS.includes(encargo.payStatus)
         ? encargo.payStatus
         : 'No pagado',
@@ -84,6 +95,8 @@ export function getEncargoDefaults(encargo) {
     customShopName: '',
     productLink: '',
     productDescription: '',
+    category: '',
+    deliveredStatus: 'Pendiente',
     payStatus: 'No pagado',
     productPrice: 0,
     shopPrice: 0,

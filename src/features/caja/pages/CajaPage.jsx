@@ -158,10 +158,10 @@ export default function CajaPage() {
               onClick={clearDialog.open}
               disabled={movements.length === 0}
             >
-              <TbTrash size={16} /> Limpiar registro
+              <TbTrash size={24} /> Limpiar registro
             </Button>
             <Button onClick={formModal.open}>
-              <TbPlus size={17} /> Registrar movimiento
+              <TbPlus size={26} /> Registrar movimiento
             </Button>
           </>
         }
@@ -214,7 +214,7 @@ export default function CajaPage() {
             onChange={(event) => setType(event.target.value)}
           />
           <Button variant="secondary" onClick={clearFilters} disabled={!hasFilters}>
-            <TbFilterOff size={16} /> Limpiar
+            <TbFilterOff size={24} /> Limpiar
           </Button>
         </div>
       </Card>
@@ -260,7 +260,7 @@ export default function CajaPage() {
                       </Button>
                     ) : (
                       <Button size="sm" onClick={formModal.open}>
-                        <TbPlus size={16} /> Registrar movimiento
+                        <TbPlus size={24} /> Registrar movimiento
                       </Button>
                     )}
                   </TableEmpty>

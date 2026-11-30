@@ -56,8 +56,8 @@ export function formatCup(value, fallback = '—') {
   if (formatted === fallback) return fallback;
   const number = Number(value);
   return number < 0
-    ? `-${formatNumber(Math.abs(number))}cup`
-    : `${formatted}cup`;
+    ? `-$${formatNumber(Math.abs(number))}`
+    : `$${formatted}`;
 }
 
 export function formatCurrency(value, currency = 'USD') {

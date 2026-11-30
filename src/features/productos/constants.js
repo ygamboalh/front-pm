@@ -16,6 +16,8 @@ export const PRODUCT_CATEGORY_OPTIONS = [
 
 export const GAIN_PERCENT_OPTIONS = [25, 30, 35, 45];
 
+export const DISCOUNT_OPTIONS = [0, 5, 8, 10];
+
 export const PRODUCT_STATUS_OPTIONS = [
   'Comprado',
   'Recibido',

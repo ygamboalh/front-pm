@@ -1,5 +1,7 @@
 import { strapiClient } from '@/shared/api/strapiClient';
+import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { uploadFiles } from '@/shared/api/upload';
+import { isNonCalculatedCategory } from '@/shared/lib/constants';
 import { computeProductCosts, resolveProductShop } from './schema';
 
 function toDateTime(value) {
@@ -7,6 +9,18 @@ function toDateTime(value) {
   const date = new Date(`${value}T12:00:00`);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
+
+const IN_STOCK_VENDOR_VALUES = ['En stock', 'No asignado', ''];
+const IN_STOCK_FILTER = {
+  'filters[takenByVendor][$in][0]': IN_STOCK_VENDOR_VALUES[0],
+  'filters[takenByVendor][$in][1]': IN_STOCK_VENDOR_VALUES[1],
+  'filters[takenByVendor][$in][2]': IN_STOCK_VENDOR_VALUES[2],
+};
+const ASSIGNED_VENDOR_FILTER = {
+  'filters[takenByVendor][$notIn][0]': IN_STOCK_VENDOR_VALUES[0],
+  'filters[takenByVendor][$notIn][1]': IN_STOCK_VENDOR_VALUES[1],
+  'filters[takenByVendor][$notIn][2]': IN_STOCK_VENDOR_VALUES[2],
+};
 
 export function toProductPayload(values, imageIds, current) {
   const { totalCost, gainPlanned } = computeProductCosts(values);
@@ -30,16 +44,21 @@ export function toProductPayload(values, imageIds, current) {
     gainPlanned,
     gainReal: Math.round(Number(current?.gainReal) || 0),
     gainPercent: Math.round(Number(values.gainPercent) || 30),
+    discountAplicable: Math.round(Number(values.discountAplicable) || 0),
+    isInDiscount: current ? Boolean(values.isInDiscount) : false,
     productImage: imageIds,
     deliveredStatus: values.received
       ? 'Recibido'
       : current?.deliveredStatus || 'Comprado',
     arrivedAt: isReceived ? toDateTime(arrivalDate) : current?.arrivedAt ?? null,
+    videoUrl: values.videoUrl?.trim() || null,
+    preAsignedTo: values.preAsignedTo?.trim() || null,
     productDescription: values.productDescription.trim(),
     shopName: resolveProductShop(values),
     sentBy: values.sentBy,
     takenByVendor: current?.takenByVendor?.trim() || 'En stock',
     dateTakenByVendor: current?.dateTakenByVendor ?? null,
+    dateReturnedFromVendor: current?.dateReturnedFromVendor ?? null,
   };
 }
 
@@ -91,9 +110,9 @@ export async function fetchProducts({
   }
 
   if (stock === 'stock') {
-    params['filters[takenByVendor][$eq]'] = 'En stock';
+    Object.assign(params, IN_STOCK_FILTER);
   } else if (stock === 'vendor') {
-    params['filters[takenByVendor][$ne]'] = 'En stock';
+    Object.assign(params, ASSIGNED_VENDOR_FILTER);
   }
 
   if (soldDate) {
@@ -127,8 +146,8 @@ export async function fetchProductStats(status) {
 
   const [total, inStock, withVendor] = await Promise.all([
     countProducts(base),
-    countProducts({ ...base, 'filters[takenByVendor][$eq]': 'En stock' }),
-    countProducts({ ...base, 'filters[takenByVendor][$ne]': 'En stock' }),
+    countProducts({ ...base, ...IN_STOCK_FILTER }),
+    countProducts({ ...base, ...ASSIGNED_VENDOR_FILTER }),
   ]);
 
   return { total, inStock, withVendor };
@@ -150,12 +169,15 @@ async function sumSoldProducts({ from, to }) {
         'filters[soldDate][$lt]': to.toISOString(),
         'fields[0]': 'soldPrice',
         'fields[1]': 'gainReal',
+        'fields[2]': 'category',
         'pagination[page]': page,
         'pagination[pageSize]': pageSize,
       },
     });
 
     for (const product of data.data ?? []) {
+      if (isNonCalculatedCategory(product.category)) continue;
+
       count += 1;
       amount += Number(product.soldPrice) || 0;
       gain += Number(product.gainReal) || 0;
@@ -194,7 +216,32 @@ export async function assignProductToVendor({ documentId, values, current }) {
         sellPrice,
         takenByVendor: values.takenByVendor.trim(),
         dateTakenByVendor: toDateTime(values.dateTakenByVendor),
+        dateReturnedFromVendor: null,
         gainPlanned: sellPrice - totalCost,
+      },
+    },
+    { params: { status: 'published' } },
+  );
+
+  return data.data;
+}
+
+export async function returnProductFromVendor({ documentId, values, current }) {
+  const sellPrice =
+    values.sellPrice === undefined
+      ? Math.round(Number(current?.sellPrice) || 0)
+      : Math.round(Number(values.sellPrice) || 0);
+  const totalCost = Math.round(Number(current?.totalCost) || 0);
+
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}`,
+    {
+      data: {
+        sellPrice,
+        gainPlanned: sellPrice - totalCost,
+        takenByVendor: 'En stock',
+        dateTakenByVendor: null,
+        dateReturnedFromVendor: toDateTime(values.dateReturnedFromVendor),
       },
     },
     { params: { status: 'published' } },
@@ -231,16 +278,52 @@ export async function saveProduct({
     return data.data;
   }
 
-  const { data } = await strapiClient.post(
-    '/api/products',
-    { data: payload },
-    { params: { status: 'published' } },
+  const quantity = Math.max(
+    1,
+    Math.min(50, Math.round(Number(values.quantity) || 1)),
   );
 
-  return data.data;
+  if (quantity === 1) {
+    const { data } = await strapiClient.post(
+      '/api/products',
+      { data: payload },
+      { params: { status: 'published' } },
+    );
+
+    return data.data;
+  }
+
+  const created = [];
+  for (let index = 0; index < quantity; index += 1) {
+    try {
+      const { data } = await strapiClient.post(
+        '/api/products',
+        { data: payload },
+        { params: { status: 'published' } },
+      );
+      created.push(data.data);
+    } catch (error) {
+      if (created.length === 0) throw error;
+
+      throw new Error(
+        `Se crearon ${created.length} de ${quantity} productos. ${getApiErrorMessage(
+          error,
+          'No se pudo completar la creación.',
+        )}`,
+      );
+    }
+  }
+
+  return created;
 }
 
-export async function markProductSold({ documentId, current, soldPrice, cost }) {
+export async function markProductSold({
+  documentId,
+  current,
+  soldPrice,
+  cost,
+  soldToClient = '',
+}) {
   const price = Math.round(
     Number(soldPrice === undefined ? current?.sellPrice : soldPrice) || 0,
   );
@@ -253,6 +336,7 @@ export async function markProductSold({ documentId, current, soldPrice, cost }) 
         deliveredStatus: 'Vendido',
         soldDate: new Date().toISOString(),
         soldPrice: price,
+        soldToClient: soldToClient.trim() || null,
         gainReal: price - totalCost,
       },
     },
@@ -265,6 +349,7 @@ export async function markProductSold({ documentId, current, soldPrice, cost }) 
 export async function registerSaleInCash({ product, soldPrice }) {
   const price = Math.round(Number(soldPrice) || 0);
   if (!product || price <= 0) return null;
+  if (isNonCalculatedCategory(product.category)) return null;
 
   const { data } = await strapiClient.get('/api/cashes', {
     params: {

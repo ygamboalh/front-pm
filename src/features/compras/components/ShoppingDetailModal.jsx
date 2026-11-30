@@ -70,10 +70,10 @@ export default function ShoppingDetailModal({
             className="mr-auto text-danger hover:bg-danger/10 hover:text-danger"
             onClick={onDelete}
           >
-            <TbTrash size={16} /> Eliminar
+            <TbTrash size={24} /> Eliminar
           </Button>
           <Button variant="secondary" onClick={onEdit}>
-            <TbPencil size={16} /> Editar
+            <TbPencil size={24} /> Editar
           </Button>
           <Button
             variant={isClosed ? 'secondary' : 'primary'}
@@ -86,7 +86,7 @@ export default function ShoppingDetailModal({
                 : undefined
             }
           >
-            {isClosed ? <TbLockOpen size={16} /> : <TbLock size={16} />}
+            {isClosed ? <TbLockOpen size={24} /> : <TbLock size={24} />}
             {isClosed ? 'Reabrir compra' : 'Cerrar compra'}
           </Button>
           <Button variant="secondary" onClick={onClose}>

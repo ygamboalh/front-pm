@@ -15,7 +15,7 @@ export function TableHead({ className, children }) {
   return (
     <thead
       className={cn(
-        'bg-surface-raised text-[11px] uppercase tracking-wide text-ink-muted',
+        'border-b border-line/70 text-[10px] uppercase tracking-[0.08em] text-ink-faint',
         className,
       )}
     >
@@ -30,7 +30,10 @@ export function TableBody({ className, children }) {
 
 export function TableRow({ className, children, ...props }) {
   return (
-    <tr className={cn('transition-colors hover:bg-surface-hover/70', className)} {...props}>
+    <tr
+      className={cn('transition-colors hover:bg-white/[0.025]', className)}
+      {...props}
+    >
       {children}
     </tr>
   );
@@ -73,7 +76,7 @@ export function TableEmpty({
     <tr>
       <td colSpan={colSpan} className="px-4 py-14 text-center">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-surface-hover text-ink-faint">
-          <Icon size={22} aria-hidden="true" />
+          <Icon size={33} aria-hidden="true" />
         </span>
         <p className="mt-3 text-sm font-medium text-ink">{title}</p>
         {description ? (

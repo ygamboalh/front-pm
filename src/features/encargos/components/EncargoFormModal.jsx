@@ -13,11 +13,13 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { cn } from '@/shared/lib/cn';
 import { useOpenShopping } from '@/features/compras/hooks';
 import { getShoppingCode } from '@/features/compras/api';
+import { ENCARGAR_CATEGORY_OPTIONS } from '@/features/encargar/constants';
 import {
   PAY_STATUS_OPTIONS,
   SENT_BY_LABELS,
   SENT_BY_OPTIONS,
   SHOP_OPTIONS,
+  getDeliveredStatusOptions,
   toSelectOptions,
 } from '../constants';
 import { getEncargoDefaults, encargoSchema } from '../schema';
@@ -29,6 +31,10 @@ const SENT_OPTIONS = SENT_BY_OPTIONS.map((value) => ({
   value,
   label: SENT_BY_LABELS[value] || value,
 }));
+const CATEGORY_OPTIONS = [
+  { value: '', label: 'Sin categoría' },
+  ...ENCARGAR_CATEGORY_OPTIONS.map((value) => ({ value, label: value })),
+];
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -59,7 +65,7 @@ function ShoppingNotice({ shopping, loading }) {
 
   return (
     <div className="flex items-center gap-2 rounded-lg border border-brand-500/25 bg-brand-500/10 px-3 py-2">
-      <TbShoppingCart size={15} className="shrink-0 text-brand-300" aria-hidden="true" />
+      <TbShoppingCart size={23} className="shrink-0 text-brand-300" aria-hidden="true" />
       <p className="text-xs text-brand-200">
         Se asignará a la compra abierta{' '}
         <span className="font-semibold text-brand-300">{getShoppingCode(shopping)}</span>.
@@ -149,6 +155,14 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
     const shopName =
       values.shopSelect === 'Otra' ? values.customShopName.trim() : values.shopSelect;
 
+    const deliveredStatus = isEditing ? values.deliveredStatus : 'Pendiente';
+    const deliveredAt =
+      deliveredStatus === 'Entregado'
+        ? encargo?.deliveredStatus === 'Entregado' && encargo?.deliveredAt
+          ? encargo.deliveredAt
+          : new Date().toISOString()
+        : null;
+
     try {
       await saveEncargo.mutateAsync({
         documentId: encargo?.documentId,
@@ -156,11 +170,10 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
           ...values,
           shopName,
           shoppingId: isEditing ? encargo.shoppingId : openShopping.id,
-          deliveredStatus: isEditing ? encargo.deliveredStatus : 'Pendiente',
+          deliveredStatus,
         },
         imageFile,
-        existingDeliveredAt:
-          encargo?.deliveredStatus === 'Entregado' ? encargo.deliveredAt : null,
+        deliveredAt,
         shoppingDocumentId: isEditing
           ? encargo?.shopping?.documentId
           : openShopping?.documentId,
@@ -173,6 +186,11 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
   });
 
   const saving = isSubmitting || saveEncargo.isPending;
+  const deliveredStatusOptions = isEditing
+    ? getDeliveredStatusOptions(encargo?.deliveredStatus)
+    : [];
+  const deliveredStatusLocked =
+    isEditing && encargo?.deliveredStatus === 'Entregado';
 
   return (
     <Modal
@@ -229,7 +247,7 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
                     className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
                     aria-label="Quitar imagen seleccionada"
                   >
-                    <TbX size={12} />
+                    <TbX size={18} />
                   </button>
                 </div>
               ) : imagePreview ? (
@@ -305,6 +323,12 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
               error={errors.sentBy?.message}
               {...register('sentBy')}
             />
+            <Select
+              label="Categoría"
+              options={CATEGORY_OPTIONS}
+              error={errors.category?.message}
+              {...register('category')}
+            />
 
             <div className="col-span-2">
               <Input
@@ -325,13 +349,13 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
             </div>
 
             <Input
-              label="Precio de venta (cup)"
+              label="Precio de venta ($)"
               type="number"
               inputMode="numeric"
               step="1"
               min="0"
               tone="price"
-              suffix="cup"
+              prefix="$"
               error={errors.productPrice?.message}
               {...register('productPrice', { valueAsNumber: true })}
             />
@@ -367,6 +391,16 @@ export default function EncargoFormModal({ open, onClose, encargo }) {
               {...register('poundPrice', { valueAsNumber: true })}
             />
 
+            {isEditing ? (
+              <Select
+                label="Estado de entrega"
+                options={deliveredStatusOptions}
+                disabled={deliveredStatusLocked}
+                hint={deliveredStatusLocked ? 'El encargo ya fue entregado.' : undefined}
+                error={errors.deliveredStatus?.message}
+                {...register('deliveredStatus')}
+              />
+            ) : null}
             <Select
               label="Estado de pago"
               options={PAY_OPTIONS}

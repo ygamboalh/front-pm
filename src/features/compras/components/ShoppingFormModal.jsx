@@ -97,7 +97,7 @@ export default function ShoppingFormModal({ open, onClose, shopping, configurati
 
         <div className="rounded-lg border border-line bg-canvas/40 px-4 py-3">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-            <TbInfoCircle size={13} aria-hidden="true" />
+            <TbInfoCircle size={20} aria-hidden="true" />
             Precios desde Configuración
           </p>
           {hasPrices ? (

@@ -74,7 +74,7 @@ export default function Pagination({
           className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line text-ink-muted transition hover:bg-surface-hover hover:text-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Página anterior"
         >
-          <TbChevronLeft size={17} />
+          <TbChevronLeft size={26} />
         </button>
 
         {pages.map((item) =>
@@ -107,7 +107,7 @@ export default function Pagination({
           className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-line text-ink-muted transition hover:bg-surface-hover hover:text-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Página siguiente"
         >
-          <TbChevronRight size={17} />
+          <TbChevronRight size={26} />
         </button>
       </div>
     </nav>

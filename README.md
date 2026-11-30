@@ -102,6 +102,15 @@ Reglas de resalte:
 
 Para añadir más adelante un tema claro bastaría con mover estos valores a variables CSS y alternarlas, sin tocar los componentes.
 
+## Layout del panel
+
+- **Sidebar** fijo con el logo actual, grupos de navegación, estado activo en azul suave y, al pie, los datos del usuario logueado (nombre, email y botón de cerrar sesión).
+- **Topbar** con breadcrumb (`Grupo > Página`), título de la página, buscador de páginas con atajo `⌘K`/`Ctrl+K` y menú de notificaciones con encargos pendientes y compra abierta.
+- En el Dashboard el título saluda al usuario: “Bienvenido, {nombre}”.
+- **Dashboard**: tarjetas KPI (ventas del mes, ganancia real, productos en tienda y encargos pendientes), gráfico de ventas en **SVG propio** con períodos 7D/1M/3M, resumen de caja, acciones rápidas, últimas ventas, top categorías, encargos pendientes y compra abierta.
+- Las tablas usan cabeceras compactas en mayúsculas y filas con hover sutil; las tarjetas son `rounded-2xl` con borde y sombra suave.
+- Los títulos de página viven en la topbar; `PageHeader` solo muestra el grupo, la descripción y las acciones para evitar duplicados.
+
 ## Reglas de compras
 
 - **Abrir compra** pide solo fecha y medio de envío. `usdPrice` y `poundPrice` se copian de Configuración y el resto de totales empieza en cero.
@@ -116,8 +125,21 @@ Para añadir más adelante un tema claro bastaría con mover estos valores a var
 - Se conserva `shoppingId` como referencia numérica histórica y para los conteos del listado; los encargos existentes se enlazaron a su compra mediante `shoppingId`.
 - En Strapi v5 el `id` publicado cambia al guardar una compra; al editar, cerrar o reabrir se **reasignan automáticamente** los encargos al nuevo id para que el detalle siga mostrándolos.
 
+## Reglas de encargos
+
+- Al crear un encargo nace en estado **Pendiente**.
+- Al editarlo, el estado de entrega solo puede avanzar un paso:
+  - `Pendiente → Comprado`
+  - `Comprado → Recibido`
+  - `Recibido → Entregado`
+  - `Entregado` queda bloqueado (solo lectura).
+- El formulario de edición muestra un selector **Estado de entrega** limitado a la transición permitida según el estado guardado.
+- Al pasar a **Entregado** se registra la fecha real de entrega (`deliveredAt`) con la fecha y hora del momento; si ya estaba entregado se conserva la fecha original.
+- La acción rápida **“Marcar entregado”** del detalle solo aparece cuando el encargo está en `Recibido`, para respetar la cadena de estados.
+
 ## Reglas de productos
 
+- Los importes en pesos se muestran con el prefijo `$` (se sustituyó el sufijo `cup`).
 - **Catálogo** se divide en tres vistas:
   - **Tienda**: solo productos en estado `Recibido`, sin botón de creación; el informe de ventas vive en la cabecera. La tabla incluye ubicación, precio, USD actual, coste, ganancia, llegada y peso.
   - **Comprados**: solo productos en estado `Comprado`, con el botón **Nuevo producto**. Las acciones permiten ver el detalle, editar o eliminar (sin venta ni entrega a gestor).
@@ -136,6 +158,7 @@ Para añadir más adelante un tema claro bastaría con mover estos valores a var
 - Porcentaje de ganancia: `ganancia ÷ coste total × 100`.
 - El select de porcentaje (25, 30, 35 o 45 %) sugiere automáticamente el precio de venta: `coste total × (1 + porcentaje ÷ 100)`.
 - La acción “Entregar a gestor” actualiza `sellPrice`, `takenByVendor` y `dateTakenByVendor`, y recalcula `gainPlanned = sellPrice − totalCost`; el resto del producto no se modifica.
+- En el mismo modal, cuando el producto está en manos de un gestor aparece **Devolución del gestor**: permite indicar la fecha de devolución (`dateReturnedFromVendor`) y un nuevo precio de venta. Al devolverlo, el producto vuelve a `takenByVendor = En stock`, se limpia `dateTakenByVendor` y se recalcula `gainPlanned` con el precio indicado; el resto del producto no cambia.
 - La ubicación del producto se muestra como **En stock** (`takenByVendor` vacío, “En stock” o “No asignado”) o **En gestor** con el nombre del gestor.
 - Los indicadores de **Ventas de hoy** y **Ventas del mes** suman productos con `deliveredStatus = Vendido` por rango de `soldDate`, mostrando cantidad, `soldPrice`, `gainReal` y el porcentaje de ganancia sobre el coste.
 - Al marcar un producto como vendido se registran `soldDate`, `soldPrice = sellPrice` y `gainReal = sellPrice − totalCost`.
@@ -147,6 +170,25 @@ Para añadir más adelante un tema claro bastaría con mover estos valores a var
 - En el formulario de producto, si el estado es **Comprado**, aparece el toggle **“¿Ya llegó a tus manos?”**; al activarlo se guarda como **Recibido** y se registra la **fecha de llegada** (`arrivedAt`), editable desde el mismo formulario.
 - La columna **USD actual** recalcula el coste con el `usdPrice` vigente de Configuración y el `gainPercent` del producto: `coste = shopPrice × USD × 1.12 + peso × poundPrice × USD` y `precio = coste × (1 + gainPercent ÷ 100)`.
 - Los tres valores se muestran en vivo en el formulario. Estado inicial `Comprado`, vendedor `En stock`, precio vendido y ganancia real en `0`, y fecha de venta igual a la fecha de compra.
+- Al crear un producto se puede indicar una **Cantidad** (1-50): se sube la imagen una sola vez y se crean N fichas idénticas, cada una con su propio ciclo de recibido, gestor, venta y Caja. El campo solo aparece en el alta; la edición sigue siendo por unidad.
+- Cada producto tiene `discountAplicable` (0, 5, 8 o 10 %) para futuros descuentos y se elige en el formulario de alta/edición. El campo booleano `isInDiscount` solo se puede activar al editar; al crear un producto siempre se guarda en `false`.
+- En el modal de venta se puede indicar el **teléfono del cliente**; se guarda en `soldToClient` y se muestra en el detalle del producto vendido.
+- En la edición de un producto **Comprado** aparece el campo **Reservado para**, que guarda el teléfono del cliente en `preAsignedTo` como reserva del artículo.
+- El menú **Catálogo → Encargar** gestiona la lista de productos que los clientes pueden pedir desde la tienda online. La vista administrativa usa una **tabla** con imagen, producto, categoría, tienda, precios, peso, entrega, estado y acciones.
+- En **Nuevo encargar** la tienda se elige de una lista (Temu, Shein, AliExpress, Amazon, eBay, Walmart u Otro) y la categoría de otra lista (Ropa, Tecnología, Belleza, Herramientas, Hogar, Calzado, Teléfonos móviles, Juguetes, Salud, Electrodomésticos, Moda infantil, Joyería).
+- En **Nuevo encargar** se pega el enlace de una tienda y **Analizar enlace** intenta leer título, descripción, tienda, precio y moneda mediante `GET /api/link-preview` (Open Graph, Twitter Cards y JSON-LD). Si la tienda bloquea la lectura, como suele pasar con Shein, los datos se completan a mano y la imagen se sube desde el equipo.
+- En **Configuración** el campo **Impuesto de tarjeta (%)** guarda `cardTax`, el porcentaje que se suma al precio de tienda al calcular un encargo.
+- El **precio sugerido** de un encargo se calcula como `(precio tienda + cardTax) × USD + peso × libra × USD`, usando `usdPrice`, `poundPrice` y `cardTax` de Configuración. Se puede sobrescribir.
+- Los encargos publicados aparecen en la pestaña **Encargar** de la tienda online, antes de Perfil. Cada tarjeta muestra toda la información disponible sin abrir el enlace: imagen, nombre, categoría, tienda, descripción completa, precio de tienda, precio final, peso, envío, tiempo de entrega, fecha, código y URL.
+- Cada tarjeta permite pedir por WhatsApp con el producto, precio, código y enlace ya escritos, o abrir la tienda original.
+- Se pueden ocultar temporalmente con **Visible en la tienda** sin borrarlos.
+- Por seguridad, el lector de enlaces solo acepta URL públicas `http`/`https`, bloquea direcciones privadas/localhost y limita redirecciones y tamaño de descarga.
+
+## Categoría Conjunto
+- Los productos con categoría **Conjunto** se listan, crean, editan, asignan a gestor, venden y devuelven como cualquier otro producto.
+- Quedan **fuera de todos los cálculos agregados**: no aparecen en Informes, ni en los resúmenes de ventas (hoy/mes), ni en los porcentajes de ganancia.
+- Al vender un Conjunto **no se crea el ingreso en Caja** ni se modifica ningún saldo: solo se actualizan los campos propios del producto (`deliveredStatus`, `soldDate`, `soldPrice`, `gainReal`).
+- Tampoco se muestran en la tienda online pública.
 
 ## Reglas de informes
 - **Informes** vive en la sección **General** del menú (`/informes`) y agrupa cuatro reportes:
@@ -154,6 +196,7 @@ Para añadir más adelante un tema claro bastaría con mover estos valores a var
   - **Estado del negocio**: productos en stock y en gestor, mercancía comprada, vendidos, ganancia virtual (precio de venta − coste del stock y compras) y ganancia real, además de libras de compras y de encargos pendientes.
 - **Ventas del mes por categoría**: artículos vendidos en el mes actual, coste, importe recuperado, ganancia real y porcentaje de ganancia.
   - Las categorías se construyen desde el modelo **Type** (orden `typeId`), complementadas con categorías antiguas presentes en productos. Las categorías sin datos aparecen con valores en cero.
+  - Los productos de categoría **Conjunto** no se incluyen en ningún cálculo ni fila del informe.
   - **Inventario comprado por categoría**: mercancía en estado `Comprado`, inversión, ganancia planificada, porcentaje de ganancia y porcentaje sobre la inversión total.
 - Los informes se calculan en el frontend a partir de `products`, `shoppings`, `encargos` y la configuración vigente, paginando todas las entradas.
 
@@ -166,11 +209,55 @@ Para añadir más adelante un tema claro bastaría con mover estos valores a var
   - **Disponibles ahora**: productos `Recibido`/`Disponible` con `takenByVendor = En stock`.
   - **Próximamente**: productos `Comprado`, marcados como “A la venta pronto”.
   - Se excluyen vendidos, no disponibles y asignados a gestor.
-- Tarjetas con imagen, categoría, precio y botón **Comprar** que abre `wa.me` con el producto y precio en el mensaje.
 - El precio de la tienda se calcula con el coste actual (USD de Configuración y `gainPercent` del producto) y se redondea al millar más cercano (ej. 14.300 → 14.000, 14.750 → 15.000). Si no se puede calcular, usa `sellPrice`.
+- Tarjetas con imagen, categoría, precio y botón **Comprar** que abre `wa.me` con el producto y precio en el mensaje. La tarjeta completa (imagen, título y “Ver detalles”) abre la página de detalle del producto.
+- Página de detalle `/tienda-online/producto/:id` con imagen grande, estado, precio en pesos/Zelle/transferencia, descripción, especificaciones, entrega con precios de mensajería local/local alejada/fuera del municipio, formas de pago, pasos de compra, productos relacionados y barra fija de compra por WhatsApp.
+- La ficha incluye especificaciones de referencia (tallas, material, suela, garantía, procedencia, etc.) que todavía no se guardan en Strapi; se muestran como sugerencia editable y se aclara que se confirman por WhatsApp.
+- El botón **Atrás** regresa a la pestaña y posición de scroll donde estaba el cliente; las pestañas se reflejan en la URL (`?tab=available`, `?tab=coming`).
+- Página de registro `/tienda-online/registro`, accesible desde el botón **Registrarme** de Inicio. Formulario con nombre, correo (puede no ser real, solo se usa para autenticarse), contraseña y confirmación, teléfono, código de referido opcional y foto de perfil opcional.
+- El registro usa `POST /api/clients/register` (público), asigna el rol **Client** y crea el usuario con: `clientCategory = Registrado`, `clientTotalPurchases = 0`, `registerDate` actual, `referalCode` del formulario (opcional), `firstDiscount = 3`, descuentos bronce/plata/oro en 0 y `earnedPoints = 0`.
+- Al registrarse se genera un `givenReferalCode` único con formato `PMN-XXXXXXXXXXXX` (12 caracteres entre A-Z y 2-9) que se muestra al cliente al terminar.
+- La foto de perfil se sube a la carpeta **profile** de la Media Library y se guarda en `userPicture`; si no se elige foto, el registro continúa sin ella.
+- El nombre visible se guarda en el nuevo campo `clientName` del usuario.
+- El registro inicia sesión automáticamente: el header de la tienda muestra **Hola, {primer nombre}** seguido de la foto de perfil. El nombre completo se guarda en `clientName`; el saludo usa solo la primera palabra (ej. “Alfredo”). Si no hay `clientName`, se intenta derivar del `username` sin el sufijo aleatorio y, si no es posible, muestra **“Cliente”**. Con una sesión activa se ocultan la franja “Regístrate para obtener beneficios” y el botón **Registrarme** del final de Inicio.
+- Sin sesión, el header muestra **Iniciar sesión** en lugar de “Bienvenido”; el enlace lleva al login y, al entrar, regresa a la pestaña Perfil.
+- Al pulsar el saludo/foto se abre un menú con **Perfil** (abre la pestaña Perfil) y **Cerrar sesión** (revoca la sesión en Strapi, limpia la sesión local y vuelve a **Inicio** en la parte superior).
+- La pestaña **Perfil** muestra primero un formulario editable con nombre (`clientName`), correo, teléfono y foto (`userPicture`), y debajo los datos de la cuenta en solo lectura: usuario, categoría, estado, fecha de registro, compras, puntos, descuentos de bienvenida/bronce/plata/oro, código de referido propio y código usado al registrarse.
+- Los cambios del perfil se guardan con `PUT /api/clients/me`; si se sube una foto nueva, se guarda en la carpeta **profile** y se elimina la anterior.
+- El rol **Client** tiene permiso para consultar su propio usuario (`/api/users/me`), necesario para mantener la sesión y cargar la foto.
+- Login público `/login` rediseñado con el tema claro móvil de la tienda: enfocado en clientes, con acceso, enlace a registro y referencias a compras, encargos y mensajería, sin detalles técnicos del panel. Tras iniciar sesión, el rol **Authenticated** va a la pestaña **Administrar** y cualquier otro rol va a **Inicio** de la tienda. El panel administrativo sigue accesible directamente para el personal.
+- El login valida el correo y permite mostrar/ocultar la contraseña. Si ya hay sesión iniciada, redirige según el rol: **Authenticated** a Administrar y el resto a Inicio.
+- Bajo el precio en cup se muestra el equivalente en **Zelle**: `cup ÷ (usdPrice − 10)`, redondeado siempre por exceso y con formato `24 zelle`. Si `usdPrice ≤ 10` no se muestra.
 - El número de WhatsApp se toma de `contactPhone` en Configuración; si está vacío, los enlaces de compra quedan desactivados.
 - Incluye buscador, filtros por categoría y “Ver más” de 12 en 12.
+- Se puede ordenar el listado por **precio ascendente** (“Precio: menor a mayor”); cada sección (disponibles y próximos) se ordena por separado y se vuelve a paginar desde el inicio.
+- Las unidades idénticas (misma categoría, descripción, precio, imagen y video) se **agrupan en una sola tarjeta** con el distintivo `xN` y los contadores de la tienda suman unidades, no tarjetas.
+- Cada tarjeta muestra el porcentaje aceptado por **pago con transferencia** (`transferPercent` de Configuración), junto al precio en Zelle.
+- La tienda pública usa un **tema claro propio** (paleta `store-*` en Tailwind) manteniendo el mismo diseño y estructura. El respaldo del tema oscuro anterior está en `backups/tienda-online-dark-2026-11-28/`.
+- La vista es **mobile-first tipo app** (columna centrada `max-w-md`) con navegación inferior fija de cuatro pestañas, más **Administrar** cuando el usuario tiene rol **Authenticated**:
+  - **Inicio** (por defecto): hero amarillo con entrega y formas de pago, carrusel de categorías, recomendados, pasos de compra y WhatsApp.
+  - **Explora por categoría** en Inicio usa un carrusel de círculos con las imágenes de la carpeta **resources** de Strapi, emparejadas por el nombre del archivo (`zapato-hombre`, `powerbank`, `maquina-pelar`, etc.). Si ninguna imagen encaja con la categoría, usa la foto del primer producto disponible/comprado y, si tampoco existe, el icono de la categoría.
+  - **Disponible**: buscador, orden, chips de categorías y cuadrícula de productos disponibles.
+  - **Próximamente**: productos comprados que aún no han llegado.
+  - **Perfil**: vista “Perfil de usuario” preparada para conectar la cuenta del cliente.
+  - **Administrar**: panel móvil solo para rol **Authenticated**. Muestra ventas de hoy, ganancia del mes, productos en tienda y encargos pendientes, con accesos a **Vender** y **Configuración**.
+- **Vender** desde el móvil: lista los productos en tienda, permite buscar, elegir uno, ajustar el precio, indicar el teléfono del cliente y confirmar la venta; registra la venta y el ingreso en Caja con las mismas reglas del panel.
+- **Configuración móvil**: edita precios, porcentajes, costos de mensajería y WhatsApp con el tema claro de la tienda.
+- Encargos, compras, caja, catálogo, clientes e informes siguen gestionándose desde el panel de escritorio mediante el enlace **Abrir panel completo**.
+- El rol se consulta en `GET /api/clients/me`, que devuelve el usuario seguro junto con `role`. Así el login y las rutas protegidas distinguen clientes de personal aunque compartan campos de cliente.
+- El antiguo menú flotante de categorías se sustituyó por chips horizontales dentro de Disponible.
+- Las tarjetas se adaptan a dos columnas con botón de compra a ancho completo.
 - El selector de categorías se construye desde el modelo **Type** (orden `typeId`), excluye **Conjunto** y añade al final las categorías antiguas que todavía tengan productos.
+
+## Clientes
+
+- **Clientes** vive en la sección **Catálogo** del menú (`/clientes`), dentro del layout protegido.
+- La página carga los **usuarios registrados en Strapi** mediante `GET /api/clients` (endpoint autenticado que devuelve solo datos seguros: nombre, correo, teléfono, categoría, compras, puntos, referido, estado y fecha de registro). Nunca expone contraseñas ni tokens.
+- Los contactos importados desde Android se guardan aparte, solo en `localStorage` del navegador (`pm-clientes-preview-v1`), mientras se define su modelo en la base de datos.
+- La tabla combina usuarios de la base de datos y contactos importados, y muestra cliente, teléfono (con cantidad de teléfonos adicionales), correo, dirección, notas, cumpleaños y origen; incluye buscador, paginación de 12, eliminación de contactos importados y opción de vaciar solo los importados.
+- Estructura de cada contacto importado: `name`, `organization`, `phones`, `email`, `emails`, `address`, `addresses`, `notes`, `birthday`, `origin` (`android`), `createdAt`.
+- **Importar contactos** acepta archivos `.vcf` exportados desde Android (vCard 2.1/3.0/4.0), con texto plano UTF-8 o `QUOTED-PRINTABLE`. Lee `FN`, `N`, `ORG`, `TEL`, `EMAIL`, `ADR`, `NOTE` y `BDAY`.
+- Los contactos se deduplican por teléfono o correo contra los usuarios de la base de datos y contra los ya importados; al importar se informa cuántos se añadieron y cuántos duplicados se omitieron.
 
 ## Reglas de caja
 

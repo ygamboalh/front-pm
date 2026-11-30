@@ -1,8 +1,10 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { isClientUser } from '@/features/auth/utils';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
 export default function ProtectedRoute() {
   const token = useAuthStore((state) => state.token);
+  const user = useAuthStore((state) => state.user);
   const location = useLocation();
 
   if (!token) {
@@ -13,6 +15,10 @@ export default function ProtectedRoute() {
         state={{ from: `${location.pathname}${location.search}` }}
       />
     );
+  }
+
+  if (isClientUser(user)) {
+    return <Navigate to="/tienda-online?tab=profile" replace />;
   }
 
   return <Outlet />;

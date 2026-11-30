@@ -30,3 +30,17 @@ export const DELIVERED_STATUS = {
   entregado: 'Entregado',
   vendido: 'Vendido',
 };
+
+/**
+ * Los productos de esta categoría se gestionan como cualquier otro producto,
+ * pero quedan fuera de los cálculos agregados: informes, resumen de ventas,
+ * porcentajes y movimientos de Caja.
+ */
+export const NON_CALCULATED_CATEGORY = 'Conjunto';
+
+export function isNonCalculatedCategory(category) {
+  return (
+    String(category ?? '').trim().toLowerCase() ===
+    NON_CALCULATED_CATEGORY.toLowerCase()
+  );
+}

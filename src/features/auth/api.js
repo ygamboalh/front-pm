@@ -10,8 +10,8 @@ export async function loginRequest({ identifier, password }) {
 }
 
 export async function fetchCurrentUser() {
-  const { data } = await strapiClient.get('/api/users/me');
-  return data;
+  const { data } = await strapiClient.get('/api/clients/me');
+  return data?.data ?? null;
 }
 
 export async function logoutRequest() {

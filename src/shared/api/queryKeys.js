@@ -4,6 +4,7 @@ export const queryKeys = {
   },
   dashboard: {
     overview: ['dashboard', 'overview'],
+    soldHistory: ['dashboard', 'sold-history'],
   },
   configurations: {
     all: ['configurations'],
@@ -14,6 +15,10 @@ export const queryKeys = {
     all: ['encargos'],
     list: (params) => ['encargos', 'list', params],
   },
+  encargar: {
+    all: ['encargar'],
+    list: (params) => ['encargar', 'list', params],
+  },
   shoppings: {
     all: ['shoppings'],
     list: (params) => ['shoppings', 'list', params],
@@ -22,6 +27,11 @@ export const queryKeys = {
     encargosAll: (shoppingId) => ['shoppings', 'encargos-all', shoppingId],
     encargoCounts: (ids) => ['shoppings', 'encargo-counts', ids],
     encargoCountsRoot: ['shoppings', 'encargo-counts'],
+  },
+  orders: {
+    all: ['orders'],
+    list: (params) => ['orders', 'list', params],
+    mine: ['orders', 'mine'],
   },
   products: {
     all: ['products'],
@@ -44,5 +54,9 @@ export const queryKeys = {
   taxes: {
     all: ['taxes'],
     list: (params) => ['taxes', 'list', params],
+  },
+  clients: {
+    all: ['clients'],
+    history: ['clients', 'history'],
   },
 };

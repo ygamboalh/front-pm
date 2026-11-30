@@ -140,7 +140,7 @@ export default function TaxFormModal({ open, onClose, tax }) {
                   className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
                   aria-label="Quitar comprobante seleccionado"
                 >
-                  <TbX size={12} />
+                  <TbX size={18} />
                 </button>
               </div>
             ) : preview ? (
@@ -208,32 +208,32 @@ export default function TaxFormModal({ open, onClose, tax }) {
           />
 
           <Input
-            label="Importe (cup)"
+            label="Importe ($)"
             type="number"
             inputMode="numeric"
             step="1"
             min="0"
-            suffix="cup"
+            prefix="$"
             error={errors.amount?.message}
             {...register('amount', { valueAsNumber: true })}
           />
           <Input
-            label="Pagado real (cup)"
+            label="Pagado real ($)"
             type="number"
             inputMode="decimal"
             step="0.01"
             min="0"
-            suffix="cup"
+            prefix="$"
             error={errors.realPaid?.message}
             {...register('realPaid', { valueAsNumber: true })}
           />
           <Input
-            label="Ganancia (cup)"
+            label="Ganancia ($)"
             type="number"
             inputMode="numeric"
             step="1"
             min="0"
-            suffix="cup"
+            prefix="$"
             error={errors.gain?.message}
             {...register('gain', { valueAsNumber: true })}
           />

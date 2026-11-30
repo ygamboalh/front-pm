@@ -21,7 +21,7 @@ function addOneMonth(value) {
 export function toEncargoPayload(
   values,
   imageId,
-  existingDeliveredAt,
+  deliveredAt,
   shoppingDocumentId,
 ) {
   return {
@@ -32,6 +32,7 @@ export function toEncargoPayload(
     shopName: values.shopName.trim(),
     productLink: values.productLink.trim(),
     productDescription: values.productDescription.trim(),
+    category: values.category?.trim() || null,
     deliveredStatus: values.deliveredStatus,
     payStatus: values.payStatus,
     productPrice: Math.round(Number(values.productPrice)),
@@ -43,7 +44,7 @@ export function toEncargoPayload(
     encargoCreatedAt: toDateTime(values.encargoCreatedAt),
     lastPaid: toDateTime(values.lastPaid),
     arrivedAt: addOneMonth(values.encargoCreatedAt),
-    deliveredAt: existingDeliveredAt || addOneMonth(values.encargoCreatedAt),
+    deliveredAt: deliveredAt || addOneMonth(values.encargoCreatedAt),
     ...(imageId ? { productImage: imageId } : {}),
   };
 }
@@ -91,14 +92,14 @@ export async function saveEncargo({
   documentId,
   values,
   imageFile,
-  existingDeliveredAt,
+  deliveredAt,
   shoppingDocumentId,
 }) {
   const imageId = imageFile ? (await uploadFile(imageFile)).id : null;
   const payload = toEncargoPayload(
     values,
     imageId,
-    existingDeliveredAt,
+    deliveredAt,
     shoppingDocumentId,
   );
 

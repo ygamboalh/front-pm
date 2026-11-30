@@ -12,7 +12,7 @@ export default function PlaceholderPage({ title, description, phase, icon: Icon 
 
       <Card className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-300">
-          <Icon size={26} aria-hidden="true" />
+          <Icon size={39} aria-hidden="true" />
         </span>
         <div>
           <h2 className="text-sm font-semibold text-ink">Módulo en construcción</h2>

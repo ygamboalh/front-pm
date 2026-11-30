@@ -162,7 +162,7 @@ export default function EncargosPage() {
         description="Pedidos de clientes, pagos y estado de entrega."
         actions={
           <Button onClick={openCreate}>
-            <TbPlus size={17} /> Nuevo encargo
+            <TbPlus size={26} /> Nuevo encargo
           </Button>
         }
       />
@@ -196,7 +196,7 @@ export default function EncargosPage() {
             disabled={!hasFilters}
             className="xl:w-auto"
           >
-            <TbFilterOff size={16} /> Limpiar
+            <TbFilterOff size={24} /> Limpiar
           </Button>
         </div>
       </Card>
@@ -252,7 +252,7 @@ export default function EncargosPage() {
                   >
                     {!hasFilters ? (
                       <Button size="sm" onClick={openCreate}>
-                        <TbPlus size={16} /> Crear encargo
+                        <TbPlus size={24} /> Crear encargo
                       </Button>
                     ) : (
                       <Button size="sm" variant="secondary" onClick={clearFilters}>
@@ -278,7 +278,7 @@ export default function EncargosPage() {
                             />
                           ) : (
                             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-surface-raised text-ink-faint">
-                              <TbPhoto size={16} aria-hidden="true" />
+                              <TbPhoto size={24} aria-hidden="true" />
                             </span>
                           )}
                         </TableCell>
@@ -378,7 +378,7 @@ export default function EncargosPage() {
         onEdit={() => selected && openEdit(selected)}
         onDelete={() => selected && requestDelete(selected)}
         onMarkDelivered={
-          selected && selected.deliveredStatus !== 'Entregado'
+          selected && selected.deliveredStatus === 'Recibido'
             ? handleMarkDelivered
             : undefined
         }

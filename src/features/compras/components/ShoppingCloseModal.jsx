@@ -130,7 +130,7 @@ export default function ShoppingCloseModal({ open, shopping, onClose }) {
             loading={closeShopping.isPending}
             disabled={loading}
           >
-            <TbLock size={16} /> Cerrar compra
+            <TbLock size={24} /> Cerrar compra
           </Button>
         </>
       }
@@ -187,13 +187,13 @@ export default function ShoppingCloseModal({ open, shopping, onClose }) {
             <Input
               id="shopping-given-money"
               name="givenMoney"
-              label="Dinero entregado"
+              label="Dinero entregado ($)"
               type="number"
               inputMode="numeric"
               step="1"
               min="0"
               tone="price"
-              suffix="cup"
+              prefix="$"
               value={givenMoney}
               onChange={(event) => setGivenMoney(event.target.value)}
               hint="Importe total recibido"

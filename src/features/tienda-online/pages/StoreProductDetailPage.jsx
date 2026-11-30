@@ -1,0 +1,615 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  TbArrowLeft,
+  TbBrandWhatsapp,
+  TbBuildingBank,
+  TbCheck,
+  TbPackage,
+  TbPackages,
+  TbShieldCheck,
+  TbShoppingBag,
+  TbTruckDelivery,
+} from 'react-icons/tb';
+import { useNavigate, useParams } from 'react-router-dom';
+import Badge from '@/shared/components/ui/Badge';
+import CategoryIcon from '@/shared/components/CategoryIcon';
+import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
+import { Skeleton } from '@/shared/components/ui/Skeleton';
+import { APP_NAME } from '@/shared/lib/constants';
+import { formatCup, formatNumber } from '@/shared/lib/formatters';
+import StoreProductCard from '../components/StoreProductCard';
+import StoreOrderModal from '../components/StoreOrderModal';
+import { useStorefront } from '../hooks';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import {
+  buildWhatsAppLink,
+  groupStorefrontProducts,
+  normalizeWhatsAppNumber,
+  resolveStoreImage,
+} from '../api';
+
+const DELIVERY_PLACES = 'Niquero · Media Luna · Pilón';
+
+const BUY_STEPS = [
+  'Elige el producto y toma captura si puedes.',
+  'Escríbenos por WhatsApp y espera respuesta.',
+  'Coordina el pago y la entrega por mensajería en tu municipio.',
+];
+
+const HIGHLIGHTS = [
+  { icon: TbShieldCheck, label: 'Calidad verificada' },
+  { icon: TbTruckDelivery, label: 'Entrega por mensajería' },
+  { icon: TbCheck, label: 'Compra sin riesgo' },
+];
+
+/**
+ * Datos de referencia para completar la ficha del producto. La tienda aún no
+ * guarda estas especificaciones en Strapi; se muestran como sugerencia y se
+ * confirman por WhatsApp al concretar la compra.
+ */
+function suggestedSpecs(product) {
+  const category = product.category || '';
+  const specs = [];
+
+  if (/zapato|calzado|tenis/i.test(category)) {
+    specs.push({ label: 'Descripción', value: product.description || '—' });
+    specs.push({ label: 'Material', value: product.material || 'Genérico' });
+  } else if (/cartera|bolso/i.test(category)) {
+    specs.push({
+      label: 'Material',
+      value: product.material || 'Genérico',
+    });
+    specs.push({ label: 'Compartimentos', value: 'Varios bolsillos interiores' });
+    specs.push({ label: 'Medidas', value: 'Consultar por WhatsApp' });
+  } else if (/reloj/i.test(category)) {
+    specs.push({ label: 'Pantalla', value: 'Digital a color' });
+    specs.push({ label: 'Conectividad', value: 'Bluetooth' });
+    specs.push({ label: 'Batería', value: 'Recargable por USB' });
+  } else if (/audífono|bocina|amplificador/i.test(category)) {
+    specs.push({ label: 'Conectividad', value: 'Bluetooth / cable' });
+    specs.push({ label: 'Batería', value: 'Recargable' });
+    specs.push({ label: 'Uso', value: 'Interior y exterior' });
+  } else if (/ventilador/i.test(category)) {
+    specs.push({ label: 'Alimentación', value: 'Recargable por USB' });
+    specs.push({ label: 'Velocidades', value: 'Varias intensidades' });
+    specs.push({ label: 'Uso', value: 'Portátil' });
+  } else if (/batería/i.test(category)) {
+    specs.push({ label: 'Tipo', value: 'Recargable' });
+    specs.push({ label: 'Compatibilidad', value: 'Consultar por WhatsApp' });
+  } else if (/belleza/i.test(category)) {
+    specs.push({ label: 'Uso', value: 'Personal' });
+    specs.push({ label: 'Presentación', value: 'Unidad' });
+  }
+
+  specs.push({ label: 'Estado', value: 'Nuevo' });
+  specs.push({ label: 'Garantía', value: '7 días por defectos de fábrica' });
+  specs.push({ label: 'Procedencia', value: 'Importado' });
+
+  return specs;
+}
+
+function DetailHeader({ whatsappHref, onBack }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-store-line bg-store-soft pl-2 pr-3 text-[11px] font-semibold text-store-ink-soft transition hover:bg-store-hover"
+        >
+          <TbArrowLeft size={18} aria-hidden="true" /> Atrás
+        </button>
+
+        <p className="min-w-0 truncate text-sm font-semibold text-store-ink">
+          Detalles del producto
+        </p>
+
+        {whatsappHref ? (
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Escribir por WhatsApp"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-gain"
+          >
+            <TbBrandWhatsapp size={19} aria-hidden="true" />
+          </a>
+        ) : (
+          <span className="h-9 w-9 shrink-0" aria-hidden="true" />
+        )}
+      </div>
+    </header>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton light className="aspect-[4/5] w-full rounded-3xl" />
+      <div className="rounded-3xl border border-store-line bg-store-surface p-4">
+        <Skeleton light className="h-3 w-24" />
+        <Skeleton light className="mt-3 h-5 w-full" />
+        <Skeleton light className="mt-2 h-5 w-2/3" />
+        <Skeleton light className="mt-4 h-16 w-full rounded-2xl" />
+        <Skeleton light className="mt-3 h-11 w-full rounded-xl" />
+      </div>
+      <Skeleton light className="h-40 w-full rounded-2xl" />
+    </div>
+  );
+}
+
+function SectionCard({ title, children, action }) {
+  return (
+    <section className="rounded-2xl border border-store-line bg-store-surface p-4 shadow-store-card">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold text-store-ink">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export default function StoreProductDetailPage() {
+  const { productId } = useParams();
+  const navigate = useNavigate();
+  const storefrontQuery = useStorefront();
+  const token = useAuthStore((state) => state.token);
+  const authUser = useAuthStore((state) => state.user);
+  const isLoggedIn = Boolean(token && authUser);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [orderProduct, setOrderProduct] = useState(null);
+  const [orderReserved, setOrderReserved] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.add('store-light');
+    document.body.classList.add('store-light');
+
+    return () => {
+      document.documentElement.classList.remove('store-light');
+      document.body.classList.remove('store-light');
+    };
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [productId]);
+
+  const data = storefrontQuery.data;
+  const whatsappNumber = data?.whatsappNumber ?? '';
+  const whatsappDigits = normalizeWhatsAppNumber(whatsappNumber);
+  const whatsappHref = whatsappDigits ? `https://wa.me/${whatsappDigits}` : null;
+  const transferPercent = Number(data?.transferPercent) || 0;
+  const deliveryPrices = [
+    { label: 'Local', value: Number(data?.localDeliveryTax) || 0 },
+    { label: 'Local alejado', value: Number(data?.localFarDeliveryTax) || 0 },
+    { label: 'Fuera del municipio', value: Number(data?.farDeliveryTax) || 0 },
+  ];
+
+  const products = useMemo(
+    () =>
+      groupStorefrontProducts([
+        ...(data?.available ?? []),
+        ...(data?.coming ?? []),
+      ]),
+    [data],
+  );
+
+  const product = products.find((item) => item.id === productId) || orderProduct;
+  const coming = product?.status === 'coming';
+
+  const related = useMemo(() => {
+    if (!product) return [];
+    return products
+      .filter(
+        (item) =>
+          item.id !== product.id &&
+          item.status === 'available' &&
+          item.category === product.category,
+      )
+      .slice(0, 4);
+  }, [products, product]);
+
+  useEffect(() => {
+    if (product) {
+      document.title = `${product.description} · ${APP_NAME}`;
+    }
+  }, [product]);
+
+  const goBack = () => {
+    const index = window.history.state?.idx;
+    if (typeof index === 'number' && index > 0) {
+      sessionStorage.setItem('pm-store-return', '1');
+      navigate(-1);
+    } else {
+      navigate('/tienda-online', { replace: true });
+    }
+  };
+
+  if (storefrontQuery.isLoading) {
+    return (
+      <div className="min-h-screen bg-store-bg text-store-ink">
+        <DetailHeader whatsappHref={null} onBack={goBack} />
+        <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+          <GeneralMessageBanner
+            message={data?.generalMessage}
+            variant="store"
+            className="mb-3"
+          />
+          <DetailSkeleton />
+        </main>
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-store-bg text-store-ink">
+        <DetailHeader whatsappHref={whatsappHref} onBack={goBack} />
+        <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+          <GeneralMessageBanner
+            message={data?.generalMessage}
+            variant="store"
+            className="mb-3"
+          />
+          <div className="rounded-3xl border border-store-line bg-store-surface px-6 py-12 text-center shadow-store-card">
+            <TbPackage size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
+            <p className="mt-3 text-sm font-semibold text-store-ink">
+              Producto no encontrado
+            </p>
+            <p className="mt-1 text-xs text-store-ink-muted">
+              Puede que ya no esté disponible. Vuelve a la tienda para ver el
+              catálogo actualizado.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/tienda-online')}
+              className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-brand-700 px-4 text-xs font-semibold text-white"
+            >
+              Volver a la tienda
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const image = resolveStoreImage(product.imageLarge || product.image);
+  const whatsappLink = coming
+    ? whatsappDigits
+      ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+          `Hola, quiero reservar "${product.description}" ($${formatNumber(
+            product.price,
+          )}) que está por llegar. ¿Cuándo estará disponible?`,
+        )}`
+      : null
+    : buildWhatsAppLink(whatsappNumber, product);
+
+  const specs = suggestedSpecs(product);
+  const description = coming
+    ? `${product.description} forma parte de los productos que ya están comprados y llegarán pronto a Primera Mano. Puedes reservarlo por WhatsApp y te avisamos en cuanto esté listo para entregártelo por mensajería en ${DELIVERY_PLACES}.`
+    : `${product.description} de la categoría ${product.category}, seleccionado por Primera Mano por su calidad y buen precio. Es un producto nuevo y está disponible para entrega inmediata por mensajería en ${DELIVERY_PLACES}.`;
+
+  const handleBuy = () => {
+    if (!isLoggedIn) {
+      navigate('/login', { state: { from: `/tienda-online/producto/${productId}` } });
+      return;
+    }
+
+    setOrderReserved(false);
+    setOrderProduct(product);
+    setOrderOpen(true);
+  };
+
+  const handleCloseOrder = () => {
+    setOrderOpen(false);
+
+    if (orderReserved) {
+      navigate('/tienda-online?tab=available', { replace: true });
+      return;
+    }
+
+    setOrderProduct(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-store-bg text-store-ink">
+      <DetailHeader whatsappHref={whatsappHref} onBack={goBack} />
+
+      <main className="mx-auto w-full max-w-md px-4 pb-32 pt-3">
+        <GeneralMessageBanner
+          message={data?.generalMessage}
+          variant="store"
+          className="mb-3"
+        />
+        <section className="relative overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
+          <div className="relative aspect-[4/5] bg-store-soft">
+            {image ? (
+              <img
+                src={image}
+                alt={product.description}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
+                <TbPackage size={64} aria-hidden="true" />
+              </span>
+            )}
+
+            <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
+              <Badge variant={coming ? 'warning-light' : 'success-light'}>
+                {coming ? 'Próximamente' : 'Disponible'}
+              </Badge>
+            </span>
+
+            {product.quantity > 1 ? (
+              <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-[10px] font-semibold text-store-ink-soft shadow-sm backdrop-blur-sm">
+                <TbPackages size={17} aria-hidden="true" />
+                {formatNumber(product.quantity)} {coming ? 'en camino' : 'disponibles'}
+              </span>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="mt-3 rounded-3xl border border-store-line bg-store-surface p-4 shadow-store-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-store-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-store-ink-muted">
+              <CategoryIcon category={product.category} size={16} />
+              {product.category}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-store-gain">
+              <TbCheck size={15} aria-hidden="true" />
+              {coming ? 'En camino' : 'Calidad verificada'}
+            </span>
+          </div>
+
+          <h1 className="mt-2 text-xl font-semibold leading-snug text-store-ink">
+            {product.description}
+          </h1>
+
+          <div className="mt-3 rounded-2xl bg-store-soft p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-store-ink-faint">
+              Precio en pesos
+            </p>
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+              <p className="text-2xl font-semibold tabular-nums text-store-price">
+                {formatCup(product.price)}
+              </p>
+              {product.priceZelle ? (
+                <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
+                  {formatNumber(product.priceZelle)}{' '}
+                  <span className="text-[11px] font-medium text-store-ink-muted">
+                    zelle
+                  </span>
+                </p>
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {transferPercent > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-store-percent">
+                  <TbBuildingBank size={13} aria-hidden="true" />
+                  Transferencia {transferPercent}%
+                </span>
+              ) : null}
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-store-ink-soft">
+                Precio final
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {HIGHLIGHTS.map(({ icon: Icon, label }) => (
+              <div
+                key={label}
+                className="flex flex-col items-center gap-1 rounded-2xl border border-store-line/70 bg-store-surface px-2 py-2.5 text-center"
+              >
+                <Icon size={18} className="text-brand-700" aria-hidden="true" />
+                <span className="text-[10px] font-medium leading-tight text-store-ink-muted">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="mt-3 space-y-3">
+          <SectionCard title="Descripción">
+            <p className="mt-2 text-xs leading-relaxed text-store-ink-muted">
+              {description}
+            </p>
+            <ul className="mt-3 space-y-1.5">
+              {[
+                'Producto nuevo y revisado antes de publicarse.',
+                'Fotos reales del artículo que recibirás.',
+                'Atención personal por WhatsApp en todo el proceso.',
+              ].map((item) => (
+                <li
+                  key={item}
+                  className="flex items-start gap-2 text-[11px] text-store-ink-muted"
+                >
+                  <TbCheck
+                    size={14}
+                    className="mt-0.5 shrink-0 text-store-gain"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+
+          <SectionCard title="Detalles del producto">
+            <dl className="mt-2 divide-y divide-store-line/70">
+              {specs.map(({ label, value }) => (
+                <div
+                  key={label}
+                  className="flex items-start justify-between gap-4 py-2"
+                >
+                  <dt className="text-[11px] text-store-ink-muted">{label}</dt>
+                  <dd className="max-w-[62%] text-right text-[11px] font-medium text-store-ink">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-2 text-[10px] leading-relaxed text-store-ink-faint">
+              Algunos datos son una guía y se confirman por WhatsApp al momento
+              de la compra.
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-store-ink-faint">
+              La disponibilidad y el precio pueden cambiar si demoras en hacer el
+              pedido.
+            </p>
+          </SectionCard>
+
+          <SectionCard title="Entrega">
+            <div className="mt-2 flex items-start gap-2.5 rounded-2xl bg-store-soft p-3">
+              <TbTruckDelivery
+                size={20}
+                className="mt-0.5 shrink-0 text-brand-700"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold text-store-ink">
+                  Mensajería a tu municipio
+                </p>
+                <p className="text-[11px] text-store-ink-muted">{DELIVERY_PLACES}</p>
+              </div>
+            </div>
+
+            <dl className="mt-2 divide-y divide-store-line/70">
+              <div className="flex items-center justify-between gap-4 py-2">
+                <dt className="text-[11px] text-store-ink-muted">Tiempo estimado</dt>
+                <dd className="text-[11px] font-medium text-store-ink">A convenir</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-2">
+                <dt className="text-[11px] text-store-ink-muted">Coordinación</dt>
+                <dd className="text-[11px] font-medium text-store-ink">
+                  Por WhatsApp
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 py-2">
+                <dt className="text-[11px] text-store-ink-muted">Pago</dt>
+                <dd className="text-[11px] font-medium text-store-ink">
+                  Pesos · Zelle
+                  {transferPercent > 0 ? ` · Transferencia ${transferPercent}%` : ''}
+                </dd>
+              </div>
+              <div className="py-2">
+                <dt className="text-[11px] text-store-ink-muted">
+                  Costo de la mensajería
+                </dt>
+                <dd className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  {deliveryPrices.map(({ label, value }) => (
+                    <div
+                      key={label}
+                      className="rounded-lg bg-store-soft px-2 py-1.5"
+                    >
+                      <p className="text-[9px] font-medium uppercase leading-tight tracking-wide text-store-ink-faint">
+                        {label}
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-store-ink">
+                        {value > 0 ? formatCup(value) : '—'}
+                      </p>
+                    </div>
+                  ))}
+                </dd>
+              </div>
+            </dl>
+          </SectionCard>
+
+          <SectionCard title="¿Cómo comprar?">
+            <ol className="mt-3 space-y-2.5">
+              {BUY_STEPS.map((step, index) => (
+                <li
+                  key={step}
+                  className="flex gap-2.5 text-xs text-store-ink-muted"
+                >
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-semibold text-brand-700">
+                    {index + 1}
+                  </span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
+
+            {whatsappLink ? (
+              <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-store-gain text-sm font-semibold text-white"
+              >
+                <TbBrandWhatsapp size={18} aria-hidden="true" />
+                {coming ? 'Reservar por WhatsApp' : 'Consultar por WhatsApp'}
+              </a>
+            ) : null}
+          </SectionCard>
+        </div>
+
+        {related.length > 0 ? (
+          <section className="mt-4 space-y-2">
+            <h2 className="text-base font-semibold text-store-ink">
+              También te puede interesar
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              {related.map((item) => (
+                <StoreProductCard
+                  key={item.id}
+                  product={item}
+                  whatsappNumber={whatsappNumber}
+                  transferPercent={transferPercent}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={goBack}
+          className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface text-xs font-medium text-store-ink-soft"
+        >
+          <TbArrowLeft size={16} aria-hidden="true" /> Volver a la tienda
+        </button>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-store-line bg-store-surface/95 backdrop-blur">
+        <div className="mx-auto flex max-w-md items-center gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="min-w-0">
+            <p className="text-[10px] uppercase tracking-wide text-store-ink-faint">
+              Precio
+            </p>
+            <p className="text-base font-semibold tabular-nums text-store-price">
+              {formatCup(product.price)}
+            </p>
+          </div>
+
+          {coming ? (
+            <span className="flex h-11 flex-1 items-center justify-center rounded-xl border border-store-line px-4 text-sm font-medium text-store-ink-faint">
+              A la venta pronto
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={handleBuy}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+            >
+              <TbShoppingBag size={18} aria-hidden="true" /> Enviar a mi casa
+            </button>
+          )}
+        </div>
+      </div>
+
+      <StoreOrderModal
+        open={orderOpen}
+        onClose={handleCloseOrder}
+        onCreated={() => setOrderReserved(true)}
+        product={product}
+        user={authUser}
+        deliveryTax={Number(data?.localDeliveryTax) || 0}
+      />
+    </div>
+  );
+}

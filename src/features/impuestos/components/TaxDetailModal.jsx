@@ -42,10 +42,10 @@ export default function TaxDetailModal({ open, tax, onClose, onEdit, onDelete })
             className="mr-auto text-danger hover:bg-danger/10 hover:text-danger"
             onClick={onDelete}
           >
-            <TbTrash size={16} /> Eliminar
+            <TbTrash size={24} /> Eliminar
           </Button>
           <Button variant="secondary" onClick={onEdit}>
-            <TbPencil size={16} /> Editar
+            <TbPencil size={24} /> Editar
           </Button>
           <Button variant="secondary" onClick={onClose}>
             Cerrar

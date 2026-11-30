@@ -6,6 +6,8 @@ const VARIANTS = {
     'bg-brand-600 text-white shadow-sm hover:bg-brand-500 focus-visible:ring-brand-500/25',
   secondary:
     'border border-line bg-surface-raised text-ink-soft shadow-sm hover:bg-surface-hover hover:text-ink focus-visible:ring-brand-500/20',
+  'secondary-light':
+    'border border-store-line bg-store-surface text-store-ink-soft shadow-sm hover:bg-store-soft hover:text-store-ink focus-visible:ring-brand-500/20',
   ghost:
     'text-ink-muted hover:bg-surface-hover hover:text-ink focus-visible:ring-brand-500/20',
   danger:

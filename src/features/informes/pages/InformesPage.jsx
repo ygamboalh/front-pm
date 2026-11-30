@@ -11,6 +11,7 @@ import {
 import PageHeader from '@/shared/components/ui/PageHeader';
 import Card, { CardHeader } from '@/shared/components/ui/Card';
 import Badge from '@/shared/components/ui/Badge';
+import CategoryIcon from '@/shared/components/CategoryIcon';
 import ErrorState from '@/shared/components/ui/ErrorState';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import {
@@ -51,7 +52,7 @@ function ReportStat({ label, value, hint, tone = 'text-ink', icon: Icon }) {
   return (
     <div className="rounded-lg border border-line bg-canvas/40 px-4 py-3">
       <div className="flex items-center gap-1.5">
-        {Icon ? <Icon size={14} className="text-ink-faint" aria-hidden="true" /> : null}
+        {Icon ? <Icon size={21} className="text-ink-faint" aria-hidden="true" /> : null}
         <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
           {label}
         </p>
@@ -280,7 +281,12 @@ export default function InformesPage() {
                 ) : (
                   data.sold.rows.map((row) => (
                     <TableRow key={row.category}>
-                      <TableCell className="font-medium text-ink">{row.category}</TableCell>
+                      <TableCell className="font-medium text-ink">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CategoryIcon category={row.category} className="text-ink-muted" />
+                          {row.category}
+                        </span>
+                      </TableCell>
                       <TableCell align="right" className="tabular-nums">
                         {formatNumber(row.count)}
                       </TableCell>
@@ -378,7 +384,12 @@ export default function InformesPage() {
                 ) : (
                   data.inventory.rows.map((row) => (
                     <TableRow key={row.category}>
-                      <TableCell className="font-medium text-ink">{row.category}</TableCell>
+                      <TableCell className="font-medium text-ink">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CategoryIcon category={row.category} className="text-ink-muted" />
+                          {row.category}
+                        </span>
+                      </TableCell>
                       <TableCell align="right" className="tabular-nums">
                         {formatNumber(row.count)}
                       </TableCell>

@@ -1,5 +1,6 @@
 import { strapiClient } from '@/shared/api/strapiClient';
 import { normalizeConfiguration } from '@/features/configuracion/api';
+import { isNonCalculatedCategory } from '@/shared/lib/constants';
 
 const ACTIVE_STATUSES = ['Recibido', 'Disponible'];
 
@@ -117,17 +118,22 @@ export function buildReportData({
   const now = new Date();
   const monthKey = `${now.getFullYear()}-${now.getMonth()}`;
 
+  const reportableProducts = products.filter(
+    (product) => !isNonCalculatedCategory(product.category),
+  );
+
   const typeCategories = [...types]
     .sort((a, b) => (Number(a.typeId) || 0) - (Number(b.typeId) || 0))
     .map((type) => type.description?.trim())
-    .filter(Boolean);
-  const productCategories = [...new Set(products.map(categoryOf))];
+    .filter(Boolean)
+    .filter((category) => !isNonCalculatedCategory(category));
+  const productCategories = [...new Set(reportableProducts.map(categoryOf))];
   const reportCategories = [
     ...typeCategories,
     ...productCategories.filter((category) => !typeCategories.includes(category)),
   ];
 
-  const soldProducts = products.filter(
+  const soldProducts = reportableProducts.filter(
     (product) => product.deliveredStatus === 'Vendido',
   );
   const soldThisMonth = soldProducts.filter((product) => {
@@ -136,10 +142,10 @@ export function buildReportData({
     return `${date.getFullYear()}-${date.getMonth()}` === monthKey;
   });
 
-  const purchasedProducts = products.filter(
+  const purchasedProducts = reportableProducts.filter(
     (product) => product.deliveredStatus === 'Comprado',
   );
-  const activeProducts = products.filter((product) =>
+  const activeProducts = reportableProducts.filter((product) =>
     ACTIVE_STATUSES.includes(product.deliveredStatus),
   );
   const stockProducts = activeProducts.filter(isInStock);

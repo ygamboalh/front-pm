@@ -204,7 +204,7 @@ export default function DesignSystemPage() {
                 {skeletonVisible ? 'Ver datos' : 'Ver skeleton'}
               </Button>
               <Button size="sm" onClick={modal.open}>
-                <TbPlus size={16} /> Detalle
+                <TbPlus size={24} /> Detalle
               </Button>
             </div>
           }
@@ -267,7 +267,7 @@ export default function DesignSystemPage() {
             description="Cuando registres el primer encargo aparecerá en esta tabla."
             action={
               <Button size="sm">
-                <TbPlus size={16} /> Crear encargo
+                <TbPlus size={24} /> Crear encargo
               </Button>
             }
           />
@@ -330,11 +330,11 @@ export default function DesignSystemPage() {
             Abrir modal de detalle
           </Button>
           <Button variant="danger" onClick={confirm.open}>
-            <TbTrash size={16} /> Eliminar encargo
+            <TbTrash size={24} /> Eliminar encargo
           </Button>
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-muted">
-          <TbArrowRight size={14} />
+          <TbArrowRight size={21} />
           Cierra con la X, la tecla Escape o haciendo clic fuera del panel.
         </p>
       </Section>
@@ -384,7 +384,7 @@ export default function DesignSystemPage() {
 
       <Card className="border-price/25 bg-price/10">
         <div className="flex items-start gap-3 px-5 py-4">
-          <TbAlertTriangle size={18} className="mt-0.5 shrink-0 text-price" aria-hidden="true" />
+          <TbAlertTriangle size={27} className="mt-0.5 shrink-0 text-price" aria-hidden="true" />
           <p className="text-xs leading-relaxed text-price/85">
             Esta página es solo para desarrollo y no forma parte del menú de producción. Los
             componentes se usarán en las fases 4 a 8.

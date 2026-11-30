@@ -4,6 +4,7 @@ import {
   TbCalendarMonth,
   TbEye,
   TbFilterOff,
+  TbHome,
   TbPencil,
   TbPhoto,
   TbPlus,
@@ -11,11 +12,13 @@ import {
   TbShoppingCart,
   TbSun,
   TbTrash,
+  TbUser,
   TbUserCheck,
 } from 'react-icons/tb';
 import toast from 'react-hot-toast';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import Card, { CardHeader } from '@/shared/components/ui/Card';
+import CategoryIcon from '@/shared/components/CategoryIcon';
 import Button from '@/shared/components/ui/Button';
 import Input from '@/shared/components/ui/Input';
 import Select from '@/shared/components/ui/Select';
@@ -37,7 +40,7 @@ import {
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatDate, formatCup, formatNumber, formatUsd } from '@/shared/lib/formatters';
-import { SENT_BY_LABELS } from '@/shared/lib/constants';
+import { SENT_BY_LABELS, isNonCalculatedCategory } from '@/shared/lib/constants';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { cn } from '@/shared/lib/cn';
 import { useDebounce } from '@/shared/hooks/useDebounce';
@@ -173,7 +176,7 @@ function SalesMiniRow({ title, subtitle, icon: Icon, tone, data, loading }) {
             : 'bg-percent/10 text-percent ring-percent/20',
         )}
       >
-        <Icon size={14} aria-hidden="true" />
+        <Icon size={21} aria-hidden="true" />
       </span>
 
       <div className="min-w-0 w-[110px] shrink-0">
@@ -371,7 +374,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
     setSaleDate('');
   };
 
-  const handleMarkSold = async (soldPrice) => {
+  const handleMarkSold = async (soldPrice, soldToClient) => {
     if (!selected) return;
 
     try {
@@ -386,18 +389,25 @@ export default function ProductosPage({ mode = 'tienda' }) {
         current: selected,
         soldPrice,
         cost: saleCost,
+        soldToClient,
       });
 
+      const skipCash = isNonCalculatedCategory(selected.category);
       let cashRegistered = true;
-      try {
-        await registerSaleInCash.mutateAsync({ product: selected, soldPrice });
-      } catch {
-        cashRegistered = false;
+
+      if (!skipCash) {
+        try {
+          await registerSaleInCash.mutateAsync({ product: selected, soldPrice });
+        } catch {
+          cashRegistered = false;
+        }
       }
 
       detailModal.close();
 
-      if (cashRegistered) {
+      if (skipCash) {
+        toast.success('Conjunto vendido. No afecta Caja ni los informes.');
+      } else if (cashRegistered) {
         toast.success('Producto vendido');
       } else {
         toast.error(
@@ -457,7 +467,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
         actions={
           config.showCreate ? (
             <Button onClick={openCreate}>
-              <TbPlus size={17} /> Nuevo producto
+              <TbPlus size={26} /> Nuevo producto
             </Button>
           ) : config.showReport ? (
             <div className="w-[470px] max-w-full divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-raised/40">
@@ -482,56 +492,89 @@ export default function ProductosPage({ mode = 'tienda' }) {
         }
       />
 
-      <Card className="p-4">
-        <div
-          className={cn(
-            'grid gap-3 md:grid-cols-2',
-            config.dateFilter || config.stockFilter
-              ? 'xl:grid-cols-[minmax(0,1fr)_200px_190px_auto]'
-              : 'xl:grid-cols-[minmax(0,1fr)_200px_auto]',
-          )}
-        >
-          <Input
-            icon={TbSearch}
-            placeholder="Buscar por descripción, categoría, tienda o gestor"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            aria-label="Buscar productos"
-          />
-          <Select
-            aria-label="Filtrar por categoría"
-            placeholder="Todas las categorías"
-            options={categoryOptions}
-            value={category}
-            onChange={(event) => setCategory(event.target.value)}
-          />
-          {config.dateFilter ? (
+      {!config.stockFilter ? (
+        <Card className="p-4">
+          <div
+            className={cn(
+              'grid gap-3 md:grid-cols-2',
+              config.dateFilter
+                ? 'xl:grid-cols-[minmax(0,1fr)_200px_190px_auto]'
+                : 'xl:grid-cols-[minmax(0,1fr)_200px_auto]',
+            )}
+          >
             <Input
-              type="date"
-              aria-label="Filtrar ventas por fecha"
-              value={saleDate}
-              onChange={(event) => setSaleDate(event.target.value)}
+              icon={TbSearch}
+              placeholder="Buscar por descripción, categoría, tienda o gestor"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Buscar productos"
             />
-          ) : config.stockFilter ? (
             <Select
-              aria-label="Filtrar por ubicación"
-              options={STOCK_OPTIONS}
-              value={stock}
-              onChange={(event) => setStock(event.target.value)}
+              aria-label="Filtrar por categoría"
+              placeholder="Todas las categorías"
+              options={categoryOptions}
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
             />
-          ) : null}
-          <Button variant="secondary" onClick={clearFilters} disabled={!hasFilters}>
-            <TbFilterOff size={16} /> Limpiar
-          </Button>
-        </div>
-      </Card>
+            {config.dateFilter ? (
+              <Input
+                type="date"
+                aria-label="Filtrar ventas por fecha"
+                value={saleDate}
+                onChange={(event) => setSaleDate(event.target.value)}
+              />
+            ) : null}
+            <Button variant="secondary" onClick={clearFilters} disabled={!hasFilters}>
+              <TbFilterOff size={24} /> Limpiar
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader
           title={config.tableTitle}
           description={`${formatNumber(meta.total)} productos en este filtro`}
           actions={
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {config.stockFilter ? (
+                <>
+                  <div className="w-52 max-w-full">
+                    <Input
+                      icon={TbSearch}
+                      placeholder="Buscar producto"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      aria-label="Buscar productos"
+                    />
+                  </div>
+                  <div className="w-52 max-w-full">
+                    <Select
+                      aria-label="Filtrar por categoría"
+                      placeholder="Todas las categorías"
+                      options={categoryOptions}
+                      value={category}
+                      onChange={(event) => setCategory(event.target.value)}
+                    />
+                  </div>
+                  <div className="w-44 max-w-full">
+                    <Select
+                      aria-label="Filtrar por ubicación"
+                      options={STOCK_OPTIONS}
+                      value={stock}
+                      onChange={(event) => setStock(event.target.value)}
+                    />
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={clearFilters}
+                    disabled={!hasFilters}
+                    className="h-[42px] gap-1.5 px-3 text-xs"
+                  >
+                    <TbFilterOff size={18} /> Limpiar
+                  </Button>
+                </>
+              ) : null}
               {config.showStats ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-canvas/40 px-3 py-1.5">
                   <CompactStat
@@ -570,7 +613,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
           <Table
             className={cn(
               config.wideTable &&
-                '[&_th]:px-2 [&_td]:px-2 [&_th]:py-2.5 [&_td]:py-2.5',
+                '[&_th]:px-2 [&_td]:px-2 [&_th]:py-2.5',
+              config.stockFilter
+                ? '[&_td]:py-1'
+                : config.wideTable
+                  ? '[&_td]:py-2.5'
+                  : undefined,
             )}
           >
             <TableHead>
@@ -640,7 +688,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                       </Button>
                     ) : config.showCreate ? (
                       <Button size="sm" onClick={openCreate}>
-                        <TbPlus size={16} /> Crear producto
+                        <TbPlus size={24} /> Crear producto
                       </Button>
                     ) : null}
                   </TableEmpty>
@@ -649,6 +697,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
                     const thumbnail = resolveMediaThumbnail(product.productImage, 'thumbnail');
                     const inStock = isInStock(product);
                     const gain = Number(product.gainPlanned) || 0;
+                    const rowCost = Number(product.totalCost) || 0;
+                    const rowPrice = Number(product.sellPrice) || 0;
+                    const rowGainPercent =
+                      rowCost > 0
+                        ? Math.round(((rowPrice - rowCost) / rowCost) * 100)
+                        : null;
                     const usdPriceToday =
                       currentUsdPrice > 0
                         ? computeSuggestedPrice(product, currentUsdPrice)
@@ -662,11 +716,19 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               <img
                                 src={thumbnail}
                                 alt={product.productDescription || 'Producto'}
-                                className="h-11 w-11 shrink-0 rounded-lg object-cover ring-1 ring-line"
+                                className={cn(
+                                  'shrink-0 rounded-lg object-cover ring-1 ring-line',
+                                  config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
+                                )}
                               />
                             ) : (
-                              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-surface-raised text-ink-faint">
-                                <TbPhoto size={18} aria-hidden="true" />
+                              <span
+                                className={cn(
+                                  'flex shrink-0 items-center justify-center rounded-lg bg-surface-raised text-ink-faint',
+                                  config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
+                                )}
+                              >
+                                <TbPhoto size={27} aria-hidden="true" />
                               </span>
                             )}
                             <div className="min-w-0">
@@ -678,9 +740,15 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               >
                                 {product.productDescription || '—'}
                               </p>
-                              <p className="text-xs text-ink-muted">
-                                {product.category || 'Sin categoría'} ·{' '}
-                                {product.shopName || 'Sin tienda'}
+                              <p className="flex items-center gap-1 text-xs text-ink-muted">
+                                <CategoryIcon
+                                  category={product.category}
+                                  size={18}
+                                />
+                                <span className="truncate">
+                                  {product.category || 'Sin categoría'} ·{' '}
+                                  {product.shopName || 'Sin tienda'}
+                                </span>
                               </p>
                             </div>
                           </div>
@@ -778,11 +846,25 @@ export default function ProductosPage({ mode = 'tienda' }) {
                           <>
                             <TableCell>
                               {inStock ? (
-                                <Badge variant="success">En stock</Badge>
+                                <span
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gain/10 text-gain ring-1 ring-inset ring-gain/25"
+                                  title="En stock"
+                                  aria-label="En stock"
+                                >
+                                  <TbHome size={20} aria-hidden="true" />
+                                </span>
                               ) : (
-                                <div className="max-w-[140px]">
-                                  <Badge variant="percent">En gestor</Badge>
-                                  <p className="mt-0.5 truncate text-[11px] text-ink-muted">
+                                <div
+                                  className="flex max-w-[150px] items-center gap-1.5"
+                                  title={`En gestor · ${product.takenByVendor}`}
+                                >
+                                  <span
+                                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-percent/10 text-percent ring-1 ring-inset ring-percent/25"
+                                    aria-label="En gestor"
+                                  >
+                                    <TbUser size={18} aria-hidden="true" />
+                                  </span>
+                                  <p className="truncate text-[11px] text-ink-muted">
                                     {product.takenByVendor}
                                   </p>
                                 </div>
@@ -793,14 +875,29 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               className="whitespace-nowrap font-semibold tabular-nums !text-price"
                             >
                               {formatCup(product.sellPrice)}
+                              {rowGainPercent !== null ? (
+                                <span
+                                  className="ml-1 text-[10px] font-medium tabular-nums text-percent"
+                                  title="Porcentaje de ganancia sobre el coste"
+                                >
+                                  <span className="mr-0.5 text-ink-faint">·</span>
+                                  {rowGainPercent}%
+                                </span>
+                              ) : null}
                             </TableCell>
                             <TableCell align="right" className="whitespace-nowrap">
-                              <p className="font-semibold tabular-nums !text-price">
+                              <span className="font-semibold tabular-nums !text-price">
                                 {usdPriceToday === null ? '—' : formatCup(usdPriceToday)}
-                              </p>
-                              <p className="text-[10px] font-medium tabular-nums text-percent">
-                                {product.gainPercent ? `${product.gainPercent}%` : '—'}
-                              </p>
+                              </span>
+                              {product.gainPercent ? (
+                                <span
+                                  className="ml-1 text-[10px] font-medium tabular-nums text-percent"
+                                  title="Porcentaje usado para calcular el precio actual"
+                                >
+                                  <span className="mr-0.5 text-ink-faint">·</span>
+                                  {product.gainPercent}%
+                                </span>
+                              ) : null}
                             </TableCell>
                             <TableCell
                               align="right"

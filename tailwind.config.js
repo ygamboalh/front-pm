@@ -36,6 +36,21 @@ export default {
         gain: '#34D399',
         percent: '#A78BFA',
         danger: '#FB7185',
+        store: {
+          bg: '#F5F7FB',
+          surface: '#FFFFFF',
+          soft: '#EEF2F7',
+          hover: '#E3E9F2',
+          line: '#DCE3EC',
+          ink: '#0B1220',
+          'ink-soft': '#334155',
+          'ink-muted': '#5B6B83',
+          'ink-faint': '#8A9AAE',
+          price: '#B45309',
+          gain: '#047857',
+          percent: '#7C3AED',
+          danger: '#BE123C',
+        },
       },
       fontFamily: {
         sans: [
@@ -50,6 +65,8 @@ export default {
       boxShadow: {
         card: '0 1px 2px 0 rgb(0 0 0 / 0.35), 0 18px 44px -28px rgb(0 0 0 / 0.9)',
         glow: '0 0 0 1px rgb(59 130 246 / 0.25), 0 0 24px -6px rgb(59 130 246 / 0.35)',
+        'store-card':
+          '0 1px 2px 0 rgb(15 23 42 / 0.05), 0 22px 44px -30px rgb(15 23 42 / 0.25)',
       },
       keyframes: {
         'fade-in': {

@@ -7,8 +7,15 @@ const PAY_STATUS_VARIANTS = {
 
 const DELIVERED_STATUS_VARIANTS = {
   entregado: 'success',
+  entregada: 'success',
+  confirmada: 'brand',
+  cancelada: 'danger',
+  expirada: 'neutral',
   vendido: 'success',
   comprado: 'brand',
+  'enviado por la tienda': 'brand',
+  'recibido en miami': 'percent',
+  'enviado a cuba': 'warning',
   recibido: 'brand',
   disponible: 'brand',
   pendiente: 'neutral',

@@ -89,7 +89,7 @@ export default function CashMovementModal({
                 : 'border-line bg-surface-raised text-ink-muted hover:text-ink',
             )}
           >
-            <TbTrendingUp size={16} aria-hidden="true" /> Ingreso
+            <TbTrendingUp size={24} aria-hidden="true" /> Ingreso
           </button>
           <button
             type="button"
@@ -102,19 +102,19 @@ export default function CashMovementModal({
                 : 'border-line bg-surface-raised text-ink-muted hover:text-ink',
             )}
           >
-            <TbTrendingDown size={16} aria-hidden="true" /> Gasto
+            <TbTrendingDown size={24} aria-hidden="true" /> Gasto
           </button>
         </div>
 
         <Input
-          label="Cantidad (cup)"
+          label="Cantidad ($)"
           type="number"
           inputMode="numeric"
           min="1"
           step="1"
           tone={isIncome ? 'price' : undefined}
           placeholder="0"
-          suffix="cup"
+          prefix="$"
           value={amount}
           error={error || undefined}
           onChange={(event) => {

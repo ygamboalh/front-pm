@@ -12,7 +12,7 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import { SENT_BY_LABELS, SENT_BY_OPTIONS, SHOP_OPTIONS } from '@/shared/lib/constants';
-import { GAIN_PERCENT_OPTIONS, PRODUCT_CATEGORY_OPTIONS, toSelectOptions } from '../constants';
+import { GAIN_PERCENT_OPTIONS, DISCOUNT_OPTIONS, PRODUCT_CATEGORY_OPTIONS, toSelectOptions } from '../constants';
 import {
   computeProductCosts,
   getProductDefaults,
@@ -25,9 +25,17 @@ const SENT_OPTIONS = SENT_BY_OPTIONS.map((value) => ({
   value,
   label: SENT_BY_LABELS[value] || value,
 }));
+const DISCOUNT_SELECT_OPTIONS = DISCOUNT_OPTIONS.map((value) => ({
+  value,
+  label: `${value}%`,
+}));
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES = 3;
+const QUANTITY_OPTIONS = Array.from({ length: 50 }, (_, index) => {
+  const value = index + 1;
+  return { value, label: `${value} ${value === 1 ? 'producto' : 'productos'}` };
+});
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
@@ -67,10 +75,15 @@ export default function ProductFormModal({ open, onClose, product, configuration
   const watchedValues = watch();
   const shopSelect = watchedValues.shopSelect;
   const received = Boolean(watchedValues.received);
+  const inDiscount = Boolean(watchedValues.isInDiscount);
   const canMarkReceived = (product?.deliveredStatus || 'Comprado') === 'Comprado';
   const showArrivalDate = (canMarkReceived && received) || Boolean(watchedValues.arrivedAt);
   const { totalCost, gainPlanned, gainPercent } = computeProductCosts(watchedValues);
   const hasCost = totalCost > 0;
+  const quantity = Math.max(
+    1,
+    Math.min(50, Math.round(Number(watchedValues.quantity) || 1)),
+  );
 
   useEffect(() => {
     if (open) {
@@ -148,7 +161,13 @@ export default function ProductFormModal({ open, onClose, product, configuration
         keepImageIds: existingImages.map((image) => image.id),
         current: product,
       });
-      toast.success(isEditing ? 'Producto actualizado' : 'Producto creado');
+      toast.success(
+        isEditing
+          ? 'Producto actualizado'
+          : quantity > 1
+            ? `${quantity} productos creados`
+            : 'Producto creado',
+      );
       onClose();
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo guardar el producto'));
@@ -167,7 +186,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
           ? product?.productDescription
           : 'Registra un artículo del inventario y sus imágenes.'
       }
-      size="xl"
+      size="2xl"
       closeOnBackdrop={!saving}
       footer={
         <>
@@ -175,315 +194,412 @@ export default function ProductFormModal({ open, onClose, product, configuration
             Cancelar
           </Button>
           <Button type="submit" form={formId} loading={saving}>
-            {isEditing ? 'Guardar cambios' : 'Crear producto'}
+            {isEditing
+              ? 'Guardar cambios'
+              : quantity > 1
+                ? `Crear ${quantity} productos`
+                : 'Crear producto'}
           </Button>
         </>
       }
     >
-      <form
-        id={formId}
-        onSubmit={onSubmit}
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-        noValidate
-      >
-        <Select
-          label="Categoría"
-          placeholder="Selecciona una categoría"
-          options={categoryOptions}
-          error={errors.category?.message}
-          {...register('category')}
-        />
-        <div className="space-y-2">
-          <Select
-            label="Tienda"
-            options={SHOP_SELECT_OPTIONS}
-            error={errors.shopSelect?.message}
-            {...register('shopSelect')}
-          />
-          {shopSelect === 'Otra' ? (
-            <Input
-              aria-label="Nombre de la tienda"
-              placeholder="Nombre de la tienda"
-              error={errors.customShopName?.message}
-              {...register('customShopName')}
-            />
-          ) : null}
-        </div>
-        <Select
-          label="Enviado por"
-          options={SENT_OPTIONS}
-          error={errors.sentBy?.message}
-          {...register('sentBy')}
-        />
-        <Input
-          label="Fecha de compra"
-          type="date"
-          error={errors.buyDate?.message}
-          {...register('buyDate')}
-        />
+      <form id={formId} onSubmit={onSubmit} className="space-y-3" noValidate>
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+          <div className="space-y-3">
+          <section className="rounded-xl border border-line bg-canvas/30 p-3">
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Datos generales
+            </h3>
 
-        <div className="col-span-2">
-          <Input
-            label="Descripción"
-            placeholder="Ej. Tenis deportivos talla 42"
-            error={errors.productDescription?.message}
-            {...register('productDescription')}
-          />
-        </div>
-        <Input
-          label="Precio tienda (USD)"
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          tone="price"
-          prefix="$"
-          error={errors.shopPrice?.message}
-          {...register('shopPrice', { valueAsNumber: true })}
-        />
-        <Input
-          label="Fecha de alta"
-          type="date"
-          error={errors.productCreatedAt?.message}
-          {...register('productCreatedAt')}
-        />
-
-        <Input
-          label="Precio del Zelle (cup)"
-          type="number"
-          inputMode="numeric"
-          step="1"
-          min="0"
-          tone="percent"
-          suffix="cup"
-          error={errors.usdPrice?.message}
-          {...register('usdPrice', { valueAsNumber: true })}
-        />
-        <Input
-          label="Precio de la libra"
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          tone="price"
-          prefix="$"
-          error={errors.poundPrice?.message}
-          {...register('poundPrice', { valueAsNumber: true })}
-        />
-        <Input
-          label="Peso (lb)"
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          error={errors.weight?.message}
-          {...register('weight', { valueAsNumber: true })}
-        />
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="sellPrice" className="text-sm font-medium text-ink-soft">
-              Precio de venta
-            </label>
-            <span className="relative inline-flex items-center">
-              <select
-                aria-label="Porcentaje de ganancia"
-                title="Porcentaje de ganancia"
-                className="h-6 appearance-none rounded-md border border-percent/30 bg-percent/10 pl-2 pr-6 text-[11px] font-semibold text-percent outline-none transition focus:border-percent/60"
-                {...register('gainPercent', {
-                  valueAsNumber: true,
-                  onChange: (event) => {
-                    const percent = Number(event.target.value);
-                    const { totalCost: cost } = computeProductCosts(getValues());
-                    setValue(
-                      'sellPrice',
-                      Math.round(cost * (1 + percent / 100)),
-                      { shouldDirty: true, shouldValidate: true },
-                    );
-                  },
-                })}
-              >
-                {GAIN_PERCENT_OPTIONS.map((percent) => (
-                  <option key={percent} value={percent} className="bg-surface text-ink">
-                    {percent}%
-                  </option>
-                ))}
-              </select>
-              <TbChevronDown
-                size={12}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-1.5 text-percent"
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Select
+                label="Categoría"
+                placeholder="Elige categoría"
+                options={categoryOptions}
+                error={errors.category?.message}
+                {...register('category')}
               />
-            </span>
-          </div>
-          <Input
-            id="sellPrice"
-            type="number"
-            inputMode="numeric"
-            step="1"
-            min="0"
-            tone="price"
-            placeholder="0"
-            suffix="cup"
-            error={errors.sellPrice?.message}
-            {...register('sellPrice', { valueAsNumber: true })}
-          />
-        </div>
+              <div className="space-y-2">
+                <Select
+                  label="Tienda"
+                  options={SHOP_SELECT_OPTIONS}
+                  error={errors.shopSelect?.message}
+                  {...register('shopSelect')}
+                />
+                {shopSelect === 'Otra' ? (
+                  <Input
+                    aria-label="Nombre de la tienda"
+                    placeholder="Nombre de la tienda"
+                    error={errors.customShopName?.message}
+                    {...register('customShopName')}
+                  />
+                ) : null}
+              </div>
+              <Select
+                label="Enviado por"
+                options={SENT_OPTIONS}
+                error={errors.sentBy?.message}
+                {...register('sentBy')}
+              />
 
-        <div className="col-span-2 sm:col-span-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="block text-sm font-medium text-ink-soft">Imágenes</span>
-            {canMarkReceived ? (
-              <label className="flex cursor-pointer items-center gap-2">
-                <span
+              <Input
+                label="Fecha de compra"
+                type="date"
+                error={errors.buyDate?.message}
+                {...register('buyDate')}
+              />
+              <Input
+                label="Fecha de alta"
+                type="date"
+                error={errors.productCreatedAt?.message}
+                {...register('productCreatedAt')}
+              />
+              {isEditing && product?.deliveredStatus === 'Comprado' ? (
+                <Input
+                  label="Reservado para"
+                  inputMode="tel"
+                  placeholder="Teléfono del cliente"
+                  error={errors.preAsignedTo?.message}
+                  {...register('preAsignedTo')}
+                />
+              ) : null}
+              {!isEditing ? (
+                <Select
+                  label="Cantidad"
+                  options={QUANTITY_OPTIONS}
+                  error={errors.quantity?.message}
+                  {...register('quantity', { valueAsNumber: true })}
+                />
+              ) : null}
+
+              <div className="col-span-2">
+                <Input
+                  label="Descripción"
+                  placeholder="Ej. Tenis deportivos talla 42"
+                  error={errors.productDescription?.message}
+                  {...register('productDescription')}
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <Input
+                  label="Video de YouTube"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  error={errors.videoUrl?.message}
+                  {...register('videoUrl')}
+                />
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-line bg-canvas/30 p-3">
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Imágenes
+            </h3>
+
+            <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
+              {existingImages.map((image) => (
+                <div key={image.id} className="relative shrink-0">
+                  <img
+                    src={resolveMediaThumbnail(image, 'thumbnail')}
+                    alt={image.name || 'Imagen del producto'}
+                    className="h-24 w-24 rounded-xl object-cover ring-1 ring-line"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeExisting(image.id)}
+                    className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
+                    aria-label={`Quitar imagen ${image.name || image.id}`}
+                  >
+                    <TbX size={18} />
+                  </button>
+                </div>
+              ))}
+
+              {newFiles.map((file, index) => (
+                <div key={`${file.name}-${index}`} className="relative shrink-0">
+                  <img
+                    src={newPreviews[index]}
+                    alt={file.name}
+                    className="h-24 w-24 rounded-xl object-cover ring-1 ring-brand-500/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeNew(index)}
+                    className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
+                    aria-label={`Quitar imagen ${file.name}`}
+                  >
+                    <TbX size={18} />
+                  </button>
+                </div>
+              ))}
+
+              {totalImages < MAX_IMAGES ? (
+                <label className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
+                  <TbUpload size={27} />
+                  <span className="text-[11px] font-medium">Añadir</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="sr-only"
+                    onChange={handleFilesChange}
+                  />
+                </label>
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+                <TbPhoto size={20} aria-hidden="true" />
+                {totalImages} de {MAX_IMAGES} imágenes · máx. 10 MB
+              </p>
+              {imageError ? (
+                <p className="text-xs font-medium text-danger">{imageError}</p>
+              ) : null}
+            </div>
+          </section>
+        </div>
+          <section className="rounded-xl border border-line bg-canvas/30 p-3">
+            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Precios y medidas
+            </h3>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Precio tienda (USD)"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                tone="price"
+                prefix="$"
+                error={errors.shopPrice?.message}
+                {...register('shopPrice', { valueAsNumber: true })}
+              />
+              <Input
+                label="Precio del Zelle ($)"
+                type="number"
+                inputMode="numeric"
+                step="1"
+                min="0"
+                tone="percent"
+                prefix="$"
+                error={errors.usdPrice?.message}
+                {...register('usdPrice', { valueAsNumber: true })}
+              />
+              <Input
+                label="Precio de la libra"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                tone="price"
+                prefix="$"
+                error={errors.poundPrice?.message}
+                {...register('poundPrice', { valueAsNumber: true })}
+              />
+              <Input
+                label="Peso (lb)"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                error={errors.weight?.message}
+                {...register('weight', { valueAsNumber: true })}
+              />
+
+              <div className="col-span-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="sellPrice"
+                    className="text-sm font-medium text-ink-soft"
+                  >
+                    Precio de venta
+                  </label>
+                  <span className="relative inline-flex items-center">
+                    <select
+                      aria-label="Porcentaje de ganancia"
+                      title="Porcentaje de ganancia"
+                      className="h-6 appearance-none rounded-md border border-percent/30 bg-percent/10 pl-2 pr-6 text-[11px] font-semibold text-percent outline-none transition focus:border-percent/60"
+                      {...register('gainPercent', {
+                        valueAsNumber: true,
+                        onChange: (event) => {
+                          const percent = Number(event.target.value);
+                          const { totalCost: cost } = computeProductCosts(getValues());
+                          setValue(
+                            'sellPrice',
+                            Math.round(cost * (1 + percent / 100)),
+                            { shouldDirty: true, shouldValidate: true },
+                          );
+                        },
+                      })}
+                    >
+                      {GAIN_PERCENT_OPTIONS.map((percent) => (
+                        <option
+                          key={percent}
+                          value={percent}
+                          className="bg-surface text-ink"
+                        >
+                          {percent}%
+                        </option>
+                      ))}
+                    </select>
+                    <TbChevronDown
+                      size={18}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-1.5 text-percent"
+                    />
+                  </span>
+                </div>
+                <Input
+                  id="sellPrice"
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="0"
+                  tone="price"
+                  placeholder="0"
+                  prefix="$"
+                  error={errors.sellPrice?.message}
+                  {...register('sellPrice', { valueAsNumber: true })}
+                />
+              </div>
+
+              <div className={isEditing ? '' : 'col-span-2'}>
+                <Select
+                  label="Descuento aplicable"
+                  options={DISCOUNT_SELECT_OPTIONS}
+                  error={errors.discountAplicable?.message}
+                  {...register('discountAplicable', { valueAsNumber: true })}
+                />
+              </div>
+
+              {isEditing ? (
+                <div className="space-y-1.5">
+                  <span className="block text-sm font-medium text-ink-soft">
+                    Descuento activo
+                  </span>
+                  <label className="flex h-[42px] cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-surface-raised px-3">
+                    <span
+                      className={cn(
+                        'text-xs font-medium',
+                        inDiscount ? 'text-price' : 'text-ink-muted',
+                      )}
+                    >
+                      {inDiscount ? 'Activado' : 'Desactivado'}
+                    </span>
+                    <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+                      <input
+                        type="checkbox"
+                        className="peer sr-only"
+                        {...register('isInDiscount')}
+                      />
+                      <span className="h-5 w-9 rounded-full bg-surface-hover ring-1 ring-inset ring-line transition peer-checked:bg-price/25 peer-checked:ring-price/40" />
+                      <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-ink-faint transition peer-checked:translate-x-4 peer-checked:bg-price" />
+                    </span>
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className="rounded-lg bg-price/10 px-2 py-2 ring-1 ring-inset ring-price/20">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-price/80">
+                  Coste total
+                </p>
+                <p className="text-sm font-semibold tabular-nums text-price">
+                  {formatCup(totalCost)}
+                </p>
+              </div>
+              <div
+                className={cn(
+                  'rounded-lg px-2 py-2 ring-1 ring-inset',
+                  gainPlanned >= 0
+                    ? 'bg-gain/10 ring-gain/20'
+                    : 'bg-danger/10 ring-danger/20',
+                )}
+              >
+                <p
                   className={cn(
-                    'text-[11px] font-medium',
-                    received ? 'text-gain' : 'text-ink-muted',
+                    'text-[10px] font-medium uppercase tracking-wide',
+                    gainPlanned >= 0 ? 'text-gain/80' : 'text-danger/80',
                   )}
                 >
-                  {received ? 'Producto recibido' : '¿Ya llegó a tus manos?'}
-                </span>
-                <span className="relative inline-flex h-5 w-9 items-center">
-                  <input
-                    type="checkbox"
-                    className="peer sr-only"
-                    {...register('received', {
-                      onChange: (event) => {
-                        if (event.target.checked) {
-                          if (!getValues('arrivedAt')) {
-                            setValue('arrivedAt', new Date().toISOString().slice(0, 10), {
-                              shouldDirty: true,
-                            });
+                  Ganancia
+                </p>
+                <p
+                  className={cn(
+                    'text-sm font-semibold tabular-nums',
+                    gainPlanned >= 0 ? 'text-gain' : 'text-danger',
+                  )}
+                >
+                  {formatCup(gainPlanned)}
+                </p>
+              </div>
+              <div className="rounded-lg bg-percent/10 px-2 py-2 ring-1 ring-inset ring-percent/20">
+                <p className="text-[10px] font-medium uppercase tracking-wide text-percent/80">
+                  % ganancia
+                </p>
+                <p className="text-sm font-semibold tabular-nums text-percent">
+                  {hasCost ? `${percentFormatter.format(gainPercent)} %` : '—'}
+                </p>
+              </div>
+            </div>
+
+            {canMarkReceived ? (
+              <>
+                <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-line bg-surface-raised px-3 py-2">
+                  <span className="text-sm font-medium text-ink-soft">
+                    ¿Ya llegó a tus manos?
+                  </span>
+                  <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+                    <input
+                      type="checkbox"
+                      className="peer sr-only"
+                      {...register('received', {
+                        onChange: (event) => {
+                          if (event.target.checked) {
+                            if (!getValues('arrivedAt')) {
+                              setValue(
+                                'arrivedAt',
+                                new Date().toISOString().slice(0, 10),
+                                { shouldDirty: true },
+                              );
+                            }
+                          } else {
+                            setValue('arrivedAt', '', { shouldDirty: true });
                           }
-                        } else {
-                          setValue('arrivedAt', '', { shouldDirty: true });
-                        }
-                      },
-                    })}
-                  />
-                  <span className="h-5 w-9 rounded-full bg-surface-hover ring-1 ring-inset ring-line transition peer-checked:bg-gain/25 peer-checked:ring-gain/40" />
-                  <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-ink-faint transition peer-checked:translate-x-4 peer-checked:bg-gain" />
-                </span>
-              </label>
-            ) : null}
-            {showArrivalDate ? (
-              <label className="flex items-center gap-1.5">
-                <span className="text-[11px] text-ink-muted">Llegada</span>
-                <input
-                  type="date"
-                  aria-label="Fecha de llegada"
-                  className="h-6 rounded-md border border-line bg-surface-raised px-1.5 text-[11px] text-ink outline-none transition focus:border-brand-500"
-                  {...register('arrivedAt')}
-                />
-              </label>
-            ) : null}
-          </div>
-          {errors.arrivedAt ? (
-            <p className="mt-0.5 text-[10px] font-medium text-danger">
-              {errors.arrivedAt.message}
-            </p>
-          ) : null}
-          <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
-            {existingImages.map((image) => (
-              <div key={image.id} className="relative shrink-0">
-                <img
-                  src={resolveMediaThumbnail(image, 'thumbnail')}
-                  alt={image.name || 'Imagen del producto'}
-                  className="h-40 w-40 rounded-xl object-cover ring-1 ring-line"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeExisting(image.id)}
-                  className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
-                  aria-label={`Quitar imagen ${image.name || image.id}`}
-                >
-                  <TbX size={12} />
-                </button>
-              </div>
-            ))}
+                        },
+                      })}
+                    />
+                    <span className="h-5 w-9 rounded-full bg-surface-hover ring-1 ring-inset ring-line transition peer-checked:bg-gain/25 peer-checked:ring-gain/40" />
+                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-ink-faint transition peer-checked:translate-x-4 peer-checked:bg-gain" />
+                  </span>
+                </label>
 
-            {newFiles.map((file, index) => (
-              <div key={`${file.name}-${index}`} className="relative shrink-0">
-                <img
-                  src={newPreviews[index]}
-                  alt={file.name}
-                  className="h-40 w-40 rounded-xl object-cover ring-1 ring-brand-500/40"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeNew(index)}
-                  className="absolute -right-1.5 -top-1.5 rounded-full bg-canvas-deep p-1 text-white shadow transition hover:bg-rose-600"
-                  aria-label={`Quitar imagen ${file.name}`}
-                >
-                  <TbX size={12} />
-                </button>
-              </div>
-            ))}
+                {showArrivalDate ? (
+                  <label className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-raised px-3 py-2">
+                    <span className="text-sm font-medium text-ink-soft">
+                      Fecha de llegada
+                    </span>
+                    <input
+                      type="date"
+                      aria-label="Fecha de llegada"
+                      className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none transition focus:border-brand-500"
+                      {...register('arrivedAt')}
+                    />
+                  </label>
+                ) : null}
 
-            {totalImages < MAX_IMAGES ? (
-              <label className="flex h-40 w-40 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
-                <TbUpload size={20} />
-                <span className="text-[11px] font-medium">Añadir</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={handleFilesChange}
-                />
-              </label>
+                {errors.arrivedAt ? (
+                  <p className="mt-1 text-xs font-medium text-danger">
+                    {errors.arrivedAt.message}
+                  </p>
+                ) : null}
+              </>
             ) : null}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
-              <TbPhoto size={13} aria-hidden="true" />
-              {totalImages} de {MAX_IMAGES} imágenes · máx. 10 MB
-            </p>
-            {imageError ? (
-              <p className="text-xs font-medium text-danger">{imageError}</p>
-            ) : null}
-          </div>
-        </div>
+          </section>
 
-        <div className="col-span-2 flex flex-col justify-center gap-1.5 sm:col-span-1">
-          <div className="rounded-lg bg-price/10 px-3 py-1.5 ring-1 ring-inset ring-price/20">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-price/80">
-              Coste total
-            </p>
-            <p className="text-lg font-semibold tabular-nums text-price">
-              {formatCup(totalCost)}
-            </p>
-          </div>
-          <div
-            className={cn(
-              'rounded-lg px-3 py-1.5 ring-1 ring-inset',
-              gainPlanned >= 0 ? 'bg-gain/10 ring-gain/20' : 'bg-danger/10 ring-danger/20',
-            )}
-          >
-            <p
-              className={cn(
-                'text-[10px] font-medium uppercase tracking-wide',
-                gainPlanned >= 0 ? 'text-gain/80' : 'text-danger/80',
-              )}
-            >
-              Ganancia
-            </p>
-            <p
-              className={cn(
-                'text-lg font-semibold tabular-nums',
-                gainPlanned >= 0 ? 'text-gain' : 'text-danger',
-              )}
-            >
-              {formatCup(gainPlanned)}
-            </p>
-          </div>
-          <div className="rounded-lg bg-percent/10 px-3 py-1.5 ring-1 ring-inset ring-percent/20">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-percent/80">
-              % de ganancia
-            </p>
-            <p className="text-lg font-semibold tabular-nums text-percent">
-              {hasCost ? `${percentFormatter.format(gainPercent)} %` : '—'}
-            </p>
-          </div>
         </div>
       </form>
     </Modal>

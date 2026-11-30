@@ -1,73 +1,196 @@
-import { TbBrandWhatsapp, TbPhoto } from 'react-icons/tb';
+import {
+  TbBrandWhatsapp,
+  TbBuildingBank,
+  TbPackages,
+  TbPhoto,
+  TbPlayerPlayFilled,
+  TbShoppingBag,
+  TbTruckDelivery,
+} from 'react-icons/tb';
+import { Link, useNavigate } from 'react-router-dom';
 import Badge from '@/shared/components/ui/Badge';
+import CategoryIcon from '@/shared/components/CategoryIcon';
 import { formatNumber } from '@/shared/lib/formatters';
-import { cn } from '@/shared/lib/cn';import { buildWhatsAppLink, resolveStoreImage } from '../api';
+import { cn } from '@/shared/lib/cn';
+import {
+  buildWhatsAppLink,
+  getYouTubeId,
+  resolveStoreImage,
+  storeProductPath,
+} from '../api';
 
-export default function StoreProductCard({ product, whatsappNumber }) {
+export default function StoreProductCard({
+  product,
+  whatsappNumber,
+  transferPercent = 0,
+  onWatchVideo,
+  onOpenProduct,
+  onBuy,
+}) {
+  const navigate = useNavigate();
   const coming = product.status === 'coming';
   const image = resolveStoreImage(product.image);
   const whatsappLink = coming ? null : buildWhatsAppLink(whatsappNumber, product);
+  const hasVideo = Boolean(getYouTubeId(product.videoUrl));
+  const detailsHref = storeProductPath(product.id);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-brand-500/40">
-      <div className="relative aspect-[4/3] overflow-hidden bg-surface-raised">
+    <article
+      onClick={(event) => {
+        if (event.target.closest('a,button')) return;
+        onOpenProduct?.();
+        navigate(detailsHref);
+      }}
+      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-store-line bg-store-surface shadow-store-card transition duration-200 hover:-translate-y-0.5 hover:border-brand-300"
+    >
+      <div className="relative aspect-[4/5] overflow-hidden bg-store-soft">
         {image ? (
-          <img
-            src={image}
-            alt={product.description}
-            loading="lazy"
-            className={cn(
-              'h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]',
-              coming && 'opacity-70 grayscale-[35%]',
-            )}
-          />
+          <Link
+            to={detailsHref}
+            onClick={() => onOpenProduct?.()}
+            className="block h-full w-full cursor-pointer"
+            aria-label={`Ver detalles de ${product.description}`}
+          >
+            <img
+              src={image}
+              alt={product.description}
+              loading="lazy"
+              className={cn(
+                'h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]',
+                coming && 'opacity-70 grayscale-[35%]',
+              )}
+            />
+          </Link>
         ) : (
-          <span className="flex h-full w-full items-center justify-center text-ink-faint">
-            <TbPhoto size={34} aria-hidden="true" />
-          </span>
+          <Link
+            to={detailsHref}
+            onClick={() => onOpenProduct?.()}
+            aria-label={`Ver detalles de ${product.description}`}
+            className="flex h-full w-full items-center justify-center text-store-ink-faint"
+          >
+            <TbPhoto size={51} aria-hidden="true" />
+          </Link>
         )}
 
-        <span className="absolute left-3 top-3 inline-flex rounded-full bg-canvas/90 p-0.5 shadow-sm backdrop-blur-sm">
-          <Badge variant={coming ? 'warning' : 'success'}>
-            {coming ? 'Próximamente' : 'Disponible'}
-          </Badge>
-        </span>
+        {coming ? (
+          <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
+            <Badge variant="warning-light">Próximamente</Badge>
+          </span>
+        ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+      <div className="flex flex-1 flex-col gap-1 px-2.5 py-2.5">
+        <p className="flex items-center gap-1 text-[9px] font-medium uppercase tracking-wide text-store-ink-faint">
+          <CategoryIcon category={product.category} size={14} />
           {product.category}
         </p>
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
-          {product.description}
+        <h3 className="line-clamp-2 text-[12px] font-semibold leading-[1.25] text-store-ink">
+          <Link
+            to={detailsHref}
+            onClick={() => onOpenProduct?.()}
+            className="transition hover:text-brand-700"
+          >
+            {product.description}
+          </Link>
         </h3>
 
-        <div className="mt-auto flex items-end justify-between gap-3 pt-2">
+        {coming ? null : (
+          <p className="inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-gain">
+            <TbTruckDelivery size={15} aria-hidden="true" />
+            Mensajería
+          </p>
+        )}
+
+        <span className="inline-flex items-center gap-1 text-[9px] font-medium leading-tight text-store-ink-faint">
+          <TbPackages size={13} aria-hidden="true" />
+          {formatNumber(product.quantity)}{' '}
+          {coming
+            ? 'en camino'
+            : product.quantity === 1
+              ? 'disponible'
+              : 'disponibles'}
+        </span>
+
+        <div className="mt-auto space-y-1 pt-1">
           <div>
-            <p className="text-[10px] uppercase tracking-wide text-ink-faint">Precio</p>
-            <p className="text-lg font-semibold tabular-nums text-price">
-              {formatNumber(product.price)}
-              <span className="ml-0.5 text-xs font-medium text-ink-muted">cup</span>
-            </p>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <p className="text-base font-semibold leading-none tabular-nums text-store-price">
+                <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
+                  $
+                </span>
+                {formatNumber(product.price)}
+              </p>
+              {product.priceZelle ? (
+                <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
+                  {formatNumber(product.priceZelle)}{' '}
+                  <span className="text-[10px] font-medium text-store-ink-muted">
+                    zelle
+                  </span>
+                </p>
+              ) : null}
+            </div>
+            {transferPercent > 0 ? (
+              <p
+                className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-percent"
+                title={`${transferPercent}% aceptado por pago con transferencia`}
+              >
+                <TbBuildingBank size={13} aria-hidden="true" />
+                Transferencia {transferPercent}%
+              </p>
+            ) : null}
           </div>
 
           {coming ? (
-            <span className="text-[11px] font-medium text-price">A la venta pronto</span>
+            <span className="flex w-full items-center justify-center rounded-lg border border-store-line px-2 py-1.5 text-center text-[10px] font-medium text-store-price">
+              A la venta pronto
+            </span>
+          ) : onBuy ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => onBuy(product)}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90"
+              >
+                <TbShoppingBag size={14} aria-hidden="true" /> Comprar
+              </button>
+              {whatsappLink ? (
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Consultar por WhatsApp"
+                  title="Consultar por WhatsApp"
+                  className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg border border-store-line bg-store-soft text-store-gain transition hover:text-store-ink"
+                >
+                  <TbBrandWhatsapp size={15} aria-hidden="true" />
+                </a>
+              ) : null}
+            </div>
           ) : whatsappLink ? (
             <a
               href={whatsappLink}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gain px-3 py-2 text-xs font-semibold text-canvas-deep transition hover:bg-gain/90"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90"
             >
-              <TbBrandWhatsapp size={16} aria-hidden="true" /> Comprar
+              <TbBrandWhatsapp size={14} aria-hidden="true" /> Comprar
             </a>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-medium text-ink-faint">
-              <TbBrandWhatsapp size={15} aria-hidden="true" /> Comprar
+            <span className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-store-line px-2 py-1.5 text-[11px] font-medium text-store-ink-faint">
+              <TbBrandWhatsapp size={14} aria-hidden="true" /> Comprar
             </span>
           )}
         </div>
+
+        {hasVideo && onWatchVideo ? (
+          <button
+            type="button"
+            onClick={() => onWatchVideo?.(product)}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-store-line bg-store-soft px-2 py-1.5 text-[10px] font-medium text-store-ink-soft transition hover:border-brand-300 hover:bg-store-soft hover:text-store-ink"
+          >
+            <TbPlayerPlayFilled size={16} aria-hidden="true" /> Ver video
+          </button>
+        ) : null}
       </div>
     </article>
   );
