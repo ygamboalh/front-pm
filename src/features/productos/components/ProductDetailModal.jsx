@@ -214,6 +214,9 @@ export default function ProductDetailModal({
                 <CategoryIcon category={product.category} size={18} />
                 {product.category || 'Sin categoría'}
               </Badge>
+              {product.condition ? (
+                <Badge variant="neutral">{product.condition}</Badge>
+              ) : null}
               <Badge variant="neutral">
                 {SENT_BY_LABELS[product.sentBy] || product.sentBy || 'Sin envío'}
               </Badge>
@@ -221,6 +224,7 @@ export default function ProductDetailModal({
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-line bg-canvas/40 p-3">
               <Field label="Tienda" value={product.shopName} />
+              <Field label="Estado" value={product.condition} />
               <Field label="Compra" value={formatDate(product.buyDate)} />
               <Field
                 label="Precio de lista"

@@ -59,7 +59,7 @@ export async function fetchEncargos({
   const params = {
     'pagination[page]': page,
     'pagination[pageSize]': pageSize,
-    sort: 'encargoCreatedAt:desc',
+    sort: 'encargoCreatedAt:asc',
     'populate[0]': 'productImage',
     'populate[1]': 'shopping',
   };

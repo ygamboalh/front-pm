@@ -4,6 +4,7 @@ import {
   createOrder,
   fetchMyOrders,
   fetchOrders,
+  reserveProduct,
   updateOrderStatus,
 } from './api';
 
@@ -39,6 +40,15 @@ export function useCreateOrder() {
 
   return useMutation({
     mutationFn: createOrder,
+    onSuccess: invalidate,
+  });
+}
+
+export function useReserveProduct() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: reserveProduct,
     onSuccess: invalidate,
   });
 }

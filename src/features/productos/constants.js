@@ -20,10 +20,22 @@ export const DISCOUNT_OPTIONS = [0, 5, 8, 10];
 
 export const PRODUCT_STATUS_OPTIONS = [
   'Comprado',
+  'Enviado',
   'Recibido',
   'Disponible',
   'Vendido',
   'No disponible',
+];
+
+export const PRODUCT_CONDITION_OPTIONS = [
+  'Nuevo',
+  'Nuevo en nylon',
+  'Nuevo en Caja',
+  'Sellado en Caja',
+  'Con detalles menores',
+  'Con defectos',
+  'Usado como nuevo',
+  'Usado visible',
 ];
 
 export function toSelectOptions(values) {

@@ -1,16 +1,69 @@
 import { strapiClient } from '@/shared/api/strapiClient';
 import { normalizeConfiguration } from '@/features/configuracion/api';
 
-const PENDING_FILTER = { 'filters[deliveredStatus][$ne]': 'Entregado' };
-const DELIVERED_FILTER = { 'filters[deliveredStatus][$eq]': 'Entregado' };
+const PRODUCT_FIELDS = {
+  'fields[0]': 'totalCost',
+  'fields[1]': 'weight',
+  'fields[2]': 'poundPrice',
+  'fields[3]': 'usdPrice',
+  'fields[4]': 'takenByVendor',
+  'fields[5]': 'deliveredStatus',
+};
+
+const ENCARGO_FIELDS = {
+  'fields[0]': 'productWeight',
+  'fields[1]': 'poundPrice',
+  'fields[2]': 'deliveredStatus',
+  'fields[3]': 'encargoCreatedAt',
+  'fields[4]': 'productDescription',
+  'fields[5]': 'shopName',
+  'fields[6]': 'productPrice',
+};
+
+async function fetchAllPages(path, params = {}) {
+  const pageSize = 100;
+  let page = 1;
+  let pageCount = 1;
+  const items = [];
+
+  do {
+    const { data } = await strapiClient.get(path, {
+      params: {
+        ...params,
+        'pagination[page]': page,
+        'pagination[pageSize]': pageSize,
+      },
+    });
+
+    items.push(...(data.data ?? []));
+    pageCount = data.meta?.pagination?.pageCount ?? 1;
+    page += 1;
+  } while (page <= pageCount);
+
+  return items;
+}
+
+function productShippingCost(product) {
+  return (
+    (Number(product.weight) || 0) *
+    (Number(product.poundPrice) || 0) *
+    (Number(product.usdPrice) || 0)
+  );
+}
+
+function encargoShippingCost(encargo) {
+  return (
+    (Number(encargo.productWeight) || 0) *
+    (Number(encargo.poundPrice) || 0) *
+    (Number(encargo.shopping?.usdPrice) || 0)
+  );
+}
 
 export async function fetchDashboardOverview() {
   const [
     configurations,
     openShoppings,
-    pendingEncargos,
-    totalEncargos,
-    deliveredEncargos,
+    encargos,
     stockProducts,
     purchasedProducts,
   ] = await Promise.all([
@@ -27,46 +80,68 @@ export async function fetchDashboardOverview() {
         sort: 'shoppingCreatedAt:desc',
       },
     }),
-    strapiClient.get('/api/encargos', {
-      params: {
-        ...PENDING_FILTER,
-        'pagination[pageSize]': 5,
-        sort: 'encargoCreatedAt:desc',
-      },
+    fetchAllPages('/api/encargos', {
+      ...ENCARGO_FIELDS,
+      populate: 'shopping',
+      sort: 'encargoCreatedAt:desc',
     }),
-    strapiClient.get('/api/encargos', {
-      params: { 'pagination[pageSize]': 1 },
+    fetchAllPages('/api/products', {
+      ...PRODUCT_FIELDS,
+      'filters[deliveredStatus][$eq]': 'Recibido',
+      'filters[takenByVendor][$in][0]': 'En stock',
+      'filters[takenByVendor][$in][1]': 'No asignado',
+      'filters[takenByVendor][$in][2]': '',
     }),
-    strapiClient.get('/api/encargos', {
-      params: { ...DELIVERED_FILTER, 'pagination[pageSize]': 1 },
-    }),
-    strapiClient.get('/api/products', {
-      params: {
-        'filters[deliveredStatus][$eq]': 'Recibido',
-        'filters[takenByVendor][$in][0]': 'En stock',
-        'filters[takenByVendor][$in][1]': 'No asignado',
-        'filters[takenByVendor][$in][2]': '',
-        'pagination[pageSize]': 1,
-      },
-    }),
-    strapiClient.get('/api/products', {
-      params: {
-        'filters[deliveredStatus][$eq]': 'Comprado',
-        'pagination[pageSize]': 1,
-      },
+    fetchAllPages('/api/products', {
+      ...PRODUCT_FIELDS,
+      'filters[deliveredStatus][$in][0]': 'Comprado',
+      'filters[deliveredStatus][$in][1]': 'Enviado',
     }),
   ]);
+
+  const pendingEncargos = encargos.filter(
+    (encargo) => encargo.deliveredStatus !== 'Entregado',
+  );
+  const deliveredEncargos = encargos.filter(
+    (encargo) => encargo.deliveredStatus === 'Entregado',
+  );
+
+  const storeCost = stockProducts.reduce(
+    (total, product) => total + (Number(product.totalCost) || 0),
+    0,
+  );
+  const purchasedCost = purchasedProducts.reduce(
+    (total, product) => total + (Number(product.totalCost) || 0),
+    0,
+  );
+  const purchasedShipping = purchasedProducts
+    .filter((product) => product.deliveredStatus === 'Comprado')
+    .reduce((total, product) => total + productShippingCost(product), 0);
+  const shippedCount = purchasedProducts.filter(
+    (product) => product.deliveredStatus === 'Enviado',
+  ).length;
+  const encargosShipping = encargos.reduce(
+    (total, encargo) => total + encargoShippingCost(encargo),
+    0,
+  );
 
   return {
     configuration: normalizeConfiguration(configurations.data.data?.[0] ?? null),
     openShopping: openShoppings.data.data?.[0] ?? null,
-    pendingEncargos: pendingEncargos.data.data ?? [],
+    pendingEncargos: pendingEncargos.slice(0, 5),
     counts: {
-      total: totalEncargos.data.meta?.pagination?.total ?? 0,
-      pending: pendingEncargos.data.meta?.pagination?.total ?? 0,
-      delivered: deliveredEncargos.data.meta?.pagination?.total ?? 0,
-      stock: stockProducts.data.meta?.pagination?.total ?? 0,
-      purchased: purchasedProducts.data.meta?.pagination?.total ?? 0,
+      total: encargos.length,
+      pending: pendingEncargos.length,
+      delivered: deliveredEncargos.length,
+      stock: stockProducts.length,
+      purchased: purchasedProducts.length,
+      shipped: shippedCount,
+    },
+    metrics: {
+      storeCost: Math.round(storeCost),
+      purchasedCost: Math.round(purchasedCost),
+      purchasedShipping: Math.round(purchasedShipping),
+      encargosShipping: Math.round(encargosShipping),
     },
   };
 }

@@ -34,12 +34,16 @@ export function toProductPayload(values, imageIds, current) {
     poundPrice: Number(values.poundPrice) || 0,
     shopPrice: Number(values.shopPrice) || 0,
     sellPrice: Math.round(Number(values.sellPrice) || 0),
+    outPrice: Math.round(
+      Number(values.outPrice) || Number(values.sellPrice) || 0,
+    ),
     soldPrice: Math.round(Number(current?.soldPrice) || 0),
     totalCost,
     weight: Number(values.weight) || 0,
     soldDate:
       isSold && current?.soldDate ? current.soldDate : toDateTime(values.buyDate),
     category: values.category.trim(),
+    condition: values.condition,
     buyDate: toDateTime(values.buyDate),
     gainPlanned,
     gainReal: Math.round(Number(current?.gainReal) || 0),
@@ -50,10 +54,13 @@ export function toProductPayload(values, imageIds, current) {
     deliveredStatus: values.received
       ? 'Recibido'
       : current?.deliveredStatus || 'Comprado',
+    shippedAt: current?.shippedAt ?? null,
     arrivedAt: isReceived ? toDateTime(arrivalDate) : current?.arrivedAt ?? null,
     videoUrl: values.videoUrl?.trim() || null,
     preAsignedTo: values.preAsignedTo?.trim() || null,
     productDescription: values.productDescription.trim(),
+    productLink: values.productLink?.trim() || null,
+    longDescription: values.longDescription.trim(),
     shopName: resolveProductShop(values),
     sentBy: values.sentBy,
     takenByVendor: current?.takenByVendor?.trim() || 'En stock',
@@ -83,6 +90,7 @@ export async function fetchProducts({
   status = '',
   category = '',
   stock = '',
+  reserved = '',
   soldDate = '',
   sort = 'productCreatedAt:desc',
 } = {}) {
@@ -102,7 +110,13 @@ export async function fetchProducts({
   }
 
   if (status) {
-    params['filters[deliveredStatus][$eq]'] = status;
+    if (Array.isArray(status)) {
+      status.forEach((value, index) => {
+        params[`filters[deliveredStatus][$in][${index}]`] = value;
+      });
+    } else {
+      params['filters[deliveredStatus][$eq]'] = status;
+    }
   }
 
   if (category) {
@@ -113,6 +127,12 @@ export async function fetchProducts({
     Object.assign(params, IN_STOCK_FILTER);
   } else if (stock === 'vendor') {
     Object.assign(params, ASSIGNED_VENDOR_FILTER);
+  } else if (stock === 'ordered') {
+    params['filters[reservedForOrder][$notNull]'] = true;
+  }
+
+  if (reserved === 'reserved') {
+    params['filters[reservedForOrder][$notNull]'] = true;
   }
 
   if (soldDate) {
@@ -344,6 +364,56 @@ export async function markProductSold({
   );
 
   return data.data;
+}
+
+export async function markProductShipped({ documentId, current }) {
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}`,
+    {
+      data: {
+        deliveredStatus: 'Enviado',
+        shippedAt: new Date().toISOString(),
+        takenByVendor: current?.takenByVendor?.trim() || 'En stock',
+      },
+    },
+    { params: { status: 'published' } },
+  );
+
+  return data.data;
+}
+
+export async function registerShippingInCash({ product }) {
+  if (!product || isNonCalculatedCategory(product.category)) return null;
+
+  const amount = Math.round(
+    (Number(product.weight) || 0) *
+      (Number(product.poundPrice) || 0) *
+      (Number(product.usdPrice) || 0),
+  );
+
+  if (amount <= 0) return null;
+
+  const { data } = await strapiClient.get('/api/cashes', {
+    params: {
+      sort: 'movementDate:desc',
+      'pagination[pageSize]': 1,
+    },
+  });
+
+  const previousBalance = Number(data.data?.[0]?.resto) || 0;
+
+  const { data: created } = await strapiClient.post('/api/cashes', {
+    data: {
+      gasto: amount,
+      ganancia: 0,
+      resto: previousBalance - amount,
+      motivoGasto: `Envío-${product.category || 'Producto'}-${product.productDescription || ''}`,
+      motivoGanancia: '',
+      movementDate: new Date().toISOString(),
+    },
+  });
+
+  return created.data;
 }
 
 export async function registerSaleInCash({ product, soldPrice }) {

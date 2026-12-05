@@ -29,7 +29,15 @@ import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useOrders, useUpdateOrderStatus } from '../hooks';
 
 const COLUMNS = 7;
-const FILTERS = ['Pendiente', 'Confirmada', 'Entregada', 'Cancelada', ''];
+const FILTERS = [
+  'Pendiente',
+  'Reservado',
+  'Confirmada',
+  'Entregada',
+  'Cancelada',
+  'Cancelada por el usuario',
+  '',
+];
 
 function whatsappHref(order) {
   const digits = String(order.clientPhoneNumber || '').replace(/\D/g, '');
@@ -167,7 +175,11 @@ export default function OrdersPage() {
                 orders.map((order) => {
                   const image = resolveStoreImage(order.image);
                   const wa = whatsappHref(order);
-                  const closed = ['Entregada', 'Cancelada'].includes(order.status);
+                  const closed = [
+                    'Entregada',
+                    'Cancelada',
+                    'Cancelada por el usuario',
+                  ].includes(order.status);
                   const updating =
                     updateStatus.isPending &&
                     updateStatus.variables?.documentId === order.id;
@@ -229,7 +241,12 @@ export default function OrdersPage() {
                         align="right"
                         className="whitespace-nowrap font-semibold tabular-nums !text-price"
                       >
-                        {formatCup(order.productPrice)}
+                        {order.status === 'Reservado' &&
+                        !(Number(order.productPrice) > 0) ? (
+                          <span className="text-ink-soft">Por determinar</span>
+                        ) : (
+                          formatCup(order.productPrice)
+                        )}
                         {Number(order.discountPercent) > 0 ? (
                           <p className="text-[10px] font-medium tabular-nums text-gain">
                             -{formatCup(order.discountAmount)} (
@@ -273,7 +290,9 @@ export default function OrdersPage() {
                             </a>
                           ) : null}
 
-                          {order.status === 'Pendiente' ? (
+                          {order.status === 'Pendiente' ||
+                          (order.status === 'Reservado' &&
+                            Number(order.productPrice) > 0) ? (
                             <ActionIcon
                               label="Confirmar pedido"
                               onClick={() => confirmOrder(order)}
@@ -284,7 +303,7 @@ export default function OrdersPage() {
                             </ActionIcon>
                           ) : null}
 
-                          {!closed ? (
+                          {!closed && order.status !== 'Reservado' ? (
                             <ActionIcon
                               label="Marcar entregado"
                               onClick={() =>

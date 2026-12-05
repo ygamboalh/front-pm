@@ -106,14 +106,28 @@ export function buildWhatsAppLink(number, product) {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+function normalizeGroupText(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[-–—]+$/, '')
+    .trim();
+}
+
 function storefrontGroupKey(product) {
+  // Se agrupan las unidades que representan el mismo artículo: mismo estado,
+  // categoría, nombre y precio. La imagen o el video pueden repetirse con
+  // archivos distintos y no deben separar el artículo.
   return [
     product.status,
-    product.category,
-    product.description,
-    product.price,
-    product.image ?? '',
-    product.videoUrl ?? '',
+    normalizeGroupText(product.category),
+    normalizeGroupText(product.description),
+    normalizeGroupText(product.condition),
+    Number(product.price) || 0,
+    Number(product.outPrice) || 0,
   ].join('|');
 }
 
@@ -179,4 +193,13 @@ export async function fetchStoreHistory() {
   const { data } = await strapiClient.get('/api/clients/me/history');
 
   return data?.data ?? { encargos: [], purchases: [] };
+}
+
+export async function cancelStoreRequest({ type, documentId }) {
+  const { data } = await strapiClient.post('/api/clients/me/cancel', {
+    type,
+    documentId,
+  });
+
+  return data?.data ?? null;
 }

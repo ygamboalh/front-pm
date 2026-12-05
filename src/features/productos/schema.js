@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SENT_BY_OPTIONS, SHOP_OPTIONS } from '@/shared/lib/constants';
-import { GAIN_PERCENT_OPTIONS, DISCOUNT_OPTIONS } from './constants';
+import { GAIN_PERCENT_OPTIONS, DISCOUNT_OPTIONS, PRODUCT_CONDITION_OPTIONS } from './constants';
 
 const money = (message = 'Introduce un número válido') =>
   z.number({ invalid_type_error: message }).min(0, 'No puede ser negativo');
@@ -14,9 +14,26 @@ const integer = (message = 'Introduce un número válido') =>
 export const productSchema = z
   .object({
     category: z.string().trim().min(1, 'Selecciona una categoría'),
+    condition: z.enum(PRODUCT_CONDITION_OPTIONS, {
+      errorMap: () => ({ message: 'Selecciona el estado del producto' }),
+    }),
     shopSelect: z.enum(SHOP_OPTIONS),
     customShopName: z.string().optional(),
     productDescription: z.string().trim().min(2, 'Describe el producto'),
+    productLink: z
+      .string()
+      .trim()
+      .max(500, 'Máximo 500 caracteres')
+      .refine(
+        (value) => !value || /^https?:\/\//i.test(value),
+        'Escribe un enlace que empiece por http:// o https://',
+      )
+      .optional(),
+    longDescription: z
+      .string()
+      .trim()
+      .min(1, 'Escribe la descripción larga')
+      .max(500, 'Máximo 500 caracteres'),
     sentBy: z.enum(SENT_BY_OPTIONS),
     productCreatedAt: z.string().min(1, 'Indica la fecha de alta'),
     buyDate: z.string().min(1, 'Indica la fecha de compra'),
@@ -24,6 +41,7 @@ export const productSchema = z
     poundPrice: money(),
     shopPrice: money(),
     sellPrice: integer(),
+    outPrice: integer(),
     gainPercent: z
       .number({ invalid_type_error: 'Selecciona un porcentaje' })
       .int()
@@ -107,15 +125,24 @@ export function computeSuggestedPrice(product, usdPrice) {
   const { totalCost } = computeProductCosts(product, usdPrice);
   const percent = Number(product?.gainPercent) || 0;
 
-  return totalCost > 0 ? Math.round(totalCost * (1 + percent / 100)) : 0;
+  if (totalCost <= 0) return 0;
+
+  const suggested = Math.round(totalCost * (1 + percent / 100));
+  // Igual que la tienda online: se redondea al millar más cercano.
+  return Math.round(suggested / 1000) * 1000;
 }
 
 export function getProductDefaults(product, configuration) {
   if (product) {
     return {
       category: product.category?.trim() || 'Otros',
+      condition: PRODUCT_CONDITION_OPTIONS.includes(product.condition)
+        ? product.condition
+        : 'Nuevo',
       ...resolveShop(product.shopName),
       productDescription: product.productDescription ?? '',
+      productLink: product.productLink ?? '',
+      longDescription: product.longDescription ?? '',
       sentBy: SENT_BY_OPTIONS.includes(product.sentBy) ? product.sentBy : 'Avion',
       productCreatedAt: toDateInput(product.productCreatedAt),
       buyDate: toDateInput(product.buyDate),
@@ -123,6 +150,8 @@ export function getProductDefaults(product, configuration) {
       poundPrice: Number(product.poundPrice) || 0,
       shopPrice: Number(product.shopPrice) || 0,
       sellPrice: Number(product.sellPrice) || 0,
+      outPrice:
+        Number(product.outPrice) || Number(product.sellPrice) || 0,
       gainPercent: GAIN_PERCENT_OPTIONS.includes(Number(product.gainPercent))
         ? Number(product.gainPercent)
         : 30,
@@ -145,9 +174,12 @@ export function getProductDefaults(product, configuration) {
 
   return {
     category: '',
+    condition: 'Nuevo',
     shopSelect: SHOP_OPTIONS[0],
     customShopName: '',
     productDescription: '',
+    productLink: '',
+    longDescription: '',
     videoUrl: '',
     preAsignedTo: '',
     sentBy: 'Avion',
@@ -157,6 +189,7 @@ export function getProductDefaults(product, configuration) {
     poundPrice: configuration?.poundPrice ?? 0,
     shopPrice: 0,
     sellPrice: 0,
+    outPrice: 0,
     gainPercent: 30,
     discountAplicable: 0,
     isInDiscount: false,

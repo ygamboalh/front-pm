@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   TbArrowLeft,
+  TbBrandWhatsapp,
+  TbCheck,
   TbExternalLink,
+  TbPackage,
   TbSettings,
-  TbShoppingBag,
   TbShoppingCart,
   TbUsers,
 } from 'react-icons/tb';
 import { useQuery } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
 import Card from '@/shared/components/ui/Card';
 import { queryKeys } from '@/shared/api/queryKeys';
-import { formatCup, formatNumber } from '@/shared/lib/formatters';
+import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { formatCup, formatDate, formatNumber } from '@/shared/lib/formatters';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
-import { useOrders } from '@/features/orders/hooks';
+import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
 import { useSalesSummary } from '@/features/productos/hooks';
+import { resolveStoreImage } from '../api';
 import StoreAdminSell from './StoreAdminSell';
 import StoreAdminSettings from './StoreAdminSettings';
 
@@ -49,6 +54,117 @@ function AdminSubheader({ title, onBack }) {
   );
 }
 
+function PendingOrderCard({ order, onApprove, approving }) {
+  const image = resolveStoreImage(order.image);
+  const waDigits = String(order.clientPhoneNumber || '').replace(/\D/g, '');
+  const whatsappHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+        `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.productPrice)}. ¿Confirmamos la compra y coordinamos la entrega?`,
+      )}`
+    : null;
+  const hasDiscount = Number(order.discountPercent) > 0;
+
+  return (
+    <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
+      <div className="flex items-start gap-2.5">
+        {image ? (
+          <img
+            src={image}
+            alt={order.productName}
+            loading="lazy"
+            className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-store-line"
+          />
+        ) : (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-store-soft text-store-ink-faint">
+            <TbPackage size={24} aria-hidden="true" />
+          </span>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <p className="truncate font-mono text-[10px] font-semibold text-store-ink-faint">
+              {order.code}
+            </p>
+            <Badge variant="warning-light">Pendiente</Badge>
+          </div>
+          <p className="mt-0.5 line-clamp-2 text-xs font-semibold leading-snug text-store-ink">
+            {order.productName}
+          </p>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <p className="text-sm font-semibold tabular-nums text-store-price">
+              {formatCup(order.productPrice)}
+            </p>
+            {hasDiscount ? (
+              <p className="text-[10px] font-medium tabular-nums text-store-gain">
+                -{formatCup(order.discountAmount)} ({order.discountPercent}%)
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-store-soft p-2.5 text-[10px]">
+        <div className="min-w-0">
+          <dt className="text-store-ink-faint">Cliente</dt>
+          <dd className="truncate font-medium text-store-ink">
+            {order.clientName || 'Cliente'}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-store-ink-faint">Teléfono</dt>
+          <dd className="truncate font-medium text-store-ink">
+            {order.clientPhoneNumber || '—'}
+          </dd>
+        </div>
+        <div className="col-span-2 min-w-0">
+          <dt className="text-store-ink-faint">Dirección de entrega</dt>
+          <dd className="font-medium leading-snug text-store-ink">
+            {order.deliveryAddress || 'Por confirmar'}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-store-ink-faint">Solicitado</dt>
+          <dd className="font-medium text-store-ink">
+            {formatDate(order.createdAt)}
+          </dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-store-ink-faint">Reserva hasta</dt>
+          <dd className="font-medium text-store-ink">
+            {order.reservationExpiresAt
+              ? formatDate(order.reservationExpiresAt)
+              : '—'}
+          </dd>
+        </div>
+      </dl>
+
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={onApprove}
+          disabled={approving}
+          className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+        >
+          <TbCheck size={15} aria-hidden="true" />
+          {approving ? 'Aprobando…' : 'Aprobar pedido'}
+        </button>
+        {whatsappHref ? (
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Contactar a ${order.clientName || 'el cliente'} por WhatsApp`}
+            className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+          >
+            <TbBrandWhatsapp size={16} aria-hidden="true" />
+            WhatsApp
+          </a>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
 function AdminHome({ onOpen }) {
   const overviewQuery = useQuery({
     queryKey: queryKeys.dashboard.overview,
@@ -57,7 +173,20 @@ function AdminHome({ onOpen }) {
   });
   const salesQuery = useSalesSummary();
   const ordersQuery = useOrders({ status: 'Pendiente' });
+  const updateStatus = useUpdateOrderStatus();
   const pendingOrders = ordersQuery.data ?? [];
+
+  const approveOrder = async (order) => {
+    try {
+      await updateStatus.mutateAsync({
+        documentId: order.id,
+        status: 'Confirmada',
+      });
+      toast.success('Pedido aprobado');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo aprobar el pedido'));
+    }
+  };
 
   const counts = overviewQuery.data?.counts ?? {
     pending: 0,
@@ -131,29 +260,50 @@ function AdminHome({ onOpen }) {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-store-ink">Acciones rápidas</h2>
-        {pendingOrders.length > 0 ? (
-          <a
-            href="/pedidos"
-            className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left shadow-store-card"
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-store-ink">
+            Pedidos por aprobar
+          </h2>
+          <Badge
+            variant={pendingOrders.length > 0 ? 'warning-light' : 'neutral'}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <TbShoppingBag size={20} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-store-ink">
-                {formatNumber(pendingOrders.length)}{' '}
-                {pendingOrders.length === 1
-                  ? 'pedido nuevo'
-                  : 'pedidos nuevos'}
-              </span>
-              <span className="block text-[10px] text-store-ink-muted">
-                Clientes esperando confirmación de compra.
-              </span>
-            </span>
-            <TbExternalLink size={16} className="shrink-0 text-emerald-700" />
-          </a>
-        ) : null}
+            {formatNumber(pendingOrders.length)}
+          </Badge>
+        </div>
+
+        {ordersQuery.isLoading ? (
+          <div className="rounded-2xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
+            Cargando pedidos…
+          </div>
+        ) : pendingOrders.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-store-line bg-store-surface/60 px-4 py-5 text-center text-[11px] text-store-ink-muted">
+            No hay pedidos pendientes por aprobar.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {pendingOrders.map((order) => (
+              <PendingOrderCard
+                key={order.id}
+                order={order}
+                approving={
+                  updateStatus.isPending &&
+                  updateStatus.variables?.documentId === order.id
+                }
+                onApprove={() => approveOrder(order)}
+              />
+            ))}
+            <a
+              href="/pedidos"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface py-2.5 text-[11px] font-semibold text-brand-700"
+            >
+              <TbExternalLink size={14} aria-hidden="true" /> Ver todos los pedidos
+            </a>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-store-ink">Acciones rápidas</h2>
         <div className="grid grid-cols-2 gap-2">
           {quickActions.map(({ id, label, description, icon: Icon, primary }) => (
             <button

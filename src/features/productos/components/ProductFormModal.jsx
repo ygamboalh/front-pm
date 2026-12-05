@@ -12,7 +12,13 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import { SENT_BY_LABELS, SENT_BY_OPTIONS, SHOP_OPTIONS } from '@/shared/lib/constants';
-import { GAIN_PERCENT_OPTIONS, DISCOUNT_OPTIONS, PRODUCT_CATEGORY_OPTIONS, toSelectOptions } from '../constants';
+import {
+  GAIN_PERCENT_OPTIONS,
+  DISCOUNT_OPTIONS,
+  PRODUCT_CATEGORY_OPTIONS,
+  PRODUCT_CONDITION_OPTIONS,
+  toSelectOptions,
+} from '../constants';
 import {
   computeProductCosts,
   getProductDefaults,
@@ -29,6 +35,7 @@ const DISCOUNT_SELECT_OPTIONS = DISCOUNT_OPTIONS.map((value) => ({
   value,
   label: `${value}%`,
 }));
+const CONDITION_SELECT_OPTIONS = toSelectOptions(PRODUCT_CONDITION_OPTIONS);
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES = 3;
@@ -40,7 +47,7 @@ const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
 
-export default function ProductFormModal({ open, onClose, product, configuration }) {
+export default function ProductFormModal({ open, onClose, product, configuration, reservedBy = '' }) {
   const isEditing = Boolean(product);
   const formId = useId();
   const saveProduct = useSaveProduct();
@@ -76,7 +83,9 @@ export default function ProductFormModal({ open, onClose, product, configuration
   const shopSelect = watchedValues.shopSelect;
   const received = Boolean(watchedValues.received);
   const inDiscount = Boolean(watchedValues.isInDiscount);
-  const canMarkReceived = (product?.deliveredStatus || 'Comprado') === 'Comprado';
+  const canMarkReceived = ['Comprado', 'Enviado'].includes(
+    product?.deliveredStatus || 'Comprado',
+  );
   const showArrivalDate = (canMarkReceived && received) || Boolean(watchedValues.arrivedAt);
   const { totalCost, gainPlanned, gainPercent } = computeProductCosts(watchedValues);
   const hasCost = totalCost > 0;
@@ -180,7 +189,20 @@ export default function ProductFormModal({ open, onClose, product, configuration
     <Modal
       open={open}
       onClose={saving ? undefined : onClose}
-      title={isEditing ? 'Editar producto' : 'Nuevo producto'}
+      title={
+        isEditing ? (
+          <span className="flex flex-wrap items-center gap-2">
+            Editar producto
+            {reservedBy ? (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                Reservado por: {reservedBy}
+              </span>
+            ) : null}
+          </span>
+        ) : (
+          'Nuevo producto'
+        )
+      }
       description={
         isEditing
           ? product?.productDescription
@@ -241,6 +263,12 @@ export default function ProductFormModal({ open, onClose, product, configuration
                 error={errors.sentBy?.message}
                 {...register('sentBy')}
               />
+              <Select
+                label="Estado del producto"
+                options={CONDITION_SELECT_OPTIONS}
+                error={errors.condition?.message}
+                {...register('condition')}
+              />
 
               <Input
                 label="Fecha de compra"
@@ -278,6 +306,22 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   placeholder="Ej. Tenis deportivos talla 42"
                   error={errors.productDescription?.message}
                   {...register('productDescription')}
+                />
+              </div>
+              <div className="col-span-2">
+                <Input
+                  label="Enlace del producto"
+                  placeholder="https://tienda.com/producto"
+                  error={errors.productLink?.message}
+                  {...register('productLink')}
+                />
+              </div>
+              <div className="col-span-2">
+                <Input
+                  label="Descripción larga"
+                  placeholder="Detalles ampliados del producto"
+                  error={errors.longDescription?.message}
+                  {...register('longDescription')}
                 />
               </div>
               <div className="col-span-2 sm:col-span-1">
@@ -462,6 +506,20 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   prefix="$"
                   error={errors.sellPrice?.message}
                   {...register('sellPrice', { valueAsNumber: true })}
+                />
+              </div>
+
+              <div className={isEditing ? '' : 'col-span-2'}>
+                <Input
+                  label="Precio en el local ($)"
+                  type="number"
+                  inputMode="numeric"
+                  step="1"
+                  min="0"
+                  tone="price"
+                  prefix="$"
+                  error={errors.outPrice?.message}
+                  {...register('outPrice', { valueAsNumber: true })}
                 />
               </div>
 

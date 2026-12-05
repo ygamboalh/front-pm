@@ -57,6 +57,11 @@ function SaleCard({ product, onSelect }) {
         <p className="line-clamp-2 text-[11px] font-semibold leading-snug text-store-ink">
           {product.productDescription}
         </p>
+        {product.condition ? (
+          <p className="truncate text-[9px] font-medium text-store-ink-faint">
+            {product.condition}
+          </p>
+        ) : null}
         <div className="mt-auto flex items-end justify-between gap-2 pt-1">
           <p className="text-sm font-semibold tabular-nums text-store-price">
             {formatCup(product.sellPrice)}

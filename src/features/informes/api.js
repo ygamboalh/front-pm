@@ -142,8 +142,8 @@ export function buildReportData({
     return `${date.getFullYear()}-${date.getMonth()}` === monthKey;
   });
 
-  const purchasedProducts = reportableProducts.filter(
-    (product) => product.deliveredStatus === 'Comprado',
+  const purchasedProducts = reportableProducts.filter((product) =>
+    ['Comprado', 'Enviado'].includes(product.deliveredStatus),
   );
   const activeProducts = reportableProducts.filter((product) =>
     ACTIVE_STATUSES.includes(product.deliveredStatus),

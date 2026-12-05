@@ -4,6 +4,7 @@ import {
   TbBrandWhatsapp,
   TbBuildingBank,
   TbCheck,
+  TbClock,
   TbPackage,
   TbPackages,
   TbShieldCheck,
@@ -19,6 +20,7 @@ import { APP_NAME } from '@/shared/lib/constants';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreOrderModal from '../components/StoreOrderModal';
+import StoreReserveModal from '../components/StoreReserveModal';
 import { useStorefront } from '../hooks';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import {
@@ -31,9 +33,11 @@ import {
 const DELIVERY_PLACES = 'Niquero · Media Luna · Pilón';
 
 const BUY_STEPS = [
-  'Elige el producto y toma captura si puedes.',
-  'Escríbenos por WhatsApp y espera respuesta.',
-  'Coordina el pago y la entrega por mensajería en tu municipio.',
+  'Selecciona el producto.',
+  'Revisa bien todos los detalles.',
+  'Pide que lo envíen a tu casa.',
+  'Chequea el estado de tu pedido en tu perfil.',
+  'Si existe algún problema, escríbenos por WhatsApp.',
 ];
 
 const HIGHLIGHTS = [
@@ -81,8 +85,8 @@ function suggestedSpecs(product) {
     specs.push({ label: 'Presentación', value: 'Unidad' });
   }
 
-  specs.push({ label: 'Estado', value: 'Nuevo' });
-  specs.push({ label: 'Garantía', value: '7 días por defectos de fábrica' });
+  specs.push({ label: 'Estado', value: product.condition || 'Nuevo' });
+  specs.push({ label: 'Garantía', value: '3 días por defectos de fábrica' });
   specs.push({ label: 'Procedencia', value: 'Importado' });
 
   return specs;
@@ -159,6 +163,9 @@ export default function StoreProductDetailPage() {
   const isLoggedIn = Boolean(token && authUser);
   const [orderOpen, setOrderOpen] = useState(false);
   const [orderProduct, setOrderProduct] = useState(null);
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveProduct, setReserveProduct] = useState(null);
+  const [reserveCreated, setReserveCreated] = useState(false);
   const [orderReserved, setOrderReserved] = useState(false);
 
   useEffect(() => {
@@ -195,7 +202,10 @@ export default function StoreProductDetailPage() {
     [data],
   );
 
-  const product = products.find((item) => item.id === productId) || orderProduct;
+  const product =
+    products.find((item) => item.id === productId) ||
+    orderProduct ||
+    reserveProduct;
   const coming = product?.status === 'coming';
 
   const related = useMemo(() => {
@@ -286,19 +296,51 @@ export default function StoreProductDetailPage() {
     : buildWhatsAppLink(whatsappNumber, product);
 
   const specs = suggestedSpecs(product);
-  const description = coming
-    ? `${product.description} forma parte de los productos que ya están comprados y llegarán pronto a Primera Mano. Puedes reservarlo por WhatsApp y te avisamos en cuanto esté listo para entregártelo por mensajería en ${DELIVERY_PLACES}.`
+  const genericDescription = coming
+    ? `${product.description} forma parte de los productos que ya están comprados y llegarán pronto a Primera Mano. Puedes reservarlo desde la app y te avisamos en cuanto esté listo para entregártelo por mensajería en ${DELIVERY_PLACES}.`
     : `${product.description} de la categoría ${product.category}, seleccionado por Primera Mano por su calidad y buen precio. Es un producto nuevo y está disponible para entrega inmediata por mensajería en ${DELIVERY_PLACES}.`;
+  const description = product.longDescription?.trim() || genericDescription;
+  const appPrice = Number(product.price) || 0;
+  const referencePrice = Number(product.outPrice) || 0;
+  const hasReference = referencePrice > appPrice && appPrice > 0;
+  const savings = hasReference ? referencePrice - appPrice : 0;
+  const savingsPercent = hasReference
+    ? Math.round((savings / referencePrice) * 100)
+    : 0;
 
-  const handleBuy = () => {
+  const handleBuy = (target = product) => {
+    if (!isLoggedIn) {
+      navigate('/login', {
+        state: { from: `/tienda-online/producto/${target.id || productId}` },
+      });
+      return;
+    }
+
+    setOrderReserved(false);
+    setOrderProduct(target);
+    setOrderOpen(true);
+  };
+
+  const handleReserve = () => {
     if (!isLoggedIn) {
       navigate('/login', { state: { from: `/tienda-online/producto/${productId}` } });
       return;
     }
 
-    setOrderReserved(false);
-    setOrderProduct(product);
-    setOrderOpen(true);
+    setReserveCreated(false);
+    setReserveProduct(product);
+    setReserveOpen(true);
+  };
+
+  const handleCloseReserve = () => {
+    setReserveOpen(false);
+
+    if (reserveCreated) {
+      navigate('/tienda-online?tab=coming', { replace: true });
+      return;
+    }
+
+    setReserveProduct(null);
   };
 
   const handleCloseOrder = () => {
@@ -359,7 +401,7 @@ export default function StoreProductDetailPage() {
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-store-gain">
               <TbCheck size={15} aria-hidden="true" />
-              {coming ? 'En camino' : 'Calidad verificada'}
+              {coming ? 'En camino' : product.condition || 'Calidad verificada'}
             </span>
           </div>
 
@@ -369,33 +411,51 @@ export default function StoreProductDetailPage() {
 
           <div className="mt-3 rounded-2xl bg-store-soft p-3">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-store-ink-faint">
-              Precio en pesos
+              {coming ? 'Precio' : 'Precio en la app'}
             </p>
-            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-              <p className="text-2xl font-semibold tabular-nums text-store-price">
-                {formatCup(product.price)}
+            {coming ? (
+              <p className="mt-0.5 text-2xl font-semibold leading-tight text-store-ink">
+                Por determinar
               </p>
-              {product.priceZelle ? (
-                <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
-                  {formatNumber(product.priceZelle)}{' '}
-                  <span className="text-[11px] font-medium text-store-ink-muted">
-                    zelle
-                  </span>
-                </p>
-              ) : null}
-            </div>
+            ) : (
+              <>
+                {hasReference ? (
+                  <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
+                    P. local{' '}
+                    <span className="tabular-nums line-through">
+                      {formatCup(referencePrice)}
+                    </span>
+                  </p>
+                ) : null}
+                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                  <p className="text-2xl font-semibold tabular-nums text-store-price">
+                    {formatCup(appPrice)}
+                  </p>
+                  {product.priceZelle ? (
+                    <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
+                      {formatNumber(product.priceZelle)}{' '}
+                      <span className="text-[11px] font-medium text-store-ink-muted">
+                        zelle
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+                {hasReference ? (
+                  <p className="mt-1.5 inline-flex items-center rounded-full bg-store-gain/10 px-2 py-0.5 text-[10px] font-semibold text-store-gain">
+                    Ahorras {formatCup(savings)} ({savingsPercent}%)
+                  </p>
+                ) : null}
 
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {transferPercent > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-store-percent">
-                  <TbBuildingBank size={13} aria-hidden="true" />
-                  Transferencia {transferPercent}%
-                </span>
-              ) : null}
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-store-ink-soft">
-                Precio final
-              </span>
-            </div>
+                {transferPercent > 0 ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-store-percent">
+                      <TbBuildingBank size={13} aria-hidden="true" />
+                      Transferencia {transferPercent}%
+                    </span>
+                  </div>
+                ) : null}
+              </>
+            )}
           </div>
 
           <div className="mt-3 grid grid-cols-3 gap-2">
@@ -481,7 +541,7 @@ export default function StoreProductDetailPage() {
             <dl className="mt-2 divide-y divide-store-line/70">
               <div className="flex items-center justify-between gap-4 py-2">
                 <dt className="text-[11px] text-store-ink-muted">Tiempo estimado</dt>
-                <dd className="text-[11px] font-medium text-store-ink">A convenir</dd>
+                <dd className="text-[11px] font-medium text-store-ink">A conveniar</dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-2">
                 <dt className="text-[11px] text-store-ink-muted">Coordinación</dt>
@@ -534,7 +594,16 @@ export default function StoreProductDetailPage() {
               ))}
             </ol>
 
-            {whatsappLink ? (
+            {coming ? (
+              <button
+                type="button"
+                onClick={handleReserve}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-store-gain text-sm font-semibold text-white"
+              >
+                <TbClock size={18} aria-hidden="true" />
+                Reservar ahora
+              </button>
+            ) : whatsappLink ? (
               <a
                 href={whatsappLink}
                 target="_blank"
@@ -542,7 +611,7 @@ export default function StoreProductDetailPage() {
                 className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-store-gain text-sm font-semibold text-white"
               >
                 <TbBrandWhatsapp size={18} aria-hidden="true" />
-                {coming ? 'Reservar por WhatsApp' : 'Consultar por WhatsApp'}
+                Consultar por WhatsApp
               </a>
             ) : null}
           </SectionCard>
@@ -560,6 +629,7 @@ export default function StoreProductDetailPage() {
                   product={item}
                   whatsappNumber={whatsappNumber}
                   transferPercent={transferPercent}
+                  onBuy={handleBuy}
                 />
               ))}
             </div>
@@ -581,19 +651,36 @@ export default function StoreProductDetailPage() {
             <p className="text-[10px] uppercase tracking-wide text-store-ink-faint">
               Precio
             </p>
-            <p className="text-base font-semibold tabular-nums text-store-price">
-              {formatCup(product.price)}
-            </p>
+            {coming ? (
+              <p className="text-sm font-semibold leading-tight text-store-ink">
+                Por determinar
+              </p>
+            ) : (
+              <div className="flex items-baseline gap-1.5">
+                {hasReference ? (
+                  <span className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through">
+                    {formatCup(referencePrice)}
+                  </span>
+                ) : null}
+                <p className="text-base font-semibold tabular-nums text-store-price">
+                  {formatCup(appPrice)}
+                </p>
+              </div>
+            )}
           </div>
 
           {coming ? (
-            <span className="flex h-11 flex-1 items-center justify-center rounded-xl border border-store-line px-4 text-sm font-medium text-store-ink-faint">
-              A la venta pronto
-            </span>
+            <button
+              type="button"
+              onClick={handleReserve}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-store-gain px-4 text-sm font-semibold text-white shadow-sm transition active:scale-[0.99]"
+            >
+              <TbClock size={18} aria-hidden="true" /> Reservar ahora
+            </button>
           ) : (
             <button
               type="button"
-              onClick={handleBuy}
+              onClick={() => handleBuy()}
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
             >
               <TbShoppingBag size={18} aria-hidden="true" /> Enviar a mi casa
@@ -606,9 +693,17 @@ export default function StoreProductDetailPage() {
         open={orderOpen}
         onClose={handleCloseOrder}
         onCreated={() => setOrderReserved(true)}
-        product={product}
+        product={orderProduct || product}
         user={authUser}
         deliveryTax={Number(data?.localDeliveryTax) || 0}
+      />
+
+      <StoreReserveModal
+        open={reserveOpen}
+        onClose={handleCloseReserve}
+        onReserved={() => setReserveCreated(true)}
+        product={product}
+        user={authUser}
       />
     </div>
   );

@@ -8,7 +8,9 @@ import {
   fetchProducts,
   fetchSalesSummary,
   markProductSold,
+  markProductShipped,
   registerSaleInCash,
+  registerShippingInCash,
   returnProductFromVendor,
   returnProductToStore,
   saveProduct,
@@ -90,6 +92,28 @@ export function useRegisterSaleInCash() {
 
   return useMutation({
     mutationFn: registerSaleInCash,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
+    },
+  });
+}
+
+export function useMarkProductShipped() {
+  const invalidate = useInvalidateProducts();
+
+  return useMutation({
+    mutationFn: markProductShipped,
+    onSuccess: invalidate,
+  });
+}
+
+export function useRegisterShippingInCash() {
+  const invalidate = useInvalidateProducts();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: registerShippingInCash,
     onSuccess: () => {
       invalidate();
       queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });

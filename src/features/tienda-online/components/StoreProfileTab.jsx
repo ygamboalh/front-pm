@@ -24,8 +24,7 @@ import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatDate, formatNumber, getInitials } from '@/shared/lib/formatters';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import StoreProfileHistory from './StoreProfileHistory';
-import StoreProfileOrders from './StoreProfileOrders';
+import StoreProfileRequests from './StoreProfileRequests';
 import { updateStoreProfile } from '../api';
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -398,8 +397,7 @@ export default function StoreProfileTab({ user, isLoggedIn }) {
         </dl>
       </Card>
 
-      <StoreProfileOrders />
-      <StoreProfileHistory />
+      <StoreProfileRequests />
     </div>
   );
 }

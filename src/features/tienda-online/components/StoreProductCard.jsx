@@ -5,12 +5,13 @@ import {
   TbPhoto,
   TbPlayerPlayFilled,
   TbShoppingBag,
+  TbTag,
   TbTruckDelivery,
 } from 'react-icons/tb';
 import { Link, useNavigate } from 'react-router-dom';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
-import { formatNumber } from '@/shared/lib/formatters';
+import { formatNumber, formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import {
   buildWhatsAppLink,
@@ -33,6 +34,13 @@ export default function StoreProductCard({
   const whatsappLink = coming ? null : buildWhatsAppLink(whatsappNumber, product);
   const hasVideo = Boolean(getYouTubeId(product.videoUrl));
   const detailsHref = storeProductPath(product.id);
+  const appPrice = Number(product.price) || 0;
+  const referencePrice = Number(product.outPrice) || 0;
+  const hasReference = referencePrice > appPrice && appPrice > 0;
+  const savings = hasReference ? referencePrice - appPrice : 0;
+  const savingsPercent = hasReference
+    ? Math.round((savings / referencePrice) * 100)
+    : 0;
 
   return (
     <article
@@ -94,6 +102,13 @@ export default function StoreProductCard({
           </Link>
         </h3>
 
+        {product.condition ? (
+          <span className="inline-flex items-center gap-1 truncate text-[9px] font-medium leading-tight text-store-ink-faint">
+            <TbTag size={12} aria-hidden="true" />
+            <span className="truncate">{product.condition}</span>
+          </span>
+        ) : null}
+
         {coming ? null : (
           <p className="inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-gain">
             <TbTruckDelivery size={15} aria-hidden="true" />
@@ -112,33 +127,59 @@ export default function StoreProductCard({
         </span>
 
         <div className="mt-auto space-y-1 pt-1">
-          <div>
-            <div className="flex flex-wrap items-baseline gap-x-2">
-              <p className="text-base font-semibold leading-none tabular-nums text-store-price">
-                <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
-                  $
-                </span>
-                {formatNumber(product.price)}
-              </p>
-              {product.priceZelle ? (
-                <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
-                  {formatNumber(product.priceZelle)}{' '}
-                  <span className="text-[10px] font-medium text-store-ink-muted">
-                    zelle
+          {coming ? (
+            <p className="text-xs font-semibold leading-tight text-store-ink-soft">
+              Precio: por determinar
+            </p>
+          ) : (
+            <div>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                {hasReference ? (
+                  <span
+                    className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
+                    title="P. local"
+                  >
+                    ${formatNumber(referencePrice)}
                   </span>
+                ) : null}
+                <p className="text-base font-semibold leading-none tabular-nums text-store-price">
+                  <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
+                    $
+                  </span>
+                  {formatNumber(appPrice)}
+                </p>
+                {product.priceZelle ? (
+                  <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
+                    {formatNumber(product.priceZelle)}{' '}
+                    <span className="text-[10px] font-medium text-store-ink-muted">
+                      zelle
+                    </span>
+                  </p>
+                ) : null}
+              </div>
+              <p
+                className={
+                  hasReference
+                    ? 'mt-0.5 text-[9px] font-semibold leading-tight text-store-gain'
+                    : 'mt-0.5 text-[9px] font-medium leading-tight text-store-ink-faint'
+                }
+              >
+                Precio en la app
+                {hasReference
+                  ? ` · Ahorras ${formatCup(savings)} (${savingsPercent}%)`
+                  : ''}
+              </p>
+              {transferPercent > 0 ? (
+                <p
+                  className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-percent"
+                  title={`${transferPercent}% aceptado por pago con transferencia`}
+                >
+                  <TbBuildingBank size={13} aria-hidden="true" />
+                  Transferencia {transferPercent}%
                 </p>
               ) : null}
             </div>
-            {transferPercent > 0 ? (
-              <p
-                className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-percent"
-                title={`${transferPercent}% aceptado por pago con transferencia`}
-              >
-                <TbBuildingBank size={13} aria-hidden="true" />
-                Transferencia {transferPercent}%
-              </p>
-            ) : null}
-          </div>
+          )}
 
           {coming ? (
             <span className="flex w-full items-center justify-center rounded-lg border border-store-line px-2 py-1.5 text-center text-[10px] font-medium text-store-price">

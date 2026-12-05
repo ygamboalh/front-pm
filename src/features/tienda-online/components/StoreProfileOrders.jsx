@@ -47,9 +47,15 @@ function OrderItem({ order }) {
         </p>
 
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-sm font-semibold tabular-nums text-store-price">
-            {formatCup(order.productPrice)}
-          </span>
+          {order.status === 'Reservado' ? (
+            <span className="text-xs font-semibold text-store-ink-soft">
+              Precio por determinar
+            </span>
+          ) : (
+            <span className="text-sm font-semibold tabular-nums text-store-price">
+              {formatCup(order.productPrice)}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 text-[10px] text-store-ink-muted">
             <TbCalendar size={11} aria-hidden="true" />
             {order.createdAt ? formatDate(order.createdAt) : 'Sin fecha'}
@@ -74,7 +80,9 @@ function OrderItem({ order }) {
             ? `Entregado: ${formatDate(order.deliveredAt)}`
             : order.status === 'Cancelada'
               ? 'Pedido cancelado'
-              : 'Entrega pendiente'}
+              : order.status === 'Reservado'
+                ? 'Reserva pendiente de llegada'
+                : 'Entrega pendiente'}
         </p>
 
         {order.deliveryAddress ? (

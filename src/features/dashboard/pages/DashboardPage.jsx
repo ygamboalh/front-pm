@@ -56,6 +56,10 @@ const PERIODS = [
 ];
 
 const PENDING_COLUMNS = 4;
+const SALES_GOAL = 3000000;
+const percentFormatter = new Intl.NumberFormat('es-ES', {
+  maximumFractionDigits: 1,
+});
 
 function TrendPill({ value }) {
   if (value === null || value === undefined) {
@@ -79,13 +83,112 @@ function TrendPill({ value }) {
   );
 }
 
-function KpiCard({ label, value, hint, icon: Icon, trend, tone = 'brand' }) {
+function SalesGoalCard({ amount, count, monthLabel, trend, goal = SALES_GOAL }) {
+  const percent = goal > 0 ? ((Number(amount) || 0) / goal) * 100 : 0;
+  const safePercent = Math.min(100, Math.max(0, percent));
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+            Ventas del mes
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Avance del plan de ventas
+          </p>
+        </div>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-500/20">
+          <TbCash size={27} aria-hidden="true" />
+        </span>
+      </div>
+
+      <p className="mt-3 text-[26px] font-semibold leading-none tabular-nums text-ink">
+        {formatCup(amount)}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-ink-muted">
+          {formatNumber(count)} ventas en {monthLabel}
+        </p>
+        {trend !== undefined ? <TrendPill value={trend} /> : null}
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
+        <span className="text-ink-muted">Meta {formatCup(goal)}</span>
+        <span className="font-semibold tabular-nums text-ink">
+          {percentFormatter.format(percent)}%
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+        <div
+          className="h-full rounded-full bg-brand-500"
+          style={{ width: `${safePercent}%` }}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function FundCard({ total, storeCost, purchasedCost, cash, shipping }) {
+  const rows = [
+    { label: 'En tienda', value: formatCup(storeCost), tone: 'text-percent' },
+    { label: 'Comprados', value: formatCup(purchasedCost), tone: 'text-price' },
+    { label: 'Caja', value: formatCup(cash), tone: 'text-gain' },
+    { label: 'Envíos', value: `-${formatCup(shipping)}`, tone: 'text-danger' },
+  ];
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+            Fondo total
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Inventario + caja − envíos
+          </p>
+        </div>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-300 ring-1 ring-inset ring-brand-500/20">
+          <TbWallet size={27} aria-hidden="true" />
+        </span>
+      </div>
+
+      <p className="mt-3 text-[28px] font-semibold leading-none tabular-nums text-ink">
+        {formatCup(total)}
+      </p>
+
+      <dl className="mt-4 space-y-1.5 border-t border-line/70 pt-3">
+        {rows.map(({ label, value, tone }) => (
+          <div key={label} className="flex items-center justify-between gap-3">
+            <dt className="text-[11px] text-ink-muted">{label}</dt>
+            <dd className={cn('text-[11px] font-semibold tabular-nums', tone)}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function InventoryKpiCard({
+  label,
+  count,
+  amount,
+  percent,
+  hint,
+  icon: Icon,
+  tone = 'percent',
+  barClass = 'bg-percent',
+}) {
   const tones = {
     brand: 'bg-brand-500/10 text-brand-300 ring-brand-500/20',
     gain: 'bg-gain/10 text-gain ring-gain/20',
     price: 'bg-price/10 text-price ring-price/20',
     percent: 'bg-percent/10 text-percent ring-percent/20',
   };
+  const safePercent = Math.min(100, Math.max(0, Number(percent) || 0));
 
   return (
     <Card className="p-5">
@@ -94,23 +197,43 @@ function KpiCard({ label, value, hint, icon: Icon, trend, tone = 'brand' }) {
           <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
             {label}
           </p>
-          <p className="mt-3 text-[26px] font-semibold leading-none tabular-nums text-ink">
-            {value}
-          </p>
+          <p className="mt-1 text-xs text-ink-muted">Artículos y valor al costo</p>
         </div>
         <span
           className={cn(
             'flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-inset',
-            tones[tone] || tones.brand,
+            tones[tone] || tones.percent,
           )}
         >
           <Icon size={27} aria-hidden="true" />
         </span>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-ink-muted">{hint}</p>
-        {trend !== undefined ? <TrendPill value={trend} /> : null}
+
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <p className="text-[26px] font-semibold leading-none tabular-nums text-ink">
+          {formatNumber(count)}
+        </p>
+        <p className="text-xs text-ink-muted">artículos</p>
       </div>
+
+      <p className={cn('mt-2 text-lg font-semibold tabular-nums', tones[tone]?.split(' ')[1] || 'text-ink')}>
+        {formatCup(amount)}
+      </p>
+
+      <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+        <span className="text-ink-muted">del fondo total</span>
+        <span className="font-semibold tabular-nums text-ink">
+          {percentFormatter.format(safePercent)}%
+        </span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-hover">
+        <div
+          className={cn('h-full rounded-full', barClass)}
+          style={{ width: `${safePercent}%` }}
+        />
+      </div>
+
+      <p className="mt-3 text-xs text-ink-muted">{hint}</p>
     </Card>
   );
 }
@@ -561,7 +684,6 @@ export default function DashboardPage() {
   const cash = useMemo(() => summarizeCash(cashQuery.data ?? []), [cashQuery.data]);
 
   const salesTrend = percentChange(month.amount, previousMonth.amount);
-  const gainTrend = percentChange(month.gain, previousMonth.gain);
   const displayName = user?.username || user?.email?.split('@')[0] || 'equipo';
   const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
 
@@ -573,8 +695,30 @@ export default function DashboardPage() {
     delivered: 0,
     stock: 0,
     purchased: 0,
+    shipped: 0,
   };
-  const loading = overviewQuery.isLoading || soldQuery.isLoading;
+
+  const metrics = data?.metrics ?? {
+    storeCost: 0,
+    purchasedCost: 0,
+    purchasedShipping: 0,
+    encargosShipping: 0,
+  };
+  const totalShipping =
+    (Number(metrics.encargosShipping) || 0) +
+    (Number(metrics.purchasedShipping) || 0);
+  const totalFund =
+    (Number(metrics.storeCost) || 0) +
+    (Number(metrics.purchasedCost) || 0) +
+    (Number(cash.balance) || 0) -
+    totalShipping;
+  const storeShare =
+    totalFund > 0 ? ((Number(metrics.storeCost) || 0) / totalFund) * 100 : 0;
+  const purchasedShare =
+    totalFund > 0 ? ((Number(metrics.purchasedCost) || 0) / totalFund) * 100 : 0;
+
+  const loading =
+    overviewQuery.isLoading || soldQuery.isLoading || cashQuery.isLoading;
 
   if (overviewQuery.isError || soldQuery.isError) {
     return (
@@ -624,35 +768,42 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard
-          label="Ventas del mes"
-          value={formatCup(month.amount)}
-          hint={`${formatNumber(month.count)} ventas en ${monthLabel}`}
-          icon={TbCash}
+        <FundCard
+          total={totalFund}
+          storeCost={metrics.storeCost}
+          purchasedCost={metrics.purchasedCost}
+          cash={cash.balance}
+          shipping={totalShipping}
+        />
+        <SalesGoalCard
+          amount={month.amount}
+          count={month.count}
+          monthLabel={monthLabel}
           trend={salesTrend}
-          tone="brand"
         />
-        <KpiCard
-          label="Ganancia real"
-          value={formatCup(month.gain)}
-          hint="Ganancia de las ventas del mes"
-          icon={TbTruckDelivery}
-          trend={gainTrend}
-          tone="gain"
-        />
-        <KpiCard
+        <InventoryKpiCard
           label="En tienda"
-          value={formatNumber(counts.stock)}
+          count={counts.stock}
+          amount={metrics.storeCost}
+          percent={storeShare}
           hint={`${formatNumber(counts.purchased)} productos en camino`}
-          icon={TbPackage}
-          tone="percent"
+          icon={TbTruckDelivery}
+          tone="gain"
+          barClass="bg-gain"
         />
-        <KpiCard
-          label="Encargos pendientes"
-          value={formatNumber(counts.pending)}
-          hint={`${formatNumber(counts.total)} encargos en total`}
+        <InventoryKpiCard
+          label="Comprados"
+          count={counts.purchased}
+          amount={metrics.purchasedCost}
+          percent={purchasedShare}
+          hint={`Envío pendiente: ${formatCup(metrics.purchasedShipping)}${
+            counts.shipped
+              ? ` · ${formatNumber(counts.shipped)} enviados`
+              : ''
+          }`}
           icon={TbShoppingCart}
           tone="price"
+          barClass="bg-price"
         />
       </div>
 

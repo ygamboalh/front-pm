@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
-import { fetchStorefront, fetchStoreHistory } from './api';
+import { cancelStoreRequest, fetchStorefront, fetchStoreHistory } from './api';
 
 export function useStorefront() {
   return useQuery({
@@ -17,5 +17,19 @@ export function useStoreHistory(enabled = true) {
     queryFn: fetchStoreHistory,
     enabled,
     staleTime: 30 * 1000,
+  });
+}
+
+export function useCancelStoreRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: cancelStoreRequest,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.storefront.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.clients.history });
+    },
   });
 }

@@ -46,7 +46,7 @@ import EncargoFormModal from '../components/EncargoFormModal';
 import EncargoDetailModal from '../components/EncargoDetailModal';
 
 const PAGE_SIZE = 10;
-const COLUMNS = 10;
+const COLUMNS = 11;
 const DELIVERED_OPTIONS = toSelectOptions(DELIVERED_STATUS_OPTIONS);
 const PAY_OPTIONS = toSelectOptions(PAY_STATUS_OPTIONS);
 
@@ -71,7 +71,7 @@ function ActionIcon({ label, onClick, children, danger = false }) {
 export default function EncargosPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
-  const [deliveredStatus, setDeliveredStatus] = useState('');
+  const [deliveredStatus, setDeliveredStatus] = useState('Comprado');
   const [payStatus, setPayStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
@@ -226,6 +226,7 @@ export default function EncargosPage() {
                 <TableHeaderCell>Cliente</TableHeaderCell>
                 <TableHeaderCell>Producto</TableHeaderCell>
                 <TableHeaderCell>Estado</TableHeaderCell>
+                <TableHeaderCell align="right">Días</TableHeaderCell>
                 <TableHeaderCell>Pago</TableHeaderCell>
                 <TableHeaderCell align="right">Precio</TableHeaderCell>
                 <TableHeaderCell align="right">Precio tienda</TableHeaderCell>
@@ -266,6 +267,15 @@ export default function EncargosPage() {
                       encargo.productImage,
                       'thumbnail',
                     );
+                    const purchaseTime = encargo.encargoCreatedAt
+                      ? new Date(encargo.encargoCreatedAt).getTime()
+                      : NaN;
+                    const daysPurchased = Number.isFinite(purchaseTime)
+                      ? Math.max(
+                          0,
+                          Math.floor((Date.now() - purchaseTime) / 86400000),
+                        )
+                      : null;
 
                     return (
                       <TableRow key={encargo.documentId || encargo.id}>
@@ -298,6 +308,27 @@ export default function EncargosPage() {
                         <Badge variant={deliveredStatusVariant(encargo.deliveredStatus)}>
                           {encargo.deliveredStatus || '—'}
                         </Badge>
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className="whitespace-nowrap text-xs tabular-nums"
+                      >
+                        {daysPurchased === null ? (
+                          <span className="text-ink-faint">—</span>
+                        ) : (
+                          <span
+                            className={
+                              daysPurchased >= 30
+                                ? 'inline-flex items-center rounded-md bg-danger/10 px-1.5 py-0.5 font-semibold text-danger'
+                                : daysPurchased >= 15
+                                  ? 'inline-flex items-center rounded-md bg-price/10 px-1.5 py-0.5 font-semibold text-price'
+                                  : 'inline-flex items-center rounded-md bg-brand-500/10 px-1.5 py-0.5 font-semibold text-brand-300'
+                            }
+                            title={`Comprado el ${formatDate(encargo.encargoCreatedAt)}`}
+                          >
+                            {formatNumber(daysPurchased)} d
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge variant={payStatusVariant(encargo.payStatus)}>

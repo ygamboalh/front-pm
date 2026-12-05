@@ -12,6 +12,7 @@ import {
   TbShoppingCart,
   TbSun,
   TbTrash,
+  TbTruckDelivery,
   TbUser,
   TbUserCheck,
 } from 'react-icons/tb';
@@ -46,6 +47,7 @@ import { cn } from '@/shared/lib/cn';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { useConfiguration } from '@/features/configuracion/hooks';
+import { useOrders } from '@/features/orders/hooks';
 import { computeProductCosts, computeSuggestedPrice } from '../schema';
 import {
   PRODUCT_CATEGORY_OPTIONS,
@@ -54,10 +56,12 @@ import {
 import {
   useDeleteProduct,
   useMarkProductSold,
+  useMarkProductShipped,
   useProductStats,
   useProductTypes,
   useProducts,
   useRegisterSaleInCash,
+  useRegisterShippingInCash,
   useReturnProductToStore,
   useSalesSummary,
 } from '../hooks';
@@ -73,6 +77,18 @@ const STOCK_OPTIONS = [
   { value: '', label: 'Todo el inventario' },
   { value: 'stock', label: 'En stock' },
   { value: 'vendor', label: 'En gestor' },
+  { value: 'ordered', label: 'Pedidos' },
+];
+
+const RESERVED_OPTIONS = [
+  { value: '', label: 'Todas las compras' },
+  { value: 'reserved', label: 'Solo reservados' },
+];
+
+const SHIPPING_STATUS_OPTIONS = [
+  { value: '', label: 'Comprados y enviados' },
+  { value: 'Comprado', label: 'Comprados' },
+  { value: 'Enviado', label: 'Enviados' },
 ];
 
 const MODES = {
@@ -92,12 +108,13 @@ const MODES = {
     stockFilter: true,
     soldColumns: false,
     purchaseColumns: false,
-    columnCount: 9,
+    columnCount: 11,
     sort: 'productCreatedAt:desc',
     wideTable: true,
   },
   comprados: {
     status: 'Comprado',
+    statuses: ['Comprado', 'Enviado'],
     title: 'Comprados',
     description: 'Productos comprados pendientes de recibir.',
     tableTitle: 'Productos comprados',
@@ -107,12 +124,13 @@ const MODES = {
     showReport: false,
     showVendor: false,
     showStats: false,
+    reservedFilter: true,
     sellAction: 'detail',
     dateFilter: false,
     stockFilter: false,
     soldColumns: false,
     purchaseColumns: true,
-    columnCount: 10,
+    columnCount: 11,
     sort: 'buyDate:asc',
     wideTable: true,
   },
@@ -234,15 +252,17 @@ function SalesMiniRow({ title, subtitle, icon: Icon, tone, data, loading }) {
   );
 }
 
-function ActionIcon({ label, onClick, children, danger = false, tone = 'default' }) {
+function ActionIcon({ label, onClick, children, danger = false, tone = 'default', disabled = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
+      disabled={disabled}
       className={cn(
         'rounded-md p-1.5 transition',
+        disabled && 'cursor-wait opacity-50',
         danger
           ? 'text-ink-faint hover:bg-danger/10 hover:text-danger'
           : tone === 'percent'
@@ -263,6 +283,8 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const debouncedSearch = useDebounce(search, 350);
   const [category, setCategory] = useState('');
   const [stock, setStock] = useState('');
+  const [reservedOnly, setReservedOnly] = useState('');
+  const [shippingStatus, setShippingStatus] = useState('');
   const [saleDate, setSaleDate] = useState('');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
@@ -282,9 +304,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
       page,
       pageSize: PAGE_SIZE,
       search: debouncedSearch,
-      status: config.status,
+      status: config.statuses
+        ? shippingStatus || config.statuses
+        : config.status,
       category,
       stock: config.dateFilter ? '' : stock,
+      reserved: config.reservedFilter ? reservedOnly : '',
       soldDate: config.dateFilter ? saleDate : '',
       sort: config.sort,
     }),
@@ -292,26 +317,46 @@ export default function ProductosPage({ mode = 'tienda' }) {
       page,
       debouncedSearch,
       config.status,
+      config.statuses,
       config.dateFilter,
       config.sort,
+      config.reservedFilter,
       category,
       stock,
+      reservedOnly,
+      shippingStatus,
       saleDate,
     ],
   );
 
   const productsQuery = useProducts(filters);
   const typesQuery = useProductTypes();
+  const ordersQuery = useOrders();
   const statsQuery = useProductStats(config.status, { enabled: config.showStats });
   const salesQuery = useSalesSummary();
   const configurationQuery = useConfiguration();
   const markProductSold = useMarkProductSold();
+  const markProductShipped = useMarkProductShipped();
   const registerSaleInCash = useRegisterSaleInCash();
+  const registerShippingInCash = useRegisterShippingInCash();
   const returnProductToStore = useReturnProductToStore();
   const deleteProduct = useDeleteProduct();
+  const [shippingProductId, setShippingProductId] = useState(null);
 
   const items = useMemo(() => productsQuery.data?.items ?? [], [productsQuery.data]);
   const meta = productsQuery.data?.meta ?? { page: 1, pageCount: 1, total: 0 };
+
+  const ordersByCode = useMemo(() => {
+    const map = {};
+    for (const order of ordersQuery.data ?? []) {
+      if (order.code) map[order.code] = order;
+    }
+    return map;
+  }, [ordersQuery.data]);
+
+  const editingReservedBy = editing?.reservedForOrder
+    ? ordersByCode[editing.reservedForOrder]?.clientPhoneNumber || ''
+    : '';
 
   const categoryOptions = useMemo(() => {
     const types = typesQuery.data ?? [];
@@ -327,11 +372,11 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const currentUsdPrice = Number(configurationQuery.data?.usdPrice) || 0;
   const hasFilters = config.dateFilter
     ? Boolean(debouncedSearch || category || saleDate)
-    : Boolean(debouncedSearch || category || stock);
+    : Boolean(debouncedSearch || category || stock || reservedOnly || shippingStatus);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, category, stock, saleDate]);
+  }, [debouncedSearch, category, stock, reservedOnly, shippingStatus, saleDate]);
 
   const openCreate = () => {
     setEditing(null);
@@ -371,7 +416,43 @@ export default function ProductosPage({ mode = 'tienda' }) {
     setSearch('');
     setCategory('');
     setStock('');
+    setReservedOnly('');
+    setShippingStatus('');
     setSaleDate('');
+  };
+
+  const handleMarkShipped = async (product) => {
+    const key = product.documentId || product.id;
+    setShippingProductId(key);
+
+    try {
+      await markProductShipped.mutateAsync({
+        documentId: product.documentId,
+        current: product,
+      });
+
+      let cashRegistered = true;
+
+      try {
+        await registerShippingInCash.mutateAsync({ product });
+      } catch {
+        cashRegistered = false;
+      }
+
+      if (cashRegistered) {
+        toast.success('Producto marcado como enviado y envío registrado en Caja');
+      } else {
+        toast.error(
+          'Producto marcado como enviado, pero no se pudo registrar el envío en Caja. Regístralo manualmente.',
+        );
+      }
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo marcar el producto como enviado'),
+      );
+    } finally {
+      setShippingProductId(null);
+    }
   };
 
   const handleMarkSold = async (soldPrice, soldToClient) => {
@@ -499,7 +580,9 @@ export default function ProductosPage({ mode = 'tienda' }) {
               'grid gap-3 md:grid-cols-2',
               config.dateFilter
                 ? 'xl:grid-cols-[minmax(0,1fr)_200px_190px_auto]'
-                : 'xl:grid-cols-[minmax(0,1fr)_200px_auto]',
+                : config.reservedFilter
+                  ? 'xl:grid-cols-[minmax(0,1fr)_180px_180px_170px_auto]'
+                  : 'xl:grid-cols-[minmax(0,1fr)_200px_auto]',
             )}
           >
             <Input
@@ -516,6 +599,22 @@ export default function ProductosPage({ mode = 'tienda' }) {
               value={category}
               onChange={(event) => setCategory(event.target.value)}
             />
+            {config.reservedFilter ? (
+              <Select
+                aria-label="Filtrar por reserva"
+                options={RESERVED_OPTIONS}
+                value={reservedOnly}
+                onChange={(event) => setReservedOnly(event.target.value)}
+              />
+            ) : null}
+            {config.statuses ? (
+              <Select
+                aria-label="Filtrar por estado de envío"
+                options={SHIPPING_STATUS_OPTIONS}
+                value={shippingStatus}
+                onChange={(event) => setShippingStatus(event.target.value)}
+              />
+            ) : null}
             {config.dateFilter ? (
               <Input
                 type="date"
@@ -635,6 +734,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                 ) : config.purchaseColumns ? (
                   <>
                     <TableHeaderCell title="Fecha de compra">Compra</TableHeaderCell>
+                    <TableHeaderCell align="right">Días</TableHeaderCell>
                     <TableHeaderCell align="right" title="Precio de tienda">
                       P. tienda
                     </TableHeaderCell>
@@ -650,15 +750,32 @@ export default function ProductosPage({ mode = 'tienda' }) {
                 ) : (
                   <>
                     <TableHeaderCell>Ubicación</TableHeaderCell>
+                    <TableHeaderCell align="right">Días</TableHeaderCell>
                     <TableHeaderCell align="right">Precio</TableHeaderCell>
+                    <TableHeaderCell
+                      align="right"
+                      title="Precio para clientes que compran directamente en tu lugar de trabajo"
+                    >
+                      P. local
+                    </TableHeaderCell>
                     <TableHeaderCell
                       align="right"
                       title="Precio calculado con el USD de Configuración y el % de ganancia del producto"
                     >
                       USD actual
                     </TableHeaderCell>
-                    <TableHeaderCell align="right">Coste</TableHeaderCell>
-                    <TableHeaderCell align="right">Ganancia</TableHeaderCell>
+                    <TableHeaderCell
+                      align="right"
+                      title="Coste registrado al momento de la compra"
+                    >
+                      Coste
+                    </TableHeaderCell>
+                    <TableHeaderCell
+                      align="right"
+                      title="Ganancia planificada al momento de la compra"
+                    >
+                      Ganancia
+                    </TableHeaderCell>
                     <TableHeaderCell>Llegada</TableHeaderCell>
                     <TableHeaderCell align="right">Peso</TableHeaderCell>
                   </>
@@ -697,16 +814,63 @@ export default function ProductosPage({ mode = 'tienda' }) {
                     const thumbnail = resolveMediaThumbnail(product.productImage, 'thumbnail');
                     const inStock = isInStock(product);
                     const gain = Number(product.gainPlanned) || 0;
-                    const rowCost = Number(product.totalCost) || 0;
                     const rowPrice = Number(product.sellPrice) || 0;
+                    const currentCost =
+                      currentUsdPrice > 0
+                        ? computeProductCosts(product, currentUsdPrice).totalCost
+                        : Number(product.totalCost) || 0;
                     const rowGainPercent =
-                      rowCost > 0
-                        ? Math.round(((rowPrice - rowCost) / rowCost) * 100)
+                      currentCost > 0
+                        ? Math.round(((rowPrice - currentCost) / currentCost) * 100)
                         : null;
+                    const rowOutPrice =
+                      Number(product.outPrice) || Number(product.sellPrice) || 0;
+                    const rowOutGainPercent =
+                      currentCost > 0
+                        ? Math.round(((rowOutPrice - currentCost) / currentCost) * 100)
+                        : null;
+                    const stockStart =
+                      product.arrivedAt ||
+                      product.buyDate ||
+                      product.productCreatedAt;
+                    const stockStartTime = stockStart
+                      ? new Date(stockStart).getTime()
+                      : NaN;
+                    const daysInStock = Number.isFinite(stockStartTime)
+                      ? Math.max(
+                          0,
+                          Math.floor((Date.now() - stockStartTime) / 86400000),
+                        )
+                      : null;
+                    const purchaseStart =
+                      product.buyDate || product.productCreatedAt;
+                    const purchaseStartTime = purchaseStart
+                      ? new Date(purchaseStart).getTime()
+                      : NaN;
+                    const daysSincePurchase = Number.isFinite(purchaseStartTime)
+                      ? Math.max(
+                          0,
+                          Math.floor(
+                            (Date.now() - purchaseStartTime) / 86400000,
+                          ),
+                        )
+                      : null;
                     const usdPriceToday =
                       currentUsdPrice > 0
                         ? computeSuggestedPrice(product, currentUsdPrice)
                         : null;
+                    const usdActualGainPercent =
+                      currentCost > 0 && Number(usdPriceToday) > 0
+                        ? Math.round(
+                            ((Number(usdPriceToday) - currentCost) /
+                              currentCost) *
+                              100,
+                          )
+                        : null;
+                    const belowUsdReference =
+                      Number(usdPriceToday) > 0 &&
+                      rowPrice > 0 &&
+                      rowPrice < Number(usdPriceToday);
 
                     return (
                       <TableRow key={product.documentId || product.id}>
@@ -732,14 +896,55 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               </span>
                             )}
                             <div className="min-w-0">
-                              <p
-                                className={cn(
-                                  'truncate font-medium text-ink',
-                                  config.purchaseColumns ? 'max-w-[220px]' : 'max-w-[260px]',
+                              <div className="flex min-w-0 items-center gap-1.5">
+                                {product.productLink ? (
+                                  <a
+                                    href={product.productLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    title={product.productLink}
+                                    className={cn(
+                                      'truncate font-medium text-brand-300 hover:text-brand-200 hover:underline',
+                                      config.purchaseColumns ? 'max-w-[220px]' : 'max-w-[260px]',
+                                    )}
+                                  >
+                                    {product.productDescription || '—'}
+                                  </a>
+                                ) : (
+                                  <p
+                                    className={cn(
+                                      'truncate font-medium text-ink',
+                                      config.purchaseColumns ? 'max-w-[220px]' : 'max-w-[260px]',
+                                    )}
+                                  >
+                                    {product.productDescription || '—'}
+                                  </p>
                                 )}
-                              >
-                                {product.productDescription || '—'}
-                              </p>
+                                {product.reservedForOrder ? (
+                                  <Badge
+                                    variant={
+                                      product.deliveredStatus === 'Comprado'
+                                        ? 'warning'
+                                        : 'brand'
+                                    }
+                                    className="shrink-0 !px-1.5 !py-0 !text-[9px]"
+                                  >
+                                    {product.deliveredStatus === 'Comprado'
+                                      ? 'Reservado'
+                                      : 'Pedido'}
+                                  </Badge>
+                                ) : null}
+                                {config.purchaseColumns ? (
+                                  <Badge
+                                    variant={deliveredStatusVariant(
+                                      product.deliveredStatus,
+                                    )}
+                                    className="shrink-0 !px-1.5 !py-0 !text-[9px]"
+                                  >
+                                    {product.deliveredStatus}
+                                  </Badge>
+                                ) : null}
+                              </div>
                               <p className="flex items-center gap-1 text-xs text-ink-muted">
                                 <CategoryIcon
                                   category={product.category}
@@ -748,6 +953,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                 <span className="truncate">
                                   {product.category || 'Sin categoría'} ·{' '}
                                   {product.shopName || 'Sin tienda'}
+                                  {product.condition ? ` · ${product.condition}` : ''}
                                 </span>
                               </p>
                             </div>
@@ -793,6 +999,28 @@ export default function ProductosPage({ mode = 'tienda' }) {
                           <>
                             <TableCell className="whitespace-nowrap text-ink-soft">
                               {formatDate(product.buyDate)}
+                            </TableCell>
+                            <TableCell
+                              align="right"
+                              className="whitespace-nowrap text-xs tabular-nums"
+                            >
+                              {daysSincePurchase === null ? (
+                                <span className="text-ink-faint">—</span>
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold',
+                                    daysSincePurchase >= 30
+                                      ? 'bg-danger/10 text-danger'
+                                      : daysSincePurchase >= 15
+                                        ? 'bg-price/10 text-price'
+                                        : 'bg-brand-500/10 text-brand-300',
+                                  )}
+                                  title={`Comprado el ${formatDate(purchaseStart)}`}
+                                >
+                                  {formatNumber(daysSincePurchase)} d
+                                </span>
+                              )}
                             </TableCell>
                             <TableCell
                               align="right"
@@ -847,11 +1075,11 @@ export default function ProductosPage({ mode = 'tienda' }) {
                             <TableCell>
                               {inStock ? (
                                 <span
-                                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gain/10 text-gain ring-1 ring-inset ring-gain/25"
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-gain/10 text-gain ring-1 ring-inset ring-gain/25"
                                   title="En stock"
                                   aria-label="En stock"
                                 >
-                                  <TbHome size={20} aria-hidden="true" />
+                                  <TbHome size={16} aria-hidden="true" />
                                 </span>
                               ) : (
                                 <div
@@ -859,10 +1087,10 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                   title={`En gestor · ${product.takenByVendor}`}
                                 >
                                   <span
-                                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-percent/10 text-percent ring-1 ring-inset ring-percent/25"
+                                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-percent/10 text-percent ring-1 ring-inset ring-percent/25"
                                     aria-label="En gestor"
                                   >
-                                    <TbUser size={18} aria-hidden="true" />
+                                    <TbUser size={15} aria-hidden="true" />
                                   </span>
                                   <p className="truncate text-[11px] text-ink-muted">
                                     {product.takenByVendor}
@@ -872,32 +1100,83 @@ export default function ProductosPage({ mode = 'tienda' }) {
                             </TableCell>
                             <TableCell
                               align="right"
-                              className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                              className="whitespace-nowrap text-xs tabular-nums"
+                            >
+                              {daysInStock === null ? (
+                                <span className="text-ink-faint">—</span>
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center rounded-md px-1.5 py-0.5 font-semibold',
+                                    daysInStock >= 30
+                                      ? 'bg-danger/10 text-danger'
+                                      : daysInStock >= 15
+                                        ? 'bg-price/10 text-price'
+                                        : 'bg-gain/10 text-gain',
+                                  )}
+                                  title={`En stock desde ${formatDate(stockStart)}`}
+                                >
+                                  {formatNumber(daysInStock)} d
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell
+                              align="right"
+                              className={cn(
+                                'whitespace-nowrap font-semibold tabular-nums',
+                                belowUsdReference ? '!text-danger' : '!text-price',
+                              )}
+                              title={
+                                belowUsdReference
+                                  ? `El Precio está por debajo del USD actual (${formatCup(usdPriceToday)})`
+                                  : undefined
+                              }
                             >
                               {formatCup(product.sellPrice)}
+                              {belowUsdReference ? (
+                                <span className="ml-1 inline-flex items-center rounded bg-danger/10 px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-danger">
+                                  Bajo
+                                </span>
+                              ) : null}
                               {rowGainPercent !== null ? (
                                 <span
                                   className="ml-1 text-[10px] font-medium tabular-nums text-percent"
-                                  title="Porcentaje de ganancia sobre el coste"
+                                  title="Margen sobre el coste con el USD actual"
                                 >
                                   <span className="mr-0.5 text-ink-faint">·</span>
                                   {rowGainPercent}%
                                 </span>
                               ) : null}
                             </TableCell>
-                            <TableCell align="right" className="whitespace-nowrap">
-                              <span className="font-semibold tabular-nums !text-price">
-                                {usdPriceToday === null ? '—' : formatCup(usdPriceToday)}
+                            <TableCell
+                              align="right"
+                              className="whitespace-nowrap"
+                              title="Precio para venta directa en tu lugar de trabajo"
+                            >
+                              <span className="inline-flex items-baseline gap-1 rounded-lg bg-gradient-to-r from-brand-600/30 via-percent/25 to-price/25 px-2 py-0.5 font-semibold tabular-nums text-brand-100 ring-1 ring-inset ring-brand-400/40 shadow-[0_0_12px_-4px_rgba(99,102,241,0.6)]">
+                                {formatCup(rowOutPrice)}
+                                {rowOutGainPercent !== null ? (
+                                  <span
+                                    className="text-[10px] font-medium text-percent"
+                                    title="Margen sobre el coste con el USD actual"
+                                  >
+                                    ·{rowOutGainPercent}%
+                                  </span>
+                                ) : null}
                               </span>
-                              {product.gainPercent ? (
-                                <span
-                                  className="ml-1 text-[10px] font-medium tabular-nums text-percent"
-                                  title="Porcentaje usado para calcular el precio actual"
-                                >
-                                  <span className="mr-0.5 text-ink-faint">·</span>
-                                  {product.gainPercent}%
-                                </span>
-                              ) : null}
+                            </TableCell>
+                            <TableCell align="right" className="whitespace-nowrap">
+                              <span className="inline-flex items-baseline gap-1 rounded-lg bg-gradient-to-r from-danger/40 via-price/35 to-price/20 px-2 py-0.5 font-semibold tabular-nums text-amber-100 ring-1 ring-inset ring-danger/45 shadow-[0_0_14px_-4px_rgba(244,63,94,0.75)]">
+                                {usdPriceToday === null ? '—' : formatCup(usdPriceToday)}
+                                {usdActualGainPercent !== null ? (
+                                  <span
+                                    className="text-[10px] font-medium text-price"
+                                    title="Margen real sobre el coste actual"
+                                  >
+                                    ·{usdActualGainPercent}%
+                                  </span>
+                                ) : null}
+                              </span>
                             </TableCell>
                             <TableCell
                               align="right"
@@ -953,6 +1232,20 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                 <TbUserCheck size={17} />
                               </ActionIcon>
                             ) : null}
+                            {config.purchaseColumns &&
+                            product.deliveredStatus === 'Comprado' ? (
+                              <ActionIcon
+                                label={`Marcar como enviado ${product.productDescription || ''}`.trim()}
+                                onClick={() => handleMarkShipped(product)}
+                                tone="percent"
+                                disabled={
+                                  shippingProductId ===
+                                  (product.documentId || product.id)
+                                }
+                              >
+                                <TbTruckDelivery size={17} />
+                              </ActionIcon>
+                            ) : null}
                             <ActionIcon
                               label={`Editar producto ${product.productDescription || ''}`.trim()}
                               onClick={() => openEdit(product)}
@@ -994,6 +1287,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
         onClose={formModal.close}
         product={editing}
         configuration={configurationQuery.data}
+        reservedBy={editingReservedBy}
       />
 
       <ProductDetailModal

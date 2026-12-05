@@ -190,7 +190,6 @@ function HomeScreen({
   categoryImages,
   activeCategory,
   featured,
-  waDigits,
   onGoToAvailable,
   onSelectCategory,
   onOpenProduct,
@@ -327,9 +326,11 @@ function HomeScreen({
         <h2 className="text-sm font-semibold text-store-ink">¿Cómo comprar?</h2>
         <ol className="mt-3 space-y-2.5">
           {[
-            'Elige el producto que te guste.',
-            'Escríbenos por WhatsApp indicando el artículo.',
-            'Coordina la entrega por mensajería en tu municipio.',
+            'Selecciona el producto.',
+            'Revisa bien todos los detalles.',
+            'Pide que lo envíen a tu casa.',
+            'Chequea el estado de tu pedido en tu perfil.',
+            'Si existe algún problema, escríbenos por WhatsApp.',
           ].map((step, index) => (
             <li key={step} className="flex gap-2.5 text-xs text-store-ink-muted">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-semibold text-brand-700">
@@ -341,17 +342,6 @@ function HomeScreen({
         </ol>
       </section>
 
-      {waDigits ? (
-        <a
-          href={`https://wa.me/${waDigits}`}
-          target="_blank"
-          rel="noreferrer"
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-store-gain text-sm font-semibold text-white shadow-sm"
-        >
-          <TbBrandWhatsapp size={22} aria-hidden="true" /> Escríbenos por WhatsApp
-        </a>
-      ) : null}
-
       <section className="rounded-2xl border border-store-line bg-store-surface p-4">
         <h2 className="text-sm font-semibold leading-snug text-store-ink">
           Beneficios de registrarse en la aplicación
@@ -361,7 +351,6 @@ function HomeScreen({
             'Prioridad para reservar productos nuevos.',
             'Acceso anticipado a ofertas.',
             'Promociones exclusivas.',
-            'Cupones especiales de cumpleaños.',
             'Descuentos ocasionales en mensajería.',
           ].map((benefit, index) => (
             <li key={benefit} className="flex gap-2.5 text-xs text-store-ink-muted">
@@ -522,10 +511,21 @@ export default function TiendaOnlinePage() {
     return [...base, ...extras];
   }, [data]);
 
-  const categoryCounts = useMemo(() => {
+  const availableCategoryCounts = useMemo(() => {
     const result = {};
 
-    [...(data?.available ?? []), ...(data?.coming ?? [])].forEach((product) => {
+    (data?.available ?? []).forEach((product) => {
+      if (!product.category || product.category === 'Conjunto') return;
+      result[product.category] = (result[product.category] ?? 0) + 1;
+    });
+
+    return result;
+  }, [data]);
+
+  const comingCategoryCounts = useMemo(() => {
+    const result = {};
+
+    (data?.coming ?? []).forEach((product) => {
       if (!product.category || product.category === 'Conjunto') return;
       result[product.category] = (result[product.category] ?? 0) + 1;
     });
@@ -584,8 +584,9 @@ export default function TiendaOnlinePage() {
   const filteredAvailable = (data?.available ?? []).filter(filterProduct);
   const availableUnits = filteredAvailable.length;
   const available = sortProducts(groupStorefrontProducts(filteredAvailable));
-  const coming = groupStorefrontProducts(data?.coming ?? []);
-  const comingUnits = (data?.coming ?? []).length;
+  const filteredComing = (data?.coming ?? []).filter(filterProduct);
+  const coming = groupStorefrontProducts(filteredComing);
+  const comingUnits = filteredComing.length;
   const hasFilters = Boolean(search.trim() || category);
 
   const featured = useMemo(
@@ -719,7 +720,7 @@ export default function TiendaOnlinePage() {
         <CategoryChips
           categories={categories}
           value={category}
-          counts={categoryCounts}
+          counts={availableCategoryCounts}
           onChange={setCategory}
         />
       ) : null}
@@ -778,9 +779,20 @@ export default function TiendaOnlinePage() {
         <span>Estos productos ya están comprados y estarán disponibles cuando lleguen.</span>
       </div>
 
+      {categories.length > 0 ? (
+        <CategoryChips
+          categories={categories}
+          value={category}
+          counts={comingCategoryCounts}
+          onChange={setCategory}
+        />
+      ) : null}
+
       {coming.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-store-line bg-store-surface/60 px-4 py-10 text-center text-xs text-store-ink-muted">
-          No hay productos próximos por ahora.
+          {hasFilters
+            ? 'No hay productos comprados con este filtro.'
+            : 'No hay productos próximos por ahora.'}
         </div>
       ) : (
         <>
@@ -923,14 +935,6 @@ export default function TiendaOnlinePage() {
         </div>
       ) : null}
 
-      {isLoggedIn ? null : (
-        <div className="border-b border-store-line/70 bg-store-surface/70">
-          <p className="mx-auto max-w-md px-4 py-2 text-center text-[11px] font-medium text-store-ink-muted">
-            Regístrate para obtener beneficios
-          </p>
-        </div>
-      )}
-
       <main className="mx-auto w-full max-w-md px-4 pb-28 pt-2">
         {storefrontQuery.isLoading ? (
           <StoreSkeleton />
@@ -952,7 +956,6 @@ export default function TiendaOnlinePage() {
             categoryImages={categoryImages}
             activeCategory={category}
             featured={featured}
-            waDigits={waDigits}
             onGoToAvailable={goToAvailable}
             onSelectCategory={selectCategoryFromHome}
             onOpenProduct={rememberScroll}

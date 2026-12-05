@@ -2,6 +2,7 @@ import { strapiClient } from '@/shared/api/strapiClient';
 
 export const ORDER_STATUS_OPTIONS = [
   'Pendiente',
+  'Reservado',
   'Confirmada',
   'Entregada',
   'Cancelada',
@@ -9,6 +10,7 @@ export const ORDER_STATUS_OPTIONS = [
 
 export const ORDER_ACTIONS = {
   Pendiente: ['Confirmada', 'Entregada', 'Cancelada'],
+  Reservado: ['Cancelada'],
   Confirmada: ['Entregada', 'Cancelada'],
   Entregada: [],
   Cancelada: [],
@@ -21,6 +23,24 @@ export async function createOrder({
   note,
 }) {
   const { data } = await strapiClient.post('/api/orders', {
+    data: {
+      productDocumentId,
+      phone,
+      deliveryAddress,
+      note: note || '',
+    },
+  });
+
+  return data?.data ?? null;
+}
+
+export async function reserveProduct({
+  productDocumentId,
+  phone,
+  deliveryAddress,
+  note,
+}) {
+  const { data } = await strapiClient.post('/api/orders/reserve', {
     data: {
       productDocumentId,
       phone,

@@ -70,6 +70,9 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
       : 0;
   const discountLabel = clientDiscount.label;
   const basePrice = Number(product.price) || 0;
+  const referencePrice = Number(product.outPrice) || 0;
+  const hasReference = referencePrice > basePrice && basePrice > 0;
+  const referenceSavings = hasReference ? referencePrice - basePrice : 0;
   const discountAmount = Math.round((basePrice * discountPercent) / 100);
   const finalPrice = Math.max(0, basePrice - discountAmount);
 
@@ -271,7 +274,11 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
                 {product.category}
               </p>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                {discountPercent > 0 ? (
+                {hasReference ? (
+                  <span className="text-[11px] text-store-ink-faint line-through">
+                    {formatCup(referencePrice)}
+                  </span>
+                ) : discountPercent > 0 ? (
                   <span className="text-[11px] text-store-ink-faint line-through">
                     {formatCup(basePrice)}
                   </span>
@@ -280,6 +287,11 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
                   {formatCup(finalPrice)}
                 </p>
               </div>
+              {hasReference ? (
+                <p className="mt-0.5 text-[10px] font-semibold text-store-gain">
+                  P. local · Ahorras {formatCup(referenceSavings)}
+                </p>
+              ) : null}
               {discountPercent > 0 ? (
                 <p className="mt-0.5 text-[10px] font-semibold text-store-gain">
                   {discountLabel} {discountPercent}%: -
