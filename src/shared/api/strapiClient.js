@@ -6,9 +6,34 @@ export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:1337')
   '',
 );
 
+// El backend en Railway duerme cuando no recibe tráfico. El primer request
+// tras el cold start puede tardar bastante o devolver un 502 mientras arranca.
+const REQUEST_TIMEOUT = 60000;
+const COLD_START_RETRY_DELAY = 4000;
+const COLD_START_MAX_ATTEMPTS = 2;
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** 502/503/504 => el servicio está arrancando (cold start de Railway/Render). */
+function isColdStartError(error) {
+  const status = error?.response?.status;
+  if (status === 502 || status === 503 || status === 504) return true;
+  return error?.code === 'ECONNABORTED' || error?.code === 'ERR_NETWORK';
+}
+
+/** Solo se reintentan lecturas: repetir un POST podría duplicar registros. */
+function isRetryableRequest(config) {
+  const method = String(config?.method ?? 'get').toLowerCase();
+  return method === 'get' || method === 'head';
+}
+
 export const strapiClient = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  timeout: REQUEST_TIMEOUT,
   withCredentials: true,
 });
 
@@ -16,7 +41,7 @@ export const strapiClient = axios.create({
 // evita cualquier bucle de reintentos.
 const refreshClient = axios.create({
   baseURL: API_URL,
-  timeout: 15000,
+  timeout: REQUEST_TIMEOUT,
   withCredentials: true,
 });
 
@@ -59,10 +84,21 @@ strapiClient.interceptors.request.use((config) => {
 
 strapiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
     const status = error.response?.status;
     const original = error.config;
     const url = original?.url ?? '';
+
+    // Reintento único si el backend estaba arrancando (cold start).
+    if (original && isColdStartError(error) && isRetryableRequest(original)) {
+      const attempts = original._coldStartAttempts ?? 0;
+
+      if (attempts < COLD_START_MAX_ATTEMPTS) {
+        original._coldStartAttempts = attempts + 1;
+        await sleep(COLD_START_RETRY_DELAY * (attempts + 1));
+        return strapiClient(original);
+      }
+    }
 
     if (status === 401 && original && !original._retry && !isAuthEndpoint(url)) {
       original._retry = true;
