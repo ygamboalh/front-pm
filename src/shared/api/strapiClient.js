@@ -1,10 +1,24 @@
 import axios from 'axios';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:1337').replace(
-  /\/+$/,
-  '',
-);
+/**
+ * Normaliza la URL del backend.
+ *
+ * Un valor sin protocolo (p. ej. `mi-api.up.railway.app`) haría que axios lo
+ * tratara como una ruta RELATIVA y las peticiones acabarían en el dominio del
+ * frontend (`https://front/admin/...`), devolviendo 404. Aquí se fuerza https.
+ */
+function normalizeApiUrl(value) {
+  const raw = String(value ?? '').trim();
+
+  if (!raw) return 'http://localhost:1337';
+
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+
+  return withProtocol.replace(/\/+$/, '');
+}
+
+export const API_URL = normalizeApiUrl(import.meta.env.VITE_API_URL);
 
 // El backend en Railway duerme cuando no recibe tráfico. El primer request
 // tras el cold start puede tardar bastante o devolver un 502 mientras arranca.
