@@ -1,12 +1,13 @@
 import { useEffect, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { TbChevronDown, TbPhoto, TbUpload, TbX } from 'react-icons/tb';
+import { TbChevronDown, TbFolder, TbPhoto, TbUpload, TbX } from 'react-icons/tb';
 import toast from 'react-hot-toast';
 import Modal from '@/shared/components/ui/Modal';
 import Button from '@/shared/components/ui/Button';
 import Input from '@/shared/components/ui/Input';
 import Select from '@/shared/components/ui/Select';
+import MediaLibraryPicker from '@/shared/components/MediaLibraryPicker';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup } from '@/shared/lib/formatters';
@@ -65,6 +66,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
   const [newFiles, setNewFiles] = useState([]);
   const [newPreviews, setNewPreviews] = useState([]);
   const [imageError, setImageError] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const {
     register,
@@ -105,6 +107,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
       setExistingImages(images);
       setNewFiles([]);
       setImageError('');
+      setPickerOpen(false);
     }
   }, [open, product, configuration, reset]);
 
@@ -150,6 +153,27 @@ export default function ProductFormModal({ open, onClose, product, configuration
 
   const removeExisting = (id) => {
     setExistingImages((current) => current.filter((image) => image.id !== id));
+  };
+
+  /**
+   * Añade imágenes ya existentes en la Media Library. Solo se guarda su id,
+   * así que al guardar el producto no se sube ningún archivo nuevo.
+   */
+  const handlePickFromLibrary = (picked) => {
+    setImageError('');
+
+    setExistingImages((current) => {
+      const known = new Set(current.map((image) => image.id));
+      const additions = picked.filter((image) => !known.has(image.id));
+      const next = [...current, ...additions];
+
+      if (next.length > MAX_IMAGES) {
+        setImageError(`Máximo ${MAX_IMAGES} imágenes por producto`);
+        return current;
+      }
+
+      return next;
+    });
   };
 
   const removeNew = (index) => {
@@ -378,17 +402,28 @@ export default function ProductFormModal({ open, onClose, product, configuration
               ))}
 
               {totalImages < MAX_IMAGES ? (
-                <label className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
-                  <TbUpload size={27} />
-                  <span className="text-[11px] font-medium">Añadir</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    className="sr-only"
-                    onChange={handleFilesChange}
-                  />
-                </label>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPickerOpen(true)}
+                    className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-brand-500/40 bg-brand-500/5 text-brand-200 transition hover:border-brand-500/70 hover:bg-brand-500/10"
+                  >
+                    <TbFolder size={27} />
+                    <span className="text-[11px] font-medium">Biblioteca</span>
+                  </button>
+
+                  <label className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
+                    <TbUpload size={27} />
+                    <span className="text-[11px] font-medium">Subir</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="sr-only"
+                      onChange={handleFilesChange}
+                    />
+                  </label>
+                </>
               ) : null}
             </div>
 
@@ -660,6 +695,14 @@ export default function ProductFormModal({ open, onClose, product, configuration
 
         </div>
       </form>
+
+      <MediaLibraryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onConfirm={handlePickFromLibrary}
+        selectedIds={existingImages.map((image) => image.id)}
+        maxSelectable={MAX_IMAGES}
+      />
     </Modal>
   );
 }
