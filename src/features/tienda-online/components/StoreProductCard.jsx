@@ -80,6 +80,12 @@ export default function StoreProductCard({
           </Link>
         )}
 
+        {hasVideo ? (
+          <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-1.5 py-0.5 text-[9px] font-semibold text-store-gain shadow-sm backdrop-blur-sm">
+            <TbPlayerPlayFilled size={11} aria-hidden="true" /> Video
+          </span>
+        ) : null}
+
         {coming ? (
           <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
             <Badge variant="warning-light">Próximamente</Badge>

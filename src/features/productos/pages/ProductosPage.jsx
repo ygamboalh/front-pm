@@ -7,6 +7,7 @@ import {
   TbHome,
   TbPencil,
   TbPhoto,
+  TbPlayerPlayFilled,
   TbPlus,
   TbSearch,
   TbShoppingCart,
@@ -15,6 +16,7 @@ import {
   TbTruckDelivery,
   TbUser,
   TbUserCheck,
+  TbVideoOff,
 } from 'react-icons/tb';
 import toast from 'react-hot-toast';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -68,6 +70,8 @@ import {
 import ProductFormModal from '../components/ProductFormModal';
 import ProductDetailModal from '../components/ProductDetailModal';
 import ProductVendorModal from '../components/ProductVendorModal';
+import StoreVideoModal from '@/features/tienda-online/components/StoreVideoModal';
+import { getYouTubeId } from '@/features/tienda-online/api';
 
 const PAGE_SIZE = 10;
 const percentFormatter = new Intl.NumberFormat('es-ES', {
@@ -292,6 +296,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [vendorTarget, setVendorTarget] = useState(null);
   const [returnTarget, setReturnTarget] = useState(null);
+  const [videoTarget, setVideoTarget] = useState(null);
 
   const formModal = useDisclosure();
   const detailModal = useDisclosure();
@@ -934,6 +939,30 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                       : 'Pedido'}
                                   </Badge>
                                 ) : null}
+                                {/*
+                                 * Señal rápida de si el producto tiene video de
+                                 * YouTube. Con video se puede abrir; sin video se
+                                 * muestra apagado para detectar los que faltan.
+                                 */}
+                                {getYouTubeId(product.videoUrl) ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setVideoTarget(product)}
+                                    title={`Ver video: ${product.videoUrl}`}
+                                    aria-label={`Ver video de ${product.productDescription || 'producto'}`}
+                                    className="shrink-0 rounded-full bg-brand-500/15 p-0.5 text-brand-300 transition hover:bg-brand-500/25 hover:text-brand-200"
+                                  >
+                                    <TbPlayerPlayFilled size={13} aria-hidden="true" />
+                                  </button>
+                                ) : (
+                                  <span
+                                    title="Sin video"
+                                    aria-label="Sin video"
+                                    className="shrink-0 rounded-full bg-surface-raised p-0.5 text-ink-faint/60"
+                                  >
+                                    <TbVideoOff size={13} aria-hidden="true" />
+                                  </span>
+                                )}
                                 {config.purchaseColumns ? (
                                   <Badge
                                     variant={deliveredStatusVariant(
@@ -1330,6 +1359,13 @@ export default function ProductosPage({ mode = 'tienda' }) {
         variant="warning"
         loading={returnProductToStore.isPending}
       />
+
+      {videoTarget ? (
+        <StoreVideoModal
+          product={videoTarget}
+          onClose={() => setVideoTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }
