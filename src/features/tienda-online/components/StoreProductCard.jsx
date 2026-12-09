@@ -1,10 +1,10 @@
 import {
-  TbBrandWhatsapp,
   TbBuildingBank,
   TbPackages,
   TbPhoto,
   TbPlayerPlayFilled,
   TbShoppingBag,
+  TbShoppingCart,
   TbTag,
   TbTruckDelivery,
 } from 'react-icons/tb';
@@ -14,7 +14,6 @@ import CategoryIcon from '@/shared/components/CategoryIcon';
 import { formatNumber, formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import {
-  buildWhatsAppLink,
   getYouTubeId,
   resolveStoreImage,
   storeProductPath,
@@ -22,16 +21,16 @@ import {
 
 export default function StoreProductCard({
   product,
-  whatsappNumber,
   transferPercent = 0,
+  cartQuantity = 0,
   onWatchVideo,
   onOpenProduct,
   onBuy,
+  onAddToCart,
 }) {
   const navigate = useNavigate();
   const coming = product.status === 'coming';
   const image = resolveStoreImage(product.image);
-  const whatsappLink = coming ? null : buildWhatsAppLink(whatsappNumber, product);
   const hasVideo = Boolean(getYouTubeId(product.videoUrl));
   const detailsHref = storeProductPath(product.id);
   const appPrice = Number(product.price) || 0;
@@ -41,6 +40,10 @@ export default function StoreProductCard({
   const savingsPercent = hasReference
     ? Math.round((savings / referencePrice) * 100)
     : 0;
+  const stockCount = coming
+    ? product.quantity
+    : (product.availableQuantity ?? product.quantity);
+  const outOfStock = !coming && Number(stockCount) <= 0;
 
   return (
     <article
@@ -91,6 +94,12 @@ export default function StoreProductCard({
             <Badge variant="warning-light">Próximamente</Badge>
           </span>
         ) : null}
+
+        {outOfStock ? (
+          <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
+            <Badge variant="warning-light">Apartado</Badge>
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col gap-1 px-2.5 py-2.5">
@@ -124,10 +133,10 @@ export default function StoreProductCard({
 
         <span className="inline-flex items-center gap-1 text-[9px] font-medium leading-tight text-store-ink-faint">
           <TbPackages size={13} aria-hidden="true" />
-          {formatNumber(product.quantity)}{' '}
+          {formatNumber(stockCount)}{' '}
           {coming
             ? 'en camino'
-            : product.quantity === 1
+            : stockCount === 1
               ? 'disponible'
               : 'disponibles'}
         </span>
@@ -184,6 +193,12 @@ export default function StoreProductCard({
                   Transferencia {transferPercent}%
                 </p>
               ) : null}
+              {product.discountPercent > 0 ? (
+                <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold leading-tight text-store-gain">
+                  <TbTag size={13} aria-hidden="true" />
+                  Descuento {product.discountPercent}% en el carrito
+                </p>
+              ) : null}
             </div>
           )}
 
@@ -191,40 +206,39 @@ export default function StoreProductCard({
             <span className="flex w-full items-center justify-center rounded-lg border border-store-line px-2 py-1.5 text-center text-[10px] font-medium text-store-price">
               A la venta pronto
             </span>
-          ) : onBuy ? (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onBuy(product)}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90"
-              >
-                <TbShoppingBag size={14} aria-hidden="true" /> Comprar
-              </button>
-              {whatsappLink ? (
-                <a
-                  href={whatsappLink}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Consultar por WhatsApp"
-                  title="Consultar por WhatsApp"
-                  className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg border border-store-line bg-store-soft text-store-gain transition hover:text-store-ink"
-                >
-                  <TbBrandWhatsapp size={15} aria-hidden="true" />
-                </a>
-              ) : null}
-            </div>
-          ) : whatsappLink ? (
-            <a
-              href={whatsappLink}
-              target="_blank"
-              rel="noreferrer"
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90"
+          ) : onAddToCart ? (
+            <button
+              type="button"
+              onClick={() => onAddToCart(product)}
+              disabled={outOfStock}
+              title={outOfStock ? 'Apartado por ahora' : 'Agregar al carrito'}
+              aria-label={
+                outOfStock
+                  ? `${product.description} está apartado`
+                  : `Agregar ${product.description} al carrito`
+              }
+              className="relative flex w-full items-center justify-center rounded-lg bg-orange-500 py-1.5 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
-              <TbBrandWhatsapp size={14} aria-hidden="true" /> Comprar
-            </a>
+              <TbShoppingCart size={17} aria-hidden="true" />
+              {cartQuantity > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
+                  {cartQuantity}
+                </span>
+              ) : null}
+            </button>
+          ) : onBuy ? (
+            <button
+              type="button"
+              onClick={() => onBuy(product)}
+              disabled={outOfStock}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
+            >
+              <TbShoppingBag size={14} aria-hidden="true" />{' '}
+              {outOfStock ? 'Apartado' : 'Comprar'}
+            </button>
           ) : (
             <span className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-store-line px-2 py-1.5 text-[11px] font-medium text-store-ink-faint">
-              <TbBrandWhatsapp size={14} aria-hidden="true" /> Comprar
+              <TbShoppingBag size={14} aria-hidden="true" /> Comprar
             </span>
           )}
         </div>

@@ -14,11 +14,16 @@ import Card from '@/shared/components/ui/Card';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
-import { formatCup, formatDate } from '@/shared/lib/formatters';
+import { formatCup, formatDate, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { useMyOrders } from '@/features/orders/hooks';
+import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { resolveStoreImage } from '../api';
-import { useCancelStoreRequest, useStoreHistory } from '../hooks';
+import {
+  useCancelOrderItem,
+  useCancelStoreRequest,
+  useStoreHistory,
+} from '../hooks';
 
 const CANCELED_STATUS = 'Cancelada por el usuario';
 
@@ -103,7 +108,182 @@ function RequestItem({ item, onCancel, cancelling }) {
           className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[11px] font-semibold text-rose-600 transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
         >
           <TbBan size={14} aria-hidden="true" />
-          {cancelling ? 'Cancelando…' : 'Cancelar solicitud'}
+          {cancelling
+            ? 'Cancelando…'
+            : item.kind === 'pedido'
+              ? 'Cancelar todo el pedido'
+              : 'Cancelar solicitud'}
+        </button>
+      ) : null}
+    </article>
+  );
+}
+
+function OrderRequestCard({
+  item,
+  cancelling,
+  onCancel,
+  onCancelItem,
+  cancellingItemKey,
+}) {
+  const order = item.order;
+  const rows = buildOrderItemRows(order);
+  const canCancelItem = order.status === 'Pendiente';
+
+  return (
+    <article className="rounded-2xl border border-store-line bg-store-surface p-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[9px] font-semibold uppercase tracking-wide text-store-ink-faint">
+            Pedido
+          </p>
+          <p className="truncate font-mono text-[10px] text-store-ink-muted">
+            {order.code}
+          </p>
+        </div>
+        <Badge variant={deliveredStatusVariant(order.status)}>
+          {order.status}
+        </Badge>
+      </div>
+
+      <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-store-ink-muted">
+        <TbCalendar size={11} aria-hidden="true" />
+        {formatDateTime(order.createdAt)}
+      </p>
+
+      <div className="mt-2 space-y-1.5">
+        {rows.map((row, index) => {
+          const cancellingThis =
+            cancellingItemKey === `${order.id}:${index}`;
+
+          return (
+            <div
+              key={row.key}
+              className="flex gap-2 rounded-xl border border-store-line/70 bg-store-soft/40 p-1.5"
+            >
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-store-surface">
+                {row.image ? (
+                  <img
+                    src={row.image}
+                    alt={row.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
+                    <TbPhoto size={22} aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="line-clamp-2 text-[11px] font-semibold leading-snug text-store-ink">
+                    {row.name}
+                  </p>
+                  {row.agotado ? (
+                    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[9px] font-semibold text-rose-700">
+                      Agotado
+                    </span>
+                  ) : (
+                    <p className="shrink-0 text-[11px] font-semibold tabular-nums text-store-price">
+                      {formatCup(row.lineTotal)}
+                    </p>
+                  )}
+                </div>
+                <p className="text-[9px] text-store-ink-muted">
+                  ×{formatNumber(row.quantity)} · {formatCup(row.unitPrice)} c/u
+                </p>
+
+                {row.discountTotal > 0 ? (
+                  <p className="mt-0.5 text-[9px] leading-snug text-store-gain">
+                    Descuentos −{formatCup(row.discountTotal)}
+                    {row.local > 0
+                      ? ` · Local −${formatCup(row.local)}`
+                      : ''}
+                    {row.product > 0
+                      ? ` · Prod. −${formatCup(row.product)}${
+                          row.productPercent > 0
+                            ? ` (${row.productPercent}%)`
+                            : ''
+                        }`
+                      : ''}
+                    {row.client > 0
+                      ? ` · Cliente −${formatCup(row.client)}${
+                          Number(order.discountPercent) > 0
+                            ? ` (${order.discountPercent}%)`
+                            : ''
+                        }`
+                      : ''}
+                  </p>
+                ) : null}
+
+                {canCancelItem && !row.agotado ? (
+                  <button
+                    type="button"
+                    onClick={() => onCancelItem?.(order, index)}
+                    disabled={cancellingThis}
+                    aria-label={`Cancelar ${row.name}`}
+                    className="mt-1 inline-flex items-center gap-1 text-[9px] font-semibold text-rose-600 transition hover:text-rose-700 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <TbBan size={12} aria-hidden="true" />
+                    {cancellingThis ? 'Cancelando…' : 'Cancelar producto'}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-2 flex items-end justify-between gap-2 rounded-xl border border-store-line bg-store-soft/50 px-2.5 py-1.5">
+        <div>
+          <p className="text-[9px] uppercase tracking-wide text-store-ink-faint">
+            Total
+          </p>
+          <p className="text-sm font-semibold tabular-nums text-store-price">
+            {formatCup(order.total ?? order.productPrice)}
+          </p>
+        </div>
+        <div className="text-right">
+          {Number(order.discountAmount) > 0 ? (
+            <p className="text-[9px] font-medium text-store-gain">
+              Descuento −{formatCup(order.discountAmount)}
+            </p>
+          ) : null}
+          {Number(order.deliveryTax) > 0 ? (
+            <p className="text-[9px] text-store-ink-faint">
+              Envío {formatCup(order.deliveryTax)}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      {order.deliveryAddress ? (
+        <p className="mt-1.5 line-clamp-2 text-[9px] leading-snug text-store-ink-faint">
+          <span className="font-medium text-store-ink-muted">Dirección:</span>{' '}
+          {order.deliveryAddress}
+        </p>
+      ) : null}
+
+      <p className="mt-1 inline-flex items-center gap-1 text-[9px] text-store-ink-faint">
+        <TbTruckDelivery size={11} aria-hidden="true" />
+        {order.deliveredAt
+          ? `Entregado: ${formatDate(order.deliveredAt)}`
+          : order.status === CANCELED_STATUS
+            ? 'Cancelada por el usuario'
+            : 'Entrega pendiente'}
+      </p>
+
+      {onCancel ? (
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={cancelling}
+          className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 text-[11px] font-semibold text-rose-600 transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+        >
+          <TbBan size={14} aria-hidden="true" />
+          {cancelling ? 'Cancelando…' : 'Cancelar todo el pedido'}
         </button>
       ) : null}
     </article>
@@ -142,6 +322,7 @@ export default function StoreProfileRequests() {
   const ordersQuery = useMyOrders();
   const historyQuery = useStoreHistory();
   const cancelRequest = useCancelStoreRequest();
+  const cancelItem = useCancelOrderItem();
   const [filter, setFilter] = useState('pedidos');
   const [pendingCancel, setPendingCancel] = useState(null);
 
@@ -163,10 +344,11 @@ export default function StoreProfileRequests() {
           type: 'order',
           kind: 'pedido',
           kindLabel: 'Pedido',
+          order,
           title: order.productName || 'Producto',
           category: order.productCategory,
           code: order.code,
-          price: order.productPrice,
+          price: order.total ?? order.productPrice,
           date: order.createdAt,
           status: order.status,
           deliveredAt: order.deliveredAt,
@@ -188,7 +370,7 @@ export default function StoreProfileRequests() {
           title: order.productName || 'Producto',
           category: order.productCategory,
           code: order.code,
-          price: order.productPrice,
+          price: order.total ?? order.productPrice,
           date: order.createdAt,
           status: order.status,
           deliveredAt: order.deliveredAt,
@@ -228,10 +410,11 @@ export default function StoreProfileRequests() {
         type: 'order',
         kind: 'pedido',
         kindLabel: 'Pedido',
+        order,
         title: order.productName || 'Producto',
         category: order.productCategory,
         code: order.code,
-        price: order.productPrice,
+        price: order.total ?? order.productPrice,
         date: order.createdAt,
         status: order.status,
         deliveredAt: order.deliveredAt,
@@ -266,6 +449,22 @@ export default function StoreProfileRequests() {
 
   const cancellingId =
     cancelRequest.isPending ? cancelRequest.variables?.documentId : null;
+
+  const cancellingItemKey =
+    cancelItem.isPending && cancelItem.variables
+      ? `${cancelItem.variables.documentId}:${cancelItem.variables.itemIndex}`
+      : null;
+
+  const handleCancelItem = async (order, itemIndex) => {
+    try {
+      await cancelItem.mutateAsync({ documentId: order.id, itemIndex });
+      toast.success('Producto cancelado');
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo cancelar el producto'),
+      );
+    }
+  };
 
   const handleConfirmCancel = async () => {
     if (!pendingCancel) return;
@@ -322,12 +521,18 @@ export default function StoreProfileRequests() {
             <EmptyState>No tienes solicitudes canceladas por ti.</EmptyState>
           ) : (
             <div className="space-y-2">
-              {canceladas.map((item) => (
-                <RequestItem
-                  key={`${item.type}-${item.id}`}
-                  item={item}
-                />
-              ))}
+              {canceladas.map((item) =>
+                item.type === 'order' &&
+                Array.isArray(item.order?.items) &&
+                item.order.items.length > 0 ? (
+                  <OrderRequestCard
+                    key={`${item.type}-${item.id}`}
+                    item={item}
+                  />
+                ) : (
+                  <RequestItem key={`${item.type}-${item.id}`} item={item} />
+                ),
+              )}
             </div>
           )
         ) : pedidos.length === 0 ? (
@@ -336,18 +541,34 @@ export default function StoreProfileRequests() {
           </EmptyState>
         ) : (
           <div className="space-y-2">
-            {pedidos.map((item) => (
-              <RequestItem
-                key={`pedido-${item.id}`}
-                item={item}
-                cancelling={cancellingId === item.id}
-                onCancel={
-                  item.cancellable
-                    ? () => setPendingCancel(item)
-                    : undefined
-                }
-              />
-            ))}
+            {pedidos.map((item) =>
+              Array.isArray(item.order?.items) &&
+              item.order.items.length > 0 ? (
+                <OrderRequestCard
+                  key={`pedido-${item.id}`}
+                  item={item}
+                  cancelling={cancellingId === item.id}
+                  onCancel={
+                    item.cancellable
+                      ? () => setPendingCancel(item)
+                      : undefined
+                  }
+                  onCancelItem={handleCancelItem}
+                  cancellingItemKey={cancellingItemKey}
+                />
+              ) : (
+                <RequestItem
+                  key={`pedido-${item.id}`}
+                  item={item}
+                  cancelling={cancellingId === item.id}
+                  onCancel={
+                    item.cancellable
+                      ? () => setPendingCancel(item)
+                      : undefined
+                  }
+                />
+              ),
+            )}
           </div>
         )}
       </SectionCard>
@@ -407,7 +628,9 @@ export default function StoreProfileRequests() {
         title="Cancelar solicitud"
         description={
           pendingCancel
-            ? `Vas a cancelar "${pendingCancel.title}". La solicitud quedará en Canceladas por el usuario y el producto volverá a estar visible en la tienda.`
+            ? pendingCancel.type === 'order'
+              ? `Vas a cancelar todo el pedido "${pendingCancel.title}". Quedará en Canceladas por el usuario y los productos volverán a estar visibles en la tienda.`
+              : `Vas a cancelar "${pendingCancel.title}". La solicitud quedará en Canceladas por el usuario.`
             : ''
         }
         confirmLabel="Sí, cancelar"

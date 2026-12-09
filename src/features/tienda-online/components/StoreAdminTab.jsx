@@ -15,9 +15,10 @@ import Badge from '@/shared/components/ui/Badge';
 import Card from '@/shared/components/ui/Card';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
-import { formatCup, formatDate, formatNumber } from '@/shared/lib/formatters';
+import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
 import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
+import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { useSalesSummary } from '@/features/productos/hooks';
 import { resolveStoreImage } from '../api';
 import StoreAdminSell from './StoreAdminSell';
@@ -55,51 +56,143 @@ function AdminSubheader({ title, onBack }) {
 }
 
 function PendingOrderCard({ order, onApprove, approving }) {
-  const image = resolveStoreImage(order.image);
+  const orderImage = resolveStoreImage(order.image);
+  const rows = buildOrderItemRows(order);
   const waDigits = String(order.clientPhoneNumber || '').replace(/\D/g, '');
   const whatsappHref = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
-        `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.productPrice)}. ¿Confirmamos la compra y coordinamos la entrega?`,
+        `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.total ?? order.productPrice)}. ¿Confirmamos la compra y coordinamos la entrega?`,
       )}`
     : null;
-  const hasDiscount = Number(order.discountPercent) > 0;
+  const hasDiscount = Number(order.discountAmount) > 0;
 
   return (
     <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
-      <div className="flex items-start gap-2.5">
-        {image ? (
-          <img
-            src={image}
-            alt={order.productName}
-            loading="lazy"
-            className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-store-line"
-          />
-        ) : (
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-store-soft text-store-ink-faint">
-            <TbPackage size={24} aria-hidden="true" />
-          </span>
-        )}
+      <div className="flex items-start justify-between gap-2">
+        <p className="truncate font-mono text-[10px] font-semibold text-store-ink-faint">
+          {order.code}
+        </p>
+        <Badge variant="warning-light">Pendiente</Badge>
+      </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="truncate font-mono text-[10px] font-semibold text-store-ink-faint">
-              {order.code}
+      {rows.length > 0 ? (
+        <div className="mt-2 space-y-1.5">
+          {rows.map((row) => (
+            <div
+              key={row.key}
+              className="flex gap-2 rounded-xl border border-store-line/70 bg-store-soft/40 p-1.5"
+            >
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-store-surface">
+                {row.image ? (
+                  <img
+                    src={row.image}
+                    alt={row.name}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
+                    <TbPackage size={22} aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="line-clamp-2 text-[11px] font-semibold leading-snug text-store-ink">
+                    {row.name}
+                  </p>
+                  {row.agotado ? (
+                    <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[9px] font-semibold text-rose-700">
+                      Agotado
+                    </span>
+                  ) : (
+                    <p className="shrink-0 text-[11px] font-semibold tabular-nums text-store-price">
+                      {formatCup(row.lineTotal)}
+                    </p>
+                  )}
+                </div>
+                <p className="text-[9px] text-store-ink-muted">
+                  ×{formatNumber(row.quantity)} · {formatCup(row.unitPrice)} c/u
+                </p>
+                {row.discountTotal > 0 ? (
+                  <p className="mt-0.5 text-[9px] leading-snug text-store-gain">
+                    Descuentos −{formatCup(row.discountTotal)}
+                    {row.local > 0
+                      ? ` · Local −${formatCup(row.local)}`
+                      : ''}
+                    {row.product > 0
+                      ? ` · Prod. −${formatCup(row.product)}${
+                          row.productPercent > 0
+                            ? ` (${row.productPercent}%)`
+                            : ''
+                        }`
+                      : ''}
+                    {row.client > 0
+                      ? ` · Cliente −${formatCup(row.client)}${
+                          Number(order.discountPercent) > 0
+                            ? ` (${order.discountPercent}%)`
+                            : ''
+                        }`
+                      : ''}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-2 flex items-start gap-2.5">
+          {orderImage ? (
+            <img
+              src={orderImage}
+              alt={order.productName}
+              loading="lazy"
+              className="h-14 w-14 shrink-0 rounded-xl object-cover ring-1 ring-store-line"
+            />
+          ) : (
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-store-soft text-store-ink-faint">
+              <TbPackage size={24} aria-hidden="true" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-2 text-xs font-semibold leading-snug text-store-ink">
+              {order.productName}
             </p>
-            <Badge variant="warning-light">Pendiente</Badge>
-          </div>
-          <p className="mt-0.5 line-clamp-2 text-xs font-semibold leading-snug text-store-ink">
-            {order.productName}
-          </p>
-          <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <p className="text-sm font-semibold tabular-nums text-store-price">
-              {formatCup(order.productPrice)}
-            </p>
-            {hasDiscount ? (
-              <p className="text-[10px] font-medium tabular-nums text-store-gain">
-                -{formatCup(order.discountAmount)} ({order.discountPercent}%)
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <p className="text-sm font-semibold tabular-nums text-store-price">
+                {formatCup(order.total ?? order.productPrice)}
               </p>
-            ) : null}
+              {hasDiscount ? (
+                <p className="text-[10px] font-medium tabular-nums text-store-gain">
+                  −{formatCup(order.discountAmount)}
+                </p>
+              ) : null}
+            </div>
           </div>
+        </div>
+      )}
+
+      <div className="mt-2 flex items-end justify-between gap-2 rounded-xl border border-store-line bg-store-soft/50 px-2.5 py-1.5">
+        <div>
+          <p className="text-[9px] uppercase tracking-wide text-store-ink-faint">
+            Total
+          </p>
+          <p className="text-sm font-semibold tabular-nums text-store-price">
+            {formatCup(order.total ?? order.productPrice)}
+          </p>
+        </div>
+        <div className="text-right">
+          {Number(order.discountAmount) > 0 ? (
+            <p className="text-[9px] font-medium text-store-gain">
+              Descuento −{formatCup(order.discountAmount)}
+            </p>
+          ) : null}
+          {Number(order.deliveryTax) > 0 ? (
+            <p className="text-[9px] text-store-ink-faint">
+              Envío {formatCup(order.deliveryTax)}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -125,14 +218,14 @@ function PendingOrderCard({ order, onApprove, approving }) {
         <div className="min-w-0">
           <dt className="text-store-ink-faint">Solicitado</dt>
           <dd className="font-medium text-store-ink">
-            {formatDate(order.createdAt)}
+            {formatDateTime(order.createdAt)}
           </dd>
         </div>
         <div className="min-w-0">
           <dt className="text-store-ink-faint">Reserva hasta</dt>
           <dd className="font-medium text-store-ink">
             {order.reservationExpiresAt
-              ? formatDate(order.reservationExpiresAt)
+              ? formatDateTime(order.reservationExpiresAt)
               : '—'}
           </dd>
         </div>

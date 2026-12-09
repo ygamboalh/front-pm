@@ -1,25 +1,21 @@
 import { useMemo, useState } from 'react';
 import {
   TbBrandWhatsapp,
-  TbBuildingBank,
   TbExternalLink,
   TbPackage,
   TbPlaneDeparture,
 } from 'react-icons/tb';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
-import { formatCup, formatDate, formatNumber, formatUsd } from '@/shared/lib/formatters';
+import { formatDate, formatNumber } from '@/shared/lib/formatters';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
 import { normalizeWhatsAppNumber, resolveStoreImage } from '../api';
 
 function buildEncargarMessage(item) {
-  const base = `Hola, quiero encargar "${item.name}"`;
-  const price = Number(item.finalPrice) > 0
-    ? ` por ${formatCup(item.finalPrice)}`
-    : '';
+  const base = `Hola, quiero encargar "${item.name}". ¿Cuál es el precio según la tienda?`;
   const link = item.link ? `\n${item.link}` : '';
 
-  return `${base}${price}.${link}`;
+  return `${base}${link}`;
 }
 
 function CategoryChips({ categories, value, counts, onChange }) {
@@ -80,33 +76,7 @@ function DataRow({ label, value, className = '' }) {
   );
 }
 
-function PriceDetails({ item, transferPercent }) {
-  return (
-    <div className="space-y-0.5">
-      <div className="flex flex-wrap items-baseline gap-x-1.5">
-        <span className="text-base font-semibold tabular-nums text-store-price">
-          {formatCup(item.finalPrice)}
-        </span>
-        {item.priceZelle ? (
-          <span className="text-[11px] font-semibold tabular-nums text-store-ink-soft">
-            {formatNumber(item.priceZelle)}{' '}
-            <span className="text-[9px] font-medium text-store-ink-muted">
-              zelle
-            </span>
-          </span>
-        ) : null}
-      </div>
-      {transferPercent > 0 ? (
-        <p className="inline-flex items-center gap-1 text-[9px] font-medium leading-tight text-store-percent">
-          <TbBuildingBank size={11} aria-hidden="true" />
-          Transferencia {transferPercent}%
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function EncargarCard({ item, whatsappNumber, transferPercent }) {
+function EncargarCard({ item, whatsappNumber }) {
   const image = resolveStoreImage(
     item.imageLarge || item.image || item.imageThumb,
   );
@@ -164,9 +134,16 @@ function EncargarCard({ item, whatsappNumber, transferPercent }) {
         ) : null}
 
         <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-xl border border-store-line bg-store-soft/50 p-2.5">
+          <div className="col-span-2 rounded-lg bg-store-surface px-2.5 py-2 ring-1 ring-inset ring-store-line">
+            <dt className="text-[9px] font-semibold uppercase tracking-[0.08em] text-store-ink-faint">
+              Precio
+            </dt>
+            <dd className="mt-0.5 text-[11px] font-semibold text-store-ink">
+              Según precio de tienda
+            </dd>
+          </div>
           <DataRow label="Categoría" value={item.category} />
           <DataRow label="Tienda" value={item.shopName} />
-          <DataRow label="Precio tienda" value={formatUsd(item.shopPrice)} />
           <DataRow
             label="Peso"
             value={`${formatNumber(item.weight)} lb`}
@@ -182,12 +159,6 @@ function EncargarCard({ item, whatsappNumber, transferPercent }) {
           <DataRow
             label="Publicado"
             value={item.postedDate ? formatDate(item.postedDate) : ''}
-          />
-          <DataRow
-            label="Precio final"
-            value={
-              <PriceDetails item={item} transferPercent={transferPercent} />
-            }
           />
         </dl>
 
@@ -221,7 +192,6 @@ function EncargarCard({ item, whatsappNumber, transferPercent }) {
 export default function StoreEncargarTab({
   items = [],
   whatsappNumber = '',
-  transferPercent = 0,
 }) {
   const [category, setCategory] = useState('');
 
@@ -290,7 +260,6 @@ export default function StoreEncargarTab({
               key={item.id}
               item={item}
               whatsappNumber={whatsappNumber}
-              transferPercent={transferPercent}
             />
           ))}
         </div>

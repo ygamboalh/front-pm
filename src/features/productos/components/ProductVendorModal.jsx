@@ -12,7 +12,7 @@ import CategoryIcon from '@/shared/components/CategoryIcon';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
-import { deliveredStatusVariant } from '@/shared/lib/status';
+import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { useAssignProductToVendor, useReturnProductFromVendor } from '../hooks';
 
 const schema = z.object({
@@ -165,7 +165,7 @@ export default function ProductVendorModal({ open, onClose, product }) {
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               <Badge variant={deliveredStatusVariant(product.deliveredStatus)}>
-                {product.deliveredStatus || 'Sin estado'}
+                {productStatusLabel(product.deliveredStatus)}
               </Badge>
               <Badge variant="price">Precio {formatCup(product.sellPrice)}</Badge>
               <Badge variant="neutral">Alta {formatDate(product.productCreatedAt)}</Badge>

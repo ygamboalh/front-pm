@@ -207,6 +207,10 @@ export default function StoreProductDetailPage() {
     orderProduct ||
     reserveProduct;
   const coming = product?.status === 'coming';
+  const stockCount = coming
+    ? Number(product?.quantity) || 0
+    : Number(product?.availableQuantity ?? product?.quantity ?? 0);
+  const outOfStock = !coming && stockCount <= 0;
 
   const related = useMemo(() => {
     if (!product) return [];
@@ -316,6 +320,8 @@ export default function StoreProductDetailPage() {
       return;
     }
 
+    if (Number((target && target.availableQuantity) ?? 1) <= 0) return;
+
     setOrderReserved(false);
     setOrderProduct(target);
     setOrderOpen(true);
@@ -379,15 +385,27 @@ export default function StoreProductDetailPage() {
             )}
 
             <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
-              <Badge variant={coming ? 'warning-light' : 'success-light'}>
-                {coming ? 'Próximamente' : 'Disponible'}
+              <Badge
+                variant={
+                  outOfStock
+                    ? 'warning-light'
+                    : coming
+                      ? 'warning-light'
+                      : 'success-light'
+                }
+              >
+                {outOfStock
+                  ? 'Apartado'
+                  : coming
+                    ? 'Próximamente'
+                    : 'Disponible'}
               </Badge>
             </span>
 
-            {product.quantity > 1 ? (
+            {stockCount > 1 ? (
               <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-[10px] font-semibold text-store-ink-soft shadow-sm backdrop-blur-sm">
                 <TbPackages size={17} aria-hidden="true" />
-                {formatNumber(product.quantity)} {coming ? 'en camino' : 'disponibles'}
+                {formatNumber(stockCount)} {coming ? 'en camino' : 'disponibles'}
               </span>
             ) : null}
           </div>
@@ -627,7 +645,6 @@ export default function StoreProductDetailPage() {
                 <StoreProductCard
                   key={item.id}
                   product={item}
-                  whatsappNumber={whatsappNumber}
                   transferPercent={transferPercent}
                   onBuy={handleBuy}
                 />
@@ -681,9 +698,19 @@ export default function StoreProductDetailPage() {
             <button
               type="button"
               onClick={() => handleBuy()}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+              disabled={outOfStock}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
-              <TbShoppingBag size={18} aria-hidden="true" /> Enviar a mi casa
+              {outOfStock ? (
+                <>
+                  <TbClock size={18} aria-hidden="true" /> Apartado por ahora
+                </>
+              ) : (
+                <>
+                  <TbShoppingBag size={18} aria-hidden="true" /> Enviar a mi
+                  casa
+                </>
+              )}
             </button>
           )}
         </div>

@@ -14,6 +14,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
+import { productStatusLabel } from '@/shared/lib/status';
 import { isNonCalculatedCategory } from '@/shared/lib/constants';
 import { useConfiguration } from '@/features/configuracion/hooks';
 import {
@@ -46,7 +47,7 @@ function SaleCard({ product, onSelect }) {
           </span>
         )}
         <span className="absolute left-2 top-2">
-          <Badge variant="success-light">{product.deliveredStatus}</Badge>
+          <Badge variant="success-light">{productStatusLabel(product.deliveredStatus)}</Badge>
         </span>
       </div>
 
@@ -191,6 +192,15 @@ function SaleSheet({ product, onClose }) {
             </p>
           </div>
         </div>
+
+        {product.reservedForOrder ? (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-800">
+            Este producto está reservado en un pedido. Si lo vendes, se
+            sustituirá por otra unidad igual cuando exista; si no quedan, la
+            línea del pedido quedará como Agotada y podrás seguir con la
+            entrega.
+          </p>
+        ) : null}
 
         <Input
           label="Precio de venta ($)"

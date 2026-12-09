@@ -37,3 +37,8 @@ export function payStatusVariant(status) {
 export function deliveredStatusVariant(status) {
   return DELIVERED_STATUS_VARIANTS[normalize(status)] || 'neutral';
 }
+
+export function productStatusLabel(status) {
+  if (normalize(status) === 'vendido') return 'Ya vendido';
+  return status || 'Sin estado';
+}

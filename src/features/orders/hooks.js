@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
 import {
+  createCartOrder,
   createOrder,
   fetchMyOrders,
   fetchOrders,
@@ -40,6 +41,15 @@ export function useCreateOrder() {
 
   return useMutation({
     mutationFn: createOrder,
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateCartOrder() {
+  const invalidate = useInvalidateOrders();
+
+  return useMutation({
+    mutationFn: createCartOrder,
     onSuccess: invalidate,
   });
 }

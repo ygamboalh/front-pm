@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   TbBrandWhatsapp,
   TbCheck,
+  TbEye,
   TbPackage,
   TbTruckDelivery,
   TbX,
@@ -11,6 +12,7 @@ import PageHeader from '@/shared/components/ui/PageHeader';
 import Card from '@/shared/components/ui/Card';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
+import Modal from '@/shared/components/ui/Modal';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import {
   Table,
@@ -23,12 +25,23 @@ import {
   TableSkeleton,
 } from '@/shared/components/ui/Table';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
-import { formatCup, formatDate, formatNumber } from '@/shared/lib/formatters';
+import {
+  formatCup,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+} from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useOrders, useUpdateOrderStatus } from '../hooks';
+import { buildOrderItemRows } from '../itemRows';
 
 const COLUMNS = 7;
+const DELIVERY_ZONE_LABELS = {
+  local: 'Local',
+  localFar: 'Local alejado',
+  far: 'Fuera del municipio',
+};
 const FILTERS = [
   'Pendiente',
   'Reservado',
@@ -47,7 +60,7 @@ function whatsappHref(order) {
     Number(order.discountPercent) > 0
       ? ` con ${order.discountLabel || 'descuento'} del ${order.discountPercent}%`
       : '';
-  const message = `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.productPrice)}${discount}. Dirección de entrega: ${order.deliveryAddress || 'por confirmar'}. ¿Confirmamos la compra y coordinamos la entrega?`;
+  const message = `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.total ?? order.productPrice)}${discount}. Dirección de entrega: ${order.deliveryAddress || 'por confirmar'}. ¿Confirmamos la compra y coordinamos la entrega?`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
@@ -72,9 +85,278 @@ function ActionIcon({ label, onClick, children, tone = 'default', disabled }) {
   );
 }
 
+function OrderDetailModal({ order, onClose }) {
+  if (!order) return null;
+
+  const rows = buildOrderItemRows(order);
+  const legacyImage = resolveStoreImage(order.image);
+  const wa = whatsappHref(order);
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Pedido ${order.code}`}
+      description={`${order.status} · ${formatDateTime(order.createdAt)}`}
+      size="lg"
+      footer={
+        <>
+          {wa ? (
+            <a
+              href={wa}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface-raised px-4 text-sm font-medium text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+            >
+              <TbBrandWhatsapp size={18} aria-hidden="true" /> WhatsApp
+            </a>
+          ) : null}
+          <Button onClick={onClose}>Cerrar</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={deliveredStatusVariant(order.status)}>
+            {order.status}
+          </Badge>
+          {Number(order.pointsEarned) > 0 ? (
+            <span className="text-xs font-medium text-gain">
+              +{formatNumber(order.pointsEarned)} puntos
+            </span>
+          ) : null}
+        </div>
+
+        <section className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-line bg-surface-raised/40 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Cliente
+            </p>
+            <p className="mt-1 text-sm font-medium text-ink">
+              {order.clientName || 'Cliente'}
+            </p>
+            <p className="text-xs text-ink-muted">
+              {order.clientPhoneNumber || 'Sin teléfono'}
+            </p>
+
+            <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Dirección de entrega
+            </p>
+            <p className="text-sm leading-snug text-ink">
+              {order.deliveryAddress || 'Por confirmar'}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface-raised/40 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+              Fechas
+            </p>
+            <dl className="mt-1 space-y-1 text-xs">
+              <div className="flex justify-between gap-2">
+                <dt className="text-ink-muted">Solicitado</dt>
+                <dd className="text-ink">{formatDateTime(order.createdAt)}</dd>
+              </div>
+              {order.reservationExpiresAt ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Reserva hasta</dt>
+                  <dd className="text-ink">
+                    {formatDateTime(order.reservationExpiresAt)}
+                  </dd>
+                </div>
+              ) : null}
+              {order.confirmedAt ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Confirmado</dt>
+                  <dd className="text-ink">{formatDateTime(order.confirmedAt)}</dd>
+                </div>
+              ) : null}
+              {order.deliveredAt ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Entregado</dt>
+                  <dd className="text-ink">{formatDateTime(order.deliveredAt)}</dd>
+                </div>
+              ) : null}
+              {order.cancelledAt ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-ink-muted">Cancelado</dt>
+                  <dd className="text-ink">{formatDateTime(order.cancelledAt)}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </div>
+        </section>
+
+        <section>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+            Productos
+          </p>
+          <div className="mt-2 space-y-2">
+            {rows.length > 0 ? (
+              rows.map((row) => (
+                <div
+                  key={row.key}
+                  className="flex gap-3 rounded-xl border border-line bg-surface-raised/40 p-2.5"
+                >
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface">
+                    {row.image ? (
+                      <img
+                        src={row.image}
+                        alt={row.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center text-ink-faint">
+                        <TbPackage size={24} aria-hidden="true" />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold leading-snug text-ink">
+                        {row.name}
+                      </p>
+                      {row.agotado ? (
+                        <Badge variant="danger">Agotado</Badge>
+                      ) : (
+                        <p className="shrink-0 text-sm font-semibold tabular-nums text-price">
+                          {formatCup(row.lineTotal)}
+                        </p>
+                      )}
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      ×{formatNumber(row.quantity)} ·{' '}
+                      {formatCup(row.unitPrice)} c/u
+                      {row.category ? ` · ${row.category}` : ''}
+                    </p>
+
+                    {row.discountTotal > 0 ? (
+                      <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[11px]">
+                        <span className="font-semibold text-gain">
+                          Descuentos −{formatCup(row.discountTotal)}
+                        </span>
+                        {row.local > 0 ? (
+                          <span className="text-ink-muted">
+                            Local −{formatCup(row.local)}
+                          </span>
+                        ) : null}
+                        {row.product > 0 ? (
+                          <span className="text-ink-muted">
+                            Producto −{formatCup(row.product)}
+                            {row.productPercent > 0
+                              ? ` (${row.productPercent}%)`
+                              : ''}
+                          </span>
+                        ) : null}
+                        {row.client > 0 ? (
+                          <span className="text-ink-muted">
+                            Cliente −{formatCup(row.client)}
+                            {Number(order.discountPercent) > 0
+                              ? ` (${order.discountPercent}%)`
+                              : ''}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="flex gap-3 rounded-xl border border-line bg-surface-raised/40 p-2.5">
+                <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface">
+                  {legacyImage ? (
+                    <img
+                      src={legacyImage}
+                      alt={order.productName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-full w-full items-center justify-center text-ink-faint">
+                      <TbPackage size={24} aria-hidden="true" />
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-ink">
+                    {order.productName}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold tabular-nums text-price">
+                    {formatCup(order.productPrice)}
+                  </p>
+                  {Number(order.discountAmount) > 0 ? (
+                    <p className="text-xs font-medium text-gain">
+                      Descuento −{formatCup(order.discountAmount)}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-line bg-surface-raised/40 p-3">
+          <dl className="space-y-1.5 text-sm">
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-muted">Subtotal (precio local)</dt>
+              <dd className="tabular-nums text-ink">
+                {formatCup(order.basePrice || order.productPrice)}
+              </dd>
+            </div>
+            {Number(order.discountAmount) > 0 ? (
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-muted">Descuento total</dt>
+                <dd className="font-medium tabular-nums text-gain">
+                  −{formatCup(order.discountAmount)}
+                </dd>
+              </div>
+            ) : null}
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-muted">Productos</dt>
+              <dd className="tabular-nums text-ink">
+                {formatCup(order.productPrice)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-ink-muted">
+                Envío
+                {order.deliveryZone
+                  ? ` (${
+                      DELIVERY_ZONE_LABELS[order.deliveryZone] ||
+                      order.deliveryZone
+                    })`
+                  : ''}
+              </dt>
+              <dd className="tabular-nums text-ink">
+                {Number(order.deliveryTax) > 0
+                  ? formatCup(order.deliveryTax)
+                  : '—'}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-3 border-t border-line pt-2">
+              <dt className="font-semibold text-ink">Total</dt>
+              <dd className="text-base font-semibold tabular-nums text-price">
+                {formatCup(order.total ?? order.productPrice)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        {order.note ? (
+          <p className="rounded-xl border border-line bg-surface-raised/40 p-3 text-xs leading-relaxed text-ink-muted">
+            <span className="font-medium text-ink">Nota del cliente:</span>{' '}
+            {order.note}
+          </p>
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
 export default function OrdersPage() {
   const [status, setStatus] = useState('Pendiente');
   const [pendingAction, setPendingAction] = useState(null);
+  const [detailOrder, setDetailOrder] = useState(null);
   const ordersQuery = useOrders({ status });
   const updateStatus = useUpdateOrderStatus();
 
@@ -215,9 +497,29 @@ export default function OrdersPage() {
                             <p className="max-w-[220px] truncate text-xs font-medium text-ink">
                               {order.productName}
                             </p>
-                            <p className="text-[10px] text-ink-muted">
-                              {order.productCategory || 'Sin categoría'}
-                            </p>
+                            {Array.isArray(order.items) &&
+                            order.items.length > 0 ? (
+                              <ul className="mt-0.5 space-y-0.5">
+                                {order.items.slice(0, 3).map((item, index) => (
+                                  <li
+                                    key={`${item.productDocumentId || index}`}
+                                    className="max-w-[220px] truncate text-[10px] text-ink-muted"
+                                  >
+                                    {item.productName} × {item.quantity}
+                                    {item.agotado ? ' · Agotado' : ''}
+                                  </li>
+                                ))}
+                                {order.items.length > 3 ? (
+                                  <li className="text-[10px] text-ink-faint">
+                                    +{order.items.length - 3} más
+                                  </li>
+                                ) : null}
+                              </ul>
+                            ) : (
+                              <p className="text-[10px] text-ink-muted">
+                                {order.productCategory || 'Sin categoría'}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -245,12 +547,19 @@ export default function OrdersPage() {
                         !(Number(order.productPrice) > 0) ? (
                           <span className="text-ink-soft">Por determinar</span>
                         ) : (
-                          formatCup(order.productPrice)
+                          formatCup(order.total ?? order.productPrice)
                         )}
-                        {Number(order.discountPercent) > 0 ? (
+                        {Number(order.deliveryTax) > 0 ? (
+                          <p className="text-[9px] font-medium text-ink-faint">
+                            Envío {formatCup(order.deliveryTax)}
+                          </p>
+                        ) : null}
+                        {Number(order.discountAmount) > 0 ? (
                           <p className="text-[10px] font-medium tabular-nums text-gain">
-                            -{formatCup(order.discountAmount)} (
-                            {order.discountPercent}%)
+                            -{formatCup(order.discountAmount)}
+                            {Number(order.discountPercent) > 0
+                              ? ` (${order.discountPercent}%)`
+                              : ''}
                           </p>
                         ) : null}
                         {Number(order.discountPercent) > 0 ? (
@@ -277,6 +586,13 @@ export default function OrdersPage() {
 
                       <TableCell align="right">
                         <div className="flex justify-end gap-0.5">
+                          <ActionIcon
+                            label="Ver detalles del pedido"
+                            onClick={() => setDetailOrder(order)}
+                          >
+                            <TbEye size={17} />
+                          </ActionIcon>
+
                           {wa ? (
                             <a
                               href={wa}
@@ -359,6 +675,11 @@ export default function OrdersPage() {
             : 'Sí, entregar'
         }
         loading={updateStatus.isPending}
+      />
+
+      <OrderDetailModal
+        order={detailOrder}
+        onClose={() => setDetailOrder(null)}
       />
     </div>
   );

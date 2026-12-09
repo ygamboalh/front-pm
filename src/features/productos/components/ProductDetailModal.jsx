@@ -14,7 +14,7 @@ import Input from '@/shared/components/ui/Input';
 import { resolveMediaUrl } from '@/shared/api/media';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
 import { computeProductCosts } from '../schema';
-import { deliveredStatusVariant } from '@/shared/lib/status';
+import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
 import { cn } from '@/shared/lib/cn';
 
@@ -203,7 +203,7 @@ export default function ProductDetailModal({
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-1.5">
               <Badge variant={deliveredStatusVariant(product.deliveredStatus)}>
-                {product.deliveredStatus || 'Sin estado'}
+                {productStatusLabel(product.deliveredStatus)}
               </Badge>
               {inStock ? (
                 <Badge variant="success">En stock</Badge>

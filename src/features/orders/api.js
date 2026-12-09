@@ -34,6 +34,26 @@ export async function createOrder({
   return data?.data ?? null;
 }
 
+export async function createCartOrder({
+  items,
+  phone,
+  deliveryAddress,
+  deliveryZone,
+  note,
+}) {
+  const { data } = await strapiClient.post('/api/orders/cart', {
+    data: {
+      items,
+      phone,
+      deliveryAddress,
+      deliveryZone,
+      note: note || '',
+    },
+  });
+
+  return data?.data ?? null;
+}
+
 export async function reserveProduct({
   productDocumentId,
   phone,

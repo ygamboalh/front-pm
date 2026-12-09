@@ -11,11 +11,13 @@ import {
   TbSearch,
   TbSettings,
   TbShoppingBag,
+  TbShoppingCart,
   TbTruckDelivery,
   TbUser,
 } from 'react-icons/tb';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import Card from '@/shared/components/ui/Card';
@@ -35,15 +37,18 @@ import { isAdminUser } from '@/features/auth/utils';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
 import StoreEncargarTab from '../components/StoreEncargarTab';
-import StoreOrderModal from '../components/StoreOrderModal';
 import StoreProfileTab from '../components/StoreProfileTab';
 import StoreVideoModal from '../components/StoreVideoModal';
+import CartModal from '@/features/cart/CartModal';
+import CheckoutModal from '@/features/cart/CheckoutModal';
+import { useCartStore } from '@/features/cart/store';
 import { useStorefront } from '../hooks';
 import {
   findCategoryResource,
   groupStorefrontProducts,
   normalizeWhatsAppNumber,
   resolveStoreImage,
+  storefrontGroupKey,
   storeProductPath,
 } from '../api';
 
@@ -449,7 +454,12 @@ export default function TiendaOnlinePage() {
   const [visibleAvailable, setVisibleAvailable] = useState(INITIAL_VISIBLE);
   const [visibleComing, setVisibleComing] = useState(INITIAL_VISIBLE);
   const [videoProduct, setVideoProduct] = useState(null);
-  const [orderProduct, setOrderProduct] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+
+  const cartItems = useCartStore((state) => state.items);
+  const addToCart = useCartStore((state) => state.addItem);
+  const syncCart = useCartStore((state) => state.syncItems);
 
   useEffect(() => {
     document.title = `Tienda online · ${APP_NAME}`;
@@ -594,6 +604,41 @@ export default function TiendaOnlinePage() {
     [data],
   );
 
+  const allAvailable = useMemo(
+    () => groupStorefrontProducts(data?.available ?? []),
+    [data],
+  );
+
+  const deliveryOptions = useMemo(
+    () => [
+      {
+        value: 'local',
+        label: 'Local',
+        amount: Number(data?.localDeliveryTax) || 0,
+      },
+      {
+        value: 'localFar',
+        label: 'Local alejado',
+        amount: Number(data?.localFarDeliveryTax) || 0,
+      },
+      {
+        value: 'far',
+        label: 'Fuera del municipio',
+        amount: Number(data?.farDeliveryTax) || 0,
+      },
+    ],
+    [data],
+  );
+
+  const cartQtyByKey = useMemo(
+    () => new Map(cartItems.map((item) => [item.key, item.quantity])),
+    [cartItems],
+  );
+  const cartUnits = cartItems.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0),
+    0,
+  );
+
   const clearFilters = () => {
     setSearch('');
     setCategory('');
@@ -619,7 +664,38 @@ export default function TiendaOnlinePage() {
     };
   }, [menuOpen]);
 
-  const handleBuy = (product) => {
+  const handleAddToCart = (product) => {
+    const result = addToCart(product);
+
+    if (result.ok) return;
+
+    if (result.reason === 'max') {
+      toast('Ya tienes todas las unidades disponibles en el carrito', {
+        icon: '🛒',
+      });
+      return;
+    }
+
+    toast.error('No hay más unidades disponibles de este producto');
+  };
+
+  const openCart = () => {
+    const { removed } = syncCart(allAvailable);
+
+    if (removed.length > 0) {
+      toast.error(
+        removed.length === 1
+          ? `${removed[0]} ya no está disponible y se quitó del carrito`
+          : `${removed.length} productos ya no están disponibles y se quitaron del carrito`,
+      );
+    }
+
+    setCartOpen(true);
+  };
+
+  const handleCartCheckout = () => {
+    setCartOpen(false);
+
     if (!isLoggedIn) {
       navigate('/login', {
         state: { from: '/tienda-online?tab=available' },
@@ -627,7 +703,7 @@ export default function TiendaOnlinePage() {
       return;
     }
 
-    setOrderProduct(product);
+    setCheckoutOpen(true);
   };
 
   const handleLogout = async () => {    setMenuOpen(false);
@@ -738,11 +814,11 @@ export default function TiendaOnlinePage() {
               <StoreProductCard
                 key={product.id}
                 product={product}
-                whatsappNumber={whatsappNumber}
                 transferPercent={transferPercent}
+                cartQuantity={cartQtyByKey.get(storefrontGroupKey(product)) || 0}
                 onWatchVideo={setVideoProduct}
                 onOpenProduct={rememberScroll}
-                onBuy={handleBuy}
+                onAddToCart={handleAddToCart}
               />
             ))}
           </div>
@@ -801,7 +877,6 @@ export default function TiendaOnlinePage() {
               <StoreProductCard
                 key={product.id}
                 product={product}
-                whatsappNumber={whatsappNumber}
                 transferPercent={transferPercent}
                 onWatchVideo={setVideoProduct}
                 onOpenProduct={rememberScroll}
@@ -845,6 +920,20 @@ export default function TiendaOnlinePage() {
           </a>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label={`Abrir carrito (${cartUnits} artículos)`}
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white transition hover:bg-orange-600"
+            >
+              <TbShoppingCart size={19} aria-hidden="true" />
+              {cartUnits > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
+                  {cartUnits > 99 ? '99+' : cartUnits}
+                </span>
+              ) : null}
+            </button>
+
             {whatsappHref ? (
               <a
                 href={whatsappHref}
@@ -967,7 +1056,6 @@ export default function TiendaOnlinePage() {
           <StoreEncargarTab
             items={data?.encargar ?? []}
             whatsappNumber={whatsappNumber}
-            transferPercent={transferPercent}
           />
         ) : tab === 'profile' ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />
@@ -1025,12 +1113,17 @@ export default function TiendaOnlinePage() {
       </nav>
 
       <StoreVideoModal product={videoProduct} onClose={() => setVideoProduct(null)} />
-      <StoreOrderModal
-        open={Boolean(orderProduct)}
-        onClose={() => setOrderProduct(null)}
-        product={orderProduct}
+      <CartModal
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onCheckout={handleCartCheckout}
         user={authUser}
-        deliveryTax={Number(data?.localDeliveryTax) || 0}
+      />
+      <CheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        user={authUser}
+        deliveryOptions={deliveryOptions}
       />
     </div>
   );

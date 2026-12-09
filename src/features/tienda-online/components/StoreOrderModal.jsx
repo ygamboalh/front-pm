@@ -73,8 +73,18 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
   const referencePrice = Number(product.outPrice) || 0;
   const hasReference = referencePrice > basePrice && basePrice > 0;
   const referenceSavings = hasReference ? referencePrice - basePrice : 0;
-  const discountAmount = Math.round((basePrice * discountPercent) / 100);
-  const finalPrice = Math.max(0, basePrice - discountAmount);
+  const productDiscountPercent = Number(product.discountPercent) || 0;
+  const productDiscountAmount = Math.round(
+    (basePrice * productDiscountPercent) / 100,
+  );
+  const priceAfterProductDiscount = Math.max(
+    0,
+    basePrice - productDiscountAmount,
+  );
+  const discountAmount = Math.round(
+    (priceAfterProductDiscount * discountPercent) / 100,
+  );
+  const finalPrice = Math.max(0, priceAfterProductDiscount - discountAmount);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -126,8 +136,8 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
       title={created ? 'Producto reservado con éxito' : 'Entrega a domicilio'}
       description={
         created
-          ? 'El artículo quedó reservado y el administrador ya puede ver tu solicitud.'
-          : 'El artículo quedará reservado mientras confirmamos la compra.'
+          ? 'El pedido quedó registrado.'
+          : 'El artículo quedará reservado por 12 horas.'
       }
       variant="light"
       size="md"
@@ -193,7 +203,7 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
                 {created.productName}
               </dd>
             </div>
-            {created.discountPercent > 0 ? (
+            {created.discountPercent > 0 || created.discountAmount > 0 ? (
               <>
                 <div className="flex justify-between gap-3 py-2">
                   <dt className="text-store-ink-muted">Precio base</dt>
@@ -203,8 +213,10 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
                 </div>
                 <div className="flex justify-between gap-3 py-2">
                   <dt className="text-store-ink-muted">
-                    {created.discountLabel || 'Descuento'} (
-                    {created.discountPercent}%)
+                    {created.discountLabel || 'Descuento'}
+                    {created.discountPercent > 0
+                      ? ` (${created.discountPercent}%)`
+                      : ''}
                   </dt>
                   <dd className="font-semibold tabular-nums text-store-gain">
                     -{formatCup(created.discountAmount)}
@@ -278,7 +290,7 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
                   <span className="text-[11px] text-store-ink-faint line-through">
                     {formatCup(referencePrice)}
                   </span>
-                ) : discountPercent > 0 ? (
+                ) : productDiscountPercent > 0 || discountPercent > 0 ? (
                   <span className="text-[11px] text-store-ink-faint line-through">
                     {formatCup(basePrice)}
                   </span>
@@ -290,6 +302,12 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
               {hasReference ? (
                 <p className="mt-0.5 text-[10px] font-semibold text-store-gain">
                   P. local · Ahorras {formatCup(referenceSavings)}
+                </p>
+              ) : null}
+              {productDiscountPercent > 0 ? (
+                <p className="mt-0.5 text-[10px] font-semibold text-store-gain">
+                  Descuento producto {productDiscountPercent}%: -
+                  {formatCup(productDiscountAmount)}
                 </p>
               ) : null}
               {discountPercent > 0 ? (
@@ -336,9 +354,9 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
             error={addressError || undefined}
           />
 
-          <p className="text-[10px] leading-relaxed text-store-ink-faint">
-            Al confirmar, el producto se reserva por 24 horas mientras el
-            administrador te contacta.
+          <p className="text-[10px] font-medium leading-relaxed text-store-danger">
+            Al confirmar, el producto se reserva por 12 horas. Revisa tu perfil
+            para ver el estado de tu pedido.
           </p>
         </form>
       )}

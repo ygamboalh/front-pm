@@ -87,7 +87,11 @@ function HistoryItem({ item, kind }) {
 
         <div className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-[11px] font-semibold tabular-nums text-price">
-            {formatCup(kind === 'order' ? item.productPrice : item.price)}
+            {formatCup(
+              kind === 'order'
+                ? (item.total ?? item.productPrice)
+                : item.price,
+            )}
           </span>
           <span className="text-[9px] text-ink-muted">
             {formatDate(kind === 'order' ? item.createdAt : item.date)}

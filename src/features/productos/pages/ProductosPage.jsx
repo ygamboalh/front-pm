@@ -44,7 +44,7 @@ import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatDate, formatCup, formatNumber, formatUsd } from '@/shared/lib/formatters';
 import { SENT_BY_LABELS, isNonCalculatedCategory } from '@/shared/lib/constants';
-import { deliveredStatusVariant } from '@/shared/lib/status';
+import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { cn } from '@/shared/lib/cn';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
@@ -970,7 +970,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                     )}
                                     className="shrink-0 !px-1.5 !py-0 !text-[9px]"
                                   >
-                                    {product.deliveredStatus}
+                                    {productStatusLabel(product.deliveredStatus)}
                                   </Badge>
                                 ) : null}
                               </div>
@@ -994,7 +994,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               <Badge
                                 variant={deliveredStatusVariant(product.deliveredStatus)}
                               >
-                                {product.deliveredStatus || '—'}
+                                {productStatusLabel(product.deliveredStatus)}
                               </Badge>
                             </TableCell>
                             <TableCell

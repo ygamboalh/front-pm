@@ -117,10 +117,10 @@ function normalizeGroupText(value) {
     .trim();
 }
 
-function storefrontGroupKey(product) {
+export function storefrontGroupKey(product) {
   // Se agrupan las unidades que representan el mismo artículo: mismo estado,
-  // categoría, nombre y precio. La imagen o el video pueden repetirse con
-  // archivos distintos y no deben separar el artículo.
+  // categoría, nombre, precio y descuento. La imagen o el video pueden repetirse
+  // con archivos distintos y no deben separar el artículo.
   return [
     product.status,
     normalizeGroupText(product.category),
@@ -128,13 +128,15 @@ function storefrontGroupKey(product) {
     normalizeGroupText(product.condition),
     Number(product.price) || 0,
     Number(product.outPrice) || 0,
+    Number(product.discountPercent) || 0,
+    product.inDiscount ? 1 : 0,
   ].join('|');
 }
 
 /**
  * Agrupa unidades idénticas para la tienda pública. Cada unidad sigue siendo
  * un producto independiente en el panel; aquí solo se presenta como una
- * tarjeta con la cantidad disponible.
+ * tarjeta con la cantidad disponible y los ids reales de sus unidades.
  */
 export function groupStorefrontProducts(products) {
   const groups = new Map();
@@ -142,11 +144,19 @@ export function groupStorefrontProducts(products) {
   for (const product of products) {
     const key = storefrontGroupKey(product);
     const group = groups.get(key);
+    const reserved = Boolean(product.reserved);
 
     if (group) {
       group.quantity += 1;
+      group.unitIds.push(product.id);
+      if (!reserved) group.availableQuantity += 1;
     } else {
-      groups.set(key, { ...product, quantity: 1 });
+      groups.set(key, {
+        ...product,
+        quantity: 1,
+        unitIds: [product.id],
+        availableQuantity: reserved ? 0 : 1,
+      });
     }
   }
 
@@ -199,6 +209,15 @@ export async function cancelStoreRequest({ type, documentId }) {
   const { data } = await strapiClient.post('/api/clients/me/cancel', {
     type,
     documentId,
+  });
+
+  return data?.data ?? null;
+}
+
+export async function cancelOrderItem({ documentId, itemIndex }) {
+  const { data } = await strapiClient.post('/api/clients/me/cancel-item', {
+    documentId,
+    itemIndex,
   });
 
   return data?.data ?? null;

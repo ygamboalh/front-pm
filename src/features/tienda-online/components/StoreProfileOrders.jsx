@@ -46,6 +46,33 @@ function OrderItem({ order }) {
           {order.productCategory ? ` · ${order.productCategory}` : ''}
         </p>
 
+        {Array.isArray(order.items) && order.items.length > 0 ? (
+          <ul className="mt-1 space-y-0.5">
+            {order.items.map((item, index) => (
+              <li
+                key={`${item.productDocumentId || index}`}
+                className="flex justify-between gap-2 text-[10px] text-store-ink-muted"
+              >
+                <span className="line-clamp-1">
+                  {item.productName} × {item.quantity}
+                  {item.agotado ? ' · Agotado' : ''}
+                </span>
+                <span
+                  className={
+                    item.agotado
+                      ? 'shrink-0 font-semibold text-store-danger'
+                      : 'shrink-0 tabular-nums'
+                  }
+                >
+                  {item.agotado
+                    ? 'Agotado'
+                    : formatCup(item.price * item.quantity)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           {order.status === 'Reservado' ? (
             <span className="text-xs font-semibold text-store-ink-soft">
@@ -53,18 +80,32 @@ function OrderItem({ order }) {
             </span>
           ) : (
             <span className="text-sm font-semibold tabular-nums text-store-price">
-              {formatCup(order.productPrice)}
+              {formatCup(order.total ?? order.productPrice)}
             </span>
           )}
+          {Number(order.deliveryTax) > 0 ? (
+            <span className="text-[10px] text-store-ink-faint">
+              incluye envío
+            </span>
+          ) : null}
           <span className="inline-flex items-center gap-1 text-[10px] text-store-ink-muted">
             <TbCalendar size={11} aria-hidden="true" />
             {order.createdAt ? formatDate(order.createdAt) : 'Sin fecha'}
           </span>
         </div>
 
-        {Number(order.discountPercent) > 0 ? (
+        {Number(order.discountPercent) > 0 &&
+        !(Array.isArray(order.items) && order.items.length > 0) ? (
           <p className="text-[10px] font-medium text-store-gain">
             {order.discountLabel || 'Descuento'} {order.discountPercent}%: -
+            {formatCup(order.discountAmount)}
+          </p>
+        ) : null}
+        {Number(order.discountPercent) === 0 &&
+        Number(order.discountAmount) > 0 &&
+        !(Array.isArray(order.items) && order.items.length > 0) ? (
+          <p className="text-[10px] font-medium text-store-gain">
+            {order.discountLabel || 'Descuento'}: -
             {formatCup(order.discountAmount)}
           </p>
         ) : null}
