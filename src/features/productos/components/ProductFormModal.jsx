@@ -249,15 +249,15 @@ export default function ProductFormModal({ open, onClose, product, configuration
         </>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="space-y-3" noValidate>
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
-          <div className="space-y-3">
-          <section className="rounded-xl border border-line bg-canvas/30 p-3">
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+      <form id={formId} onSubmit={onSubmit} className="space-y-2.5" noValidate>
+        <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
+          <div className="space-y-2.5">
+          <section className="rounded-xl border border-line bg-canvas/30 p-2.5">
+            <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
               Datos generales
             </h3>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <Select
                 label="Categoría"
                 placeholder="Elige categoría"
@@ -324,7 +324,20 @@ export default function ProductFormModal({ open, onClose, product, configuration
                 />
               ) : null}
 
-              <div className="col-span-2">
+              <Input
+                label="Enlace del producto"
+                placeholder="https://tienda.com/producto"
+                error={errors.productLink?.message}
+                {...register('productLink')}
+              />
+              <Input
+                label="Video de YouTube"
+                placeholder="https://www.youtube.com/watch?v=..."
+                error={errors.videoUrl?.message}
+                {...register('videoUrl')}
+              />
+
+              <div className="col-span-2 sm:col-span-3">
                 <Input
                   label="Descripción"
                   placeholder="Ej. Tenis deportivos talla 42"
@@ -332,15 +345,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   {...register('productDescription')}
                 />
               </div>
-              <div className="col-span-2">
-                <Input
-                  label="Enlace del producto"
-                  placeholder="https://tienda.com/producto"
-                  error={errors.productLink?.message}
-                  {...register('productLink')}
-                />
-              </div>
-              <div className="col-span-2">
+              <div className="col-span-2 sm:col-span-3">
                 <Input
                   label="Descripción larga"
                   placeholder="Detalles ampliados del producto"
@@ -348,29 +353,21 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   {...register('longDescription')}
                 />
               </div>
-              <div className="col-span-2 sm:col-span-1">
-                <Input
-                  label="Video de YouTube"
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  error={errors.videoUrl?.message}
-                  {...register('videoUrl')}
-                />
-              </div>
             </div>
           </section>
 
-          <section className="rounded-xl border border-line bg-canvas/30 p-3">
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+          <section className="rounded-xl border border-line bg-canvas/30 p-2.5">
+            <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
               Imágenes
             </h3>
 
-            <div className="mt-1 flex gap-2 overflow-x-auto pb-1">
+            <div className="flex gap-2 overflow-x-auto pb-1">
               {existingImages.map((image) => (
                 <div key={image.id} className="relative shrink-0">
                   <img
                     src={resolveMediaThumbnail(image, 'thumbnail')}
                     alt={image.name || 'Imagen del producto'}
-                    className="h-24 w-24 rounded-xl object-cover ring-1 ring-line"
+                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-line"
                   />
                   <button
                     type="button"
@@ -388,7 +385,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   <img
                     src={newPreviews[index]}
                     alt={file.name}
-                    className="h-24 w-24 rounded-xl object-cover ring-1 ring-brand-500/40"
+                    className="h-20 w-20 rounded-xl object-cover ring-1 ring-brand-500/40"
                   />
                   <button
                     type="button"
@@ -406,15 +403,15 @@ export default function ProductFormModal({ open, onClose, product, configuration
                   <button
                     type="button"
                     onClick={() => setPickerOpen(true)}
-                    className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-brand-500/40 bg-brand-500/5 text-brand-200 transition hover:border-brand-500/70 hover:bg-brand-500/10"
+                    className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-brand-500/40 bg-brand-500/5 text-brand-200 transition hover:border-brand-500/70 hover:bg-brand-500/10"
                   >
-                    <TbFolder size={27} />
-                    <span className="text-[11px] font-medium">Biblioteca</span>
+                    <TbFolder size={24} />
+                    <span className="text-[10px] font-medium">Biblioteca</span>
                   </button>
 
-                  <label className="flex h-24 w-24 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
-                    <TbUpload size={27} />
-                    <span className="text-[11px] font-medium">Subir</span>
+                  <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-surface-raised text-ink-faint transition hover:border-brand-500/50 hover:text-brand-200">
+                    <TbUpload size={24} />
+                    <span className="text-[10px] font-medium">Subir</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -427,9 +424,9 @@ export default function ProductFormModal({ open, onClose, product, configuration
               ) : null}
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
-                <TbPhoto size={20} aria-hidden="true" />
+                <TbPhoto size={17} aria-hidden="true" />
                 {totalImages} de {MAX_IMAGES} imágenes · máx. 10 MB
               </p>
               {imageError ? (
@@ -438,12 +435,12 @@ export default function ProductFormModal({ open, onClose, product, configuration
             </div>
           </section>
         </div>
-          <section className="rounded-xl border border-line bg-canvas/30 p-3">
-            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
+          <section className="rounded-xl border border-line bg-canvas/30 p-2.5">
+            <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
               Precios y medidas
             </h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <Input
                 label="Precio tienda (USD)"
                 type="number"
@@ -595,7 +592,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
               ) : null}
             </div>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-2 grid grid-cols-3 gap-2">
               <div className="rounded-lg bg-price/10 px-2 py-2 ring-1 ring-inset ring-price/20">
                 <p className="text-[10px] font-medium uppercase tracking-wide text-price/80">
                   Coste total
@@ -640,10 +637,10 @@ export default function ProductFormModal({ open, onClose, product, configuration
             </div>
 
             {canMarkReceived ? (
-              <>
-                <label className="mt-2 flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-line bg-surface-raised px-3 py-2">
-                  <span className="text-sm font-medium text-ink-soft">
-                    ¿Ya llegó a tus manos?
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-surface-raised px-3 py-2">
+                  <span className="text-xs font-medium text-ink-soft">
+                    ¿Ya llegó?
                   </span>
                   <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
                     <input
@@ -671,25 +668,25 @@ export default function ProductFormModal({ open, onClose, product, configuration
                 </label>
 
                 {showArrivalDate ? (
-                  <label className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-raised px-3 py-2">
-                    <span className="text-sm font-medium text-ink-soft">
-                      Fecha de llegada
+                  <label className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface-raised px-3 py-2">
+                    <span className="text-xs font-medium text-ink-soft">
+                      Llegada
                     </span>
                     <input
                       type="date"
                       aria-label="Fecha de llegada"
-                      className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none transition focus:border-brand-500"
+                      className="h-8 min-w-0 rounded-md border border-line bg-surface px-2 text-xs text-ink outline-none transition focus:border-brand-500"
                       {...register('arrivedAt')}
                     />
                   </label>
                 ) : null}
 
                 {errors.arrivedAt ? (
-                  <p className="mt-1 text-xs font-medium text-danger">
+                  <p className="col-span-2 text-xs font-medium text-danger">
                     {errors.arrivedAt.message}
                   </p>
                 ) : null}
-              </>
+              </div>
             ) : null}
           </section>
 
