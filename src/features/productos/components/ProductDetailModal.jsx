@@ -17,6 +17,7 @@ import { computeProductCosts } from '../schema';
 import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
 import { cn } from '@/shared/lib/cn';
+import ProductModalNav from './ProductModalNav';
 
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
@@ -55,6 +56,13 @@ export default function ProductDetailModal({
   selling = false,
   onReturn,
   returning = false,
+  onPrev,
+  onNext,
+  hasPrev = false,
+  hasNext = false,
+  position = 0,
+  total = 0,
+  slideDirection = 'next',
 }) {
   const [activeImage, setActiveImage] = useState(0);
   const [salePrice, setSalePrice] = useState('');
@@ -127,6 +135,17 @@ export default function ProductDetailModal({
       description={product.productDescription || 'Detalle del producto'}
       size="lg"
       closeOnBackdrop={!selling}
+      headerActions={
+        <ProductModalNav
+          position={position}
+          total={total}
+          hasPrev={hasPrev}
+          hasNext={hasNext}
+          onPrev={onPrev}
+          onNext={onNext}
+          disabled={selling || returning}
+        />
+      }
       footer={
         <>
           <Button
@@ -155,8 +174,18 @@ export default function ProductDetailModal({
         </>
       }
     >
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <div
+          key={product.documentId || product.id}
+          className={cn(
+            'space-y-4',
+            slideDirection === 'prev'
+              ? 'animate-slide-in-prev'
+              : 'animate-slide-in-next',
+            'motion-reduce:animate-none',
+          )}
+        >
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,230px)_minmax(0,1fr)]">
           <div className="space-y-2">
             {mainUrl ? (
               <div className="flex h-56 items-center justify-center overflow-hidden rounded-xl bg-canvas/40 ring-1 ring-line">
@@ -379,6 +408,7 @@ export default function ProductDetailModal({
             </div>
           )
         ) : null}
+        </div>
       </div>
     </Modal>
   );

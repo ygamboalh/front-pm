@@ -297,6 +297,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const [vendorTarget, setVendorTarget] = useState(null);
   const [returnTarget, setReturnTarget] = useState(null);
   const [videoTarget, setVideoTarget] = useState(null);
+  const [navDirection, setNavDirection] = useState('next');
 
   const formModal = useDisclosure();
   const detailModal = useDisclosure();
@@ -351,6 +352,19 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const items = useMemo(() => productsQuery.data?.items ?? [], [productsQuery.data]);
   const meta = productsQuery.data?.meta ?? { page: 1, pageCount: 1, total: 0 };
 
+  const activeModalProduct = formModal.isOpen ? editing : selected;
+  const modalIndex = useMemo(() => {
+    if (!activeModalProduct) return -1;
+    const activeId = activeModalProduct.documentId || activeModalProduct.id;
+    return items.findIndex(
+      (item) => (item.documentId || item.id) === activeId,
+    );
+  }, [activeModalProduct, items]);
+  const canGoPrev = modalIndex > 0;
+  const canGoNext = modalIndex >= 0 && modalIndex < items.length - 1;
+  const modalPosition = modalIndex >= 0 ? modalIndex + 1 : 0;
+  const modalTotal = items.length;
+
   const ordersByCode = useMemo(() => {
     const map = {};
     for (const order of ordersQuery.data ?? []) {
@@ -389,14 +403,34 @@ export default function ProductosPage({ mode = 'tienda' }) {
   };
 
   const openDetail = (product) => {
+    setNavDirection('next');
     setSelected(product);
     detailModal.open();
   };
 
   const openEdit = (product) => {
     detailModal.close();
+    setNavDirection('next');
     setEditing(product);
     formModal.open();
+  };
+
+  const navigateProduct = (delta) => {
+    if (modalIndex < 0) return;
+
+    const nextProduct = items[modalIndex + delta];
+    if (!nextProduct) return;
+
+    setNavDirection(delta > 0 ? 'next' : 'prev');
+
+    if (formModal.isOpen) {
+      setEditing(nextProduct);
+      return;
+    }
+
+    if (detailModal.isOpen) {
+      setSelected(nextProduct);
+    }
   };
 
   const openVendor = (product) => {
@@ -1317,6 +1351,13 @@ export default function ProductosPage({ mode = 'tienda' }) {
         product={editing}
         configuration={configurationQuery.data}
         reservedBy={editingReservedBy}
+        onPrev={() => navigateProduct(-1)}
+        onNext={() => navigateProduct(1)}
+        hasPrev={canGoPrev}
+        hasNext={canGoNext}
+        position={modalPosition}
+        total={modalTotal}
+        slideDirection={navDirection}
       />
 
       <ProductDetailModal
@@ -1331,6 +1372,13 @@ export default function ProductosPage({ mode = 'tienda' }) {
         selling={markProductSold.isPending}
         onReturn={() => selected && requestReturn(selected)}
         returning={returnProductToStore.isPending}
+        onPrev={() => navigateProduct(-1)}
+        onNext={() => navigateProduct(1)}
+        hasPrev={canGoPrev}
+        hasNext={canGoNext}
+        position={modalPosition}
+        total={modalTotal}
+        slideDirection={navDirection}
       />
 
       <ProductVendorModal

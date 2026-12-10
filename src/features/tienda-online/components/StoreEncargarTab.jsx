@@ -7,7 +7,7 @@ import {
 } from 'react-icons/tb';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
-import { formatDate, formatNumber } from '@/shared/lib/formatters';
+import { formatNumber } from '@/shared/lib/formatters';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
 import { normalizeWhatsAppNumber, resolveStoreImage } from '../api';
 
@@ -145,20 +145,12 @@ function EncargarCard({ item, whatsappNumber }) {
           <DataRow label="Categoría" value={item.category} />
           <DataRow label="Tienda" value={item.shopName} />
           <DataRow
-            label="Peso"
-            value={`${formatNumber(item.weight)} lb`}
-          />
-          <DataRow
             label="Enviado por"
             value={SENT_BY_LABELS[item.sentBy] || item.sentBy}
           />
           <DataRow
             label="Entrega estimada"
             value={`${formatNumber(item.deliveredTime)} días`}
-          />
-          <DataRow
-            label="Publicado"
-            value={item.postedDate ? formatDate(item.postedDate) : ''}
           />
         </dl>
 

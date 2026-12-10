@@ -26,6 +26,7 @@ import {
   productSchema,
 } from '../schema';
 import { useSaveProduct, useProductTypes } from '../hooks';
+import ProductModalNav from './ProductModalNav';
 
 const SHOP_SELECT_OPTIONS = toSelectOptions(SHOP_OPTIONS);
 const SENT_OPTIONS = SENT_BY_OPTIONS.map((value) => ({
@@ -48,7 +49,20 @@ const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
 
-export default function ProductFormModal({ open, onClose, product, configuration, reservedBy = '' }) {
+export default function ProductFormModal({
+  open,
+  onClose,
+  product,
+  configuration,
+  reservedBy = '',
+  onPrev,
+  onNext,
+  hasPrev = false,
+  hasNext = false,
+  position = 0,
+  total = 0,
+  slideDirection = 'next',
+}) {
   const isEditing = Boolean(product);
   const formId = useId();
   const saveProduct = useSaveProduct();
@@ -234,6 +248,19 @@ export default function ProductFormModal({ open, onClose, product, configuration
       }
       size="2xl"
       closeOnBackdrop={!saving}
+      headerActions={
+        isEditing ? (
+          <ProductModalNav
+            position={position}
+            total={total}
+            hasPrev={hasPrev}
+            hasNext={hasNext}
+            onPrev={onPrev}
+            onNext={onNext}
+            disabled={saving}
+          />
+        ) : null
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>
@@ -249,7 +276,20 @@ export default function ProductFormModal({ open, onClose, product, configuration
         </>
       }
     >
-      <form id={formId} onSubmit={onSubmit} className="space-y-2.5" noValidate>
+      <div className="space-y-2.5">
+        <form
+          id={formId}
+          key={product?.documentId || product?.id || 'new'}
+          onSubmit={onSubmit}
+          className={cn(
+            'space-y-2.5',
+            slideDirection === 'prev'
+              ? 'animate-slide-in-prev'
+              : 'animate-slide-in-next',
+            'motion-reduce:animate-none',
+          )}
+          noValidate
+        >
         <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start">
           <div className="space-y-2.5">
           <section className="rounded-xl border border-line bg-canvas/30 p-2.5">
@@ -692,6 +732,7 @@ export default function ProductFormModal({ open, onClose, product, configuration
 
         </div>
       </form>
+      </div>
 
       <MediaLibraryPicker
         open={pickerOpen}

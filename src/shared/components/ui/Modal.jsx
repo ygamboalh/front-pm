@@ -31,6 +31,7 @@ export default function Modal({
   closeOnBackdrop = true,
   initialFocusRef,
   variant = 'dark',
+  headerActions = null,
 }) {
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -122,7 +123,7 @@ export default function Modal({
             isLight ? 'border-store-line' : 'border-line',
           )}
         >
-          <div>
+          <div className="min-w-0 flex-1">
             {title ? (
               <h2
                 id={titleId}
@@ -146,19 +147,22 @@ export default function Modal({
               </p>
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={() => onCloseRef.current?.()}
-            className={cn(
-              'rounded-md p-1.5 transition',
-              isLight
-                ? 'text-store-ink-faint hover:bg-store-soft hover:text-store-ink-soft'
-                : 'text-ink-faint hover:bg-surface-hover hover:text-ink-soft',
-            )}
-            aria-label="Cerrar"
-          >
-            <TbX size={27} />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerActions}
+            <button
+              type="button"
+              onClick={() => onCloseRef.current?.()}
+              className={cn(
+                'rounded-md p-1.5 transition',
+                isLight
+                  ? 'text-store-ink-faint hover:bg-store-soft hover:text-store-ink-soft'
+                  : 'text-ink-faint hover:bg-surface-hover hover:text-ink-soft',
+              )}
+              aria-label="Cerrar"
+            >
+              <TbX size={27} />
+            </button>
+          </div>
         </div>
 
         <div className="px-5 py-4">{children}</div>
