@@ -22,6 +22,17 @@ import { registerStoreClient } from '../api';
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
+function cubanPhoneDigits(value) {
+  let digits = String(value ?? '').replace(/\D/g, '');
+
+  // Si pegan el número con el prefijo de Cuba (+53), se descarta.
+  if (digits.length >= 10 && digits.startsWith('53')) {
+    digits = digits.slice(2);
+  }
+
+  return digits.slice(0, 8);
+}
+
 const schema = z
   .object({
     name: z
@@ -40,8 +51,7 @@ const schema = z
     phone: z
       .string()
       .trim()
-      .min(6, 'Escribe tu teléfono')
-      .regex(/^[0-9+\s()-]+$/, 'Solo números, espacios y el signo +'),
+      .regex(/^\d{8}$/, 'Escribe 8 dígitos, sin el +53'),
     referalCode: z.string().trim().max(30, 'Máximo 30 caracteres').optional(),
     password: z.string().min(6, 'Mínimo 6 caracteres').max(72, 'Máximo 72 caracteres'),
     confirmPassword: z.string().min(1, 'Confirma tu contraseña'),
@@ -98,6 +108,8 @@ export default function StoreRegisterPage() {
       confirmPassword: '',
     },
   });
+
+  const phoneField = register('phone');
 
   useEffect(() => {
     document.title = `Crear cuenta · ${APP_NAME}`;
@@ -298,11 +310,17 @@ export default function StoreRegisterPage() {
               <Input
                 label="Teléfono"
                 variant="light"
-                inputMode="tel"
-                placeholder="5354805750"
-                autoComplete="tel"
+                type="tel"
+                inputMode="numeric"
+                placeholder="53084418"
+                autoComplete="tel-national"
+                hint="Cuba: 8 dígitos, sin el +53"
                 error={errors.phone?.message}
-                {...register('phone')}
+                {...phoneField}
+                onChange={(event) => {
+                  event.target.value = cubanPhoneDigits(event.target.value);
+                  phoneField.onChange(event);
+                }}
               />
               <Input
                 label="Código de referido"
