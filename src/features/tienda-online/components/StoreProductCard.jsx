@@ -18,6 +18,7 @@ import {
   resolveStoreImage,
   storeProductPath,
 } from '../api';
+import { resolveProductPricing } from '../pricing';
 
 export default function StoreProductCard({
   product,
@@ -33,13 +34,8 @@ export default function StoreProductCard({
   const image = resolveStoreImage(product.image);
   const hasVideo = Boolean(getYouTubeId(product.videoUrl));
   const detailsHref = storeProductPath(product.id);
-  const appPrice = Number(product.price) || 0;
-  const referencePrice = Number(product.outPrice) || 0;
-  const hasReference = referencePrice > appPrice && appPrice > 0;
-  const savings = hasReference ? referencePrice - appPrice : 0;
-  const savingsPercent = hasReference
-    ? Math.round((savings / referencePrice) * 100)
-    : 0;
+  const pricing = resolveProductPricing(product);
+  const hasDiscount = pricing.hasDiscount;
   const stockCount = coming
     ? product.quantity
     : (product.availableQuantity ?? product.quantity);
@@ -52,7 +48,12 @@ export default function StoreProductCard({
         onOpenProduct?.();
         navigate(detailsHref);
       }}
-      className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-store-line bg-store-surface shadow-store-card transition duration-200 hover:-translate-y-0.5 hover:border-brand-300"
+      className={cn(
+        'group flex cursor-pointer flex-col overflow-hidden rounded-2xl border shadow-store-card transition duration-200 hover:-translate-y-0.5',
+        hasDiscount
+          ? 'border-amber-200 bg-amber-50/80 hover:border-amber-300'
+          : 'border-store-line bg-store-surface hover:border-brand-300',
+      )}
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-store-soft">
         {image ? (
@@ -83,6 +84,12 @@ export default function StoreProductCard({
           </Link>
         )}
 
+        {hasDiscount ? (
+          <span className="absolute left-3 top-3 inline-flex items-center rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+            -{pricing.percent}%
+          </span>
+        ) : null}
+
         {hasVideo ? (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-1.5 py-0.5 text-[9px] font-semibold text-store-gain shadow-sm backdrop-blur-sm">
             <TbPlayerPlayFilled size={11} aria-hidden="true" /> Video
@@ -96,7 +103,12 @@ export default function StoreProductCard({
         ) : null}
 
         {outOfStock ? (
-          <span className="absolute left-3 top-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm">
+          <span
+            className={cn(
+              'absolute left-3 inline-flex rounded-full bg-store-surface/90 p-0.5 shadow-sm backdrop-blur-sm',
+              hasDiscount ? 'top-12' : 'top-3',
+            )}
+          >
             <Badge variant="warning-light">Apartado</Badge>
           </span>
         ) : null}
@@ -148,42 +160,78 @@ export default function StoreProductCard({
             </p>
           ) : (
             <div>
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                {hasReference ? (
-                  <span
-                    className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
-                    title="P. local"
-                  >
-                    ${formatNumber(referencePrice)}
-                  </span>
-                ) : null}
-                <p className="text-base font-semibold leading-none tabular-nums text-store-price">
-                  <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
-                    $
-                  </span>
-                  {formatNumber(appPrice)}
-                </p>
-                {product.priceZelle ? (
-                  <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
-                    {formatNumber(product.priceZelle)}{' '}
-                    <span className="text-[10px] font-medium text-store-ink-muted">
-                      zelle
-                    </span>
+              {hasDiscount ? (
+                <>
+                  <p className="text-[9px] font-semibold uppercase tracking-wide text-orange-700">
+                    Precio local
                   </p>
-                ) : null}
-              </div>
-              <p
-                className={
-                  hasReference
-                    ? 'mt-0.5 text-[9px] font-semibold leading-tight text-store-gain'
-                    : 'mt-0.5 text-[9px] font-medium leading-tight text-store-ink-faint'
-                }
-              >
-                Precio en la app
-                {hasReference
-                  ? ` · Ahorras ${formatCup(savings)} (${savingsPercent}%)`
-                  : ''}
-              </p>
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span
+                      className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
+                      title="P. local"
+                    >
+                      ${formatNumber(pricing.localPrice)}
+                    </span>
+                    <p className="text-base font-semibold leading-none tabular-nums text-orange-700">
+                      <span className="mr-0.5 text-[10px] font-medium">
+                        $
+                      </span>
+                      {formatNumber(pricing.finalPrice)}
+                    </p>
+                    {pricing.finalZelle ? (
+                      <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
+                        {formatNumber(pricing.finalZelle)}{' '}
+                        <span className="text-[10px] font-medium text-store-ink-muted">
+                          zelle
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 text-[9px] font-semibold leading-tight text-orange-700">
+                    Precio con rebaja · Ahorras{' '}
+                    {formatCup(pricing.discountAmount)} ({pricing.percent}%)
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    {pricing.savings > 0 ? (
+                      <span
+                        className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
+                        title="P. local"
+                      >
+                        ${formatNumber(pricing.localPrice)}
+                      </span>
+                    ) : null}
+                    <p className="text-base font-semibold leading-none tabular-nums text-store-price">
+                      <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
+                        $
+                      </span>
+                      {formatNumber(pricing.finalPrice)}
+                    </p>
+                    {pricing.finalZelle ? (
+                      <p className="text-xs font-semibold leading-none tabular-nums text-store-ink-soft">
+                        {formatNumber(pricing.finalZelle)}{' '}
+                        <span className="text-[10px] font-medium text-store-ink-muted">
+                          zelle
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <p
+                    className={
+                      pricing.savings > 0
+                        ? 'mt-0.5 text-[9px] font-semibold leading-tight text-store-gain'
+                        : 'mt-0.5 text-[9px] font-medium leading-tight text-store-ink-faint'
+                    }
+                  >
+                    Precio en la app
+                    {pricing.savings > 0
+                      ? ` · Ahorras ${formatCup(pricing.savings)} (${pricing.savingsPercent}%)`
+                      : ''}
+                  </p>
+                </>
+              )}
               {transferPercent > 0 ? (
                 <p
                   className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-percent"
@@ -191,12 +239,6 @@ export default function StoreProductCard({
                 >
                   <TbBuildingBank size={13} aria-hidden="true" />
                   Transferencia {transferPercent}%
-                </p>
-              ) : null}
-              {product.discountPercent > 0 ? (
-                <p className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-semibold leading-tight text-store-gain">
-                  <TbTag size={13} aria-hidden="true" />
-                  Descuento {product.discountPercent}% en el carrito
                 </p>
               ) : null}
             </div>

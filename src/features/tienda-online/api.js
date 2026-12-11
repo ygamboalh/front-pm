@@ -1,5 +1,6 @@
 import { API_URL, strapiClient } from '@/shared/api/strapiClient';
 import { formatNumber } from '@/shared/lib/formatters';
+import { resolveProductPricing } from './pricing';
 
 export function resolveStoreImage(path) {
   if (!path) return null;
@@ -115,7 +116,8 @@ export function buildWhatsAppLink(number, product) {
   const digits = normalizeWhatsAppNumber(number);
   if (!digits) return null;
 
-  const message = `Hola, me interesa "${product.description}" ($${formatNumber(product.price)}). ¿Sigue disponible?`;
+  const pricing = resolveProductPricing(product);
+  const message = `Hola, me interesa "${product.description}" ($${formatNumber(pricing.finalPrice)}). ¿Sigue disponible?`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 

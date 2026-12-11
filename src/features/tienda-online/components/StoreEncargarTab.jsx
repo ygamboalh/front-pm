@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TbBrandWhatsapp,
+  TbDownload,
   TbExternalLink,
   TbPackage,
   TbPlaneDeparture,
+  TbShieldLock,
   TbShare3,
 } from 'react-icons/tb';
 import toast from 'react-hot-toast';
@@ -22,6 +24,157 @@ function buildEncargarMessage(item) {
   const link = item.link ? `\n${item.link}` : '';
 
   return `${base}${link}`;
+}
+
+const STORE_APPS = [
+  {
+    key: 'shein',
+    name: 'Shein',
+    logo: '/stores/shein.svg',
+    appUrl: 'https://play.google.com/store/apps/details?id=com.zzkko',
+  },
+  {
+    key: 'amazon',
+    name: 'Amazon',
+    logo: '/stores/amazon.svg',
+    appUrl:
+      'https://play.google.com/store/apps/details?id=com.amazon.mShop.android.shopping',
+  },
+  {
+    key: 'ebay',
+    name: 'eBay',
+    logo: '/stores/ebay.svg',
+    appUrl: 'https://play.google.com/store/apps/details?id=com.ebay.mobile',
+  },
+  {
+    key: 'temu',
+    name: 'Temu',
+    logo: '/stores/temu.svg',
+    appUrl:
+      'https://play.google.com/store/apps/details?id=com.einnovation.temu',
+  },
+  {
+    key: 'aliexpress',
+    name: 'AliExpress',
+    logo: '/stores/aliexpress.svg',
+    appUrl:
+      'https://play.google.com/store/apps/details?id=com.alibaba.aliexpresshd',
+  },
+  {
+    key: 'walmart',
+    name: 'Walmart',
+    logo: '/stores/walmart.svg',
+    appUrl:
+      'https://play.google.com/store/apps/details?id=com.walmart.android',
+  },
+];
+
+function storeLogo(store, resources = []) {
+  const match = resources.find((resource) =>
+    String(resource?.name || '')
+      .toLowerCase()
+      .includes(store.key),
+  );
+
+  if (match) return resolveStoreImage(match.url || match.thumb);
+  return store.logo;
+}
+
+function HowItWorks({ resources = [] }) {
+  return (
+    <section className="overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
+      <div className="bg-gradient-to-br from-amber-50 via-orange-50 to-store-surface px-4 pb-4 pt-3.5">
+        <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-orange-800">
+          <TbPlaneDeparture size={13} aria-hidden="true" />
+          Guía de encargos
+        </span>
+        <h2 className="mt-2 text-lg font-semibold leading-tight text-store-ink">
+          ¿Cómo encargar?
+        </h2>
+        <p className="mt-0.5 text-[11px] leading-snug text-store-ink-muted">
+          Tú eliges el producto en tu tienda favorita; nosotros lo compramos y
+          te lo traemos.
+        </p>
+
+        <ol className="mt-3 space-y-2">
+          {[
+            'Descarga la app de la tienda y activa una VPN para abrirla.',
+            'Busca el producto y copia el enlace de la publicación.',
+            'Envíanos el enlace por WhatsApp y te confirmamos el precio.',
+            'Cuando lo apruebes, lo compramos y te avisamos al llegar.',
+          ].map((step, index) => (
+            <li
+              key={step}
+              className="flex items-start gap-2 text-[11px] leading-snug text-store-ink-soft"
+            >
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-store-surface text-[10px] font-bold text-brand-700 ring-1 ring-store-line">
+                {index + 1}
+              </span>
+              <span>{step}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-3 flex items-start gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] leading-snug text-amber-900">
+          <TbShieldLock
+            size={17}
+            className="mt-0.5 shrink-0 text-amber-700"
+            aria-hidden="true"
+          />
+          <p>
+            <strong>Importante:</strong> para abrir estas apps desde Cuba
+            necesitas una <strong>VPN activa</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div className="border-t border-store-line px-4 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-store-ink-faint">
+            Tiendas disponibles
+          </p>
+          <span className="text-[10px] text-store-ink-faint">
+            {STORE_APPS.length} tiendas
+          </span>
+        </div>
+
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {STORE_APPS.map((store) => (
+            <a
+              key={store.key}
+              href={store.appUrl}
+              target="_blank"
+              rel="noreferrer"
+              title={`Descargar ${store.name} desde Google Play`}
+              className="group flex min-w-0 items-center gap-2 rounded-2xl border border-store-line bg-store-surface p-2 transition hover:border-brand-300 hover:bg-store-soft/60"
+            >
+              <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 ring-1 ring-store-line/70">
+                <img
+                  src={storeLogo(store, resources)}
+                  alt={`Logo de ${store.name}`}
+                  className="max-h-6 w-full object-contain"
+                  loading="lazy"
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[11px] font-semibold text-store-ink">
+                  {store.name}
+                </span>
+                <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-medium text-brand-700">
+                  <TbDownload size={12} aria-hidden="true" />
+                  Descargar app
+                </span>
+              </span>
+            </a>
+          ))}
+        </div>
+
+        <p className="mt-2 text-[9px] leading-snug text-store-ink-faint">
+          Descarga desde Google Play. Si usas iPhone, busca la app en App Store.
+        </p>
+      </div>
+    </section>
+  );
 }
 
 function CategoryChips({ categories, value, counts, onChange }) {
@@ -214,6 +367,7 @@ export default function StoreEncargarTab({
   items = [],
   whatsappNumber = '',
   highlightCode = '',
+  resources = [],
 }) {
   const [category, setCategory] = useState('');
   const activeHighlight = String(highlightCode || '').trim();
@@ -287,10 +441,7 @@ export default function StoreEncargarTab({
         <Badge variant="brand-light">{formatNumber(filtered.length)}</Badge>
       </div>
 
-      <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] text-amber-800">
-        <TbPlaneDeparture size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <span>Pídelo por WhatsApp y nosotros lo compramos.</span>
-      </div>
+      <HowItWorks resources={resources} />
 
       {categories.length > 0 ? (
         <CategoryChips

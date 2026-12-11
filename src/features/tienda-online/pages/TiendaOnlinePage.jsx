@@ -12,10 +12,11 @@ import {
   TbSettings,
   TbShoppingBag,
   TbShoppingCart,
+  TbTag,
   TbTruckDelivery,
   TbUser,
 } from 'react-icons/tb';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
@@ -195,9 +196,12 @@ function HomeScreen({
   categoryImages,
   activeCategory,
   featured,
+  discounted = [],
   onGoToAvailable,
   onSelectCategory,
   onOpenProduct,
+  onAddToCart,
+  cartQtyByKey,
   showRegistration = true,
 }) {
   return (
@@ -264,6 +268,43 @@ function HomeScreen({
             value={activeCategory}
             onSelect={(next) => onSelectCategory(next)}
           />
+        </section>
+      ) : null}
+
+      {discounted.length > 0 ? (
+        <section
+          id="rebajas"
+          className="scroll-mt-24 space-y-2 rounded-3xl border border-amber-200 bg-store-surface p-3 shadow-store-card"
+        >
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-1.5 text-base font-semibold text-store-ink">
+                <TbTag size={17} className="text-orange-600" aria-hidden="true" />
+                Rebajas
+              </h2>
+              <p className="text-[11px] text-store-ink-muted">
+                Precios rebajados por tiempo limitado
+              </p>
+            </div>
+            <Badge variant="warning-light">
+              {formatNumber(discounted.length)}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {discounted.map((product) => (
+              <StoreProductCard
+                key={product.id}
+                product={product}
+                transferPercent={transferPercent}
+                cartQuantity={
+                  cartQtyByKey?.get(storefrontGroupKey(product)) || 0
+                }
+                onOpenProduct={onOpenProduct}
+                onAddToCart={onAddToCart}
+              />
+            ))}
+          </div>
         </section>
       ) : null}
 
@@ -434,6 +475,7 @@ export default function TiendaOnlinePage() {
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((state) => state.clearSession);
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -608,6 +650,34 @@ export default function TiendaOnlinePage() {
     () => groupStorefrontProducts(data?.available ?? []),
     [data],
   );
+
+  const discounted = useMemo(
+    () =>
+      groupStorefrontProducts(data?.available ?? [])
+        .filter(
+          (product) =>
+            Number(product.discountPercent) > 0 &&
+            Number(product.availableQuantity ?? product.quantity ?? 0) > 0,
+        )
+        .sort(
+          (left, right) =>
+            Number(right.discountPercent) - Number(left.discountPercent) ||
+            Number(left.price) - Number(right.price),
+        ),
+    [data],
+  );
+
+  useEffect(() => {
+    if (tab !== 'home' || location.hash !== '#rebajas') return undefined;
+
+    const frame = requestAnimationFrame(() => {
+      document
+        .getElementById('rebajas')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [tab, location.hash, discounted.length]);
 
   const deliveryOptions = useMemo(
     () => [
@@ -1046,6 +1116,9 @@ export default function TiendaOnlinePage() {
             categoryImages={categoryImages}
             activeCategory={category}
             featured={featured}
+            discounted={discounted}
+            onAddToCart={handleAddToCart}
+            cartQtyByKey={cartQtyByKey}
             onGoToAvailable={goToAvailable}
             onSelectCategory={selectCategoryFromHome}
             onOpenProduct={rememberScroll}
@@ -1058,6 +1131,7 @@ export default function TiendaOnlinePage() {
             items={data?.encargar ?? []}
             whatsappNumber={whatsappNumber}
             highlightCode={searchParams.get('item') || ''}
+            resources={data?.resources ?? []}
           />
         ) : tab === 'profile' ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />

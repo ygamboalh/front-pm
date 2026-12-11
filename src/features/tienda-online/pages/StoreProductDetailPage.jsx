@@ -20,10 +20,12 @@ import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { APP_NAME } from '@/shared/lib/constants';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
+import { cn } from '@/shared/lib/cn';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreOrderModal from '../components/StoreOrderModal';
 import StoreReserveModal from '../components/StoreReserveModal';
 import { useStorefront } from '../hooks';
+import { resolveProductPricing } from '../pricing';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import {
   buildWhatsAppLink,
@@ -353,13 +355,7 @@ export default function StoreProductDetailPage() {
     ? `${product.description} forma parte de los productos que ya están comprados y llegarán pronto a Primera Mano. Puedes reservarlo desde la app y te avisamos en cuanto esté listo para entregártelo por mensajería en ${DELIVERY_PLACES}.`
     : `${product.description} de la categoría ${product.category}, seleccionado por Primera Mano por su calidad y buen precio. Es un producto nuevo y está disponible para entrega inmediata por mensajería en ${DELIVERY_PLACES}.`;
   const description = product.longDescription?.trim() || genericDescription;
-  const appPrice = Number(product.price) || 0;
-  const referencePrice = Number(product.outPrice) || 0;
-  const hasReference = referencePrice > appPrice && appPrice > 0;
-  const savings = hasReference ? referencePrice - appPrice : 0;
-  const savingsPercent = hasReference
-    ? Math.round((savings / referencePrice) * 100)
-    : 0;
+  const pricing = resolveProductPricing(product);
 
   const handleBuy = (target = product) => {
     if (!isLoggedIn) {
@@ -455,8 +451,19 @@ export default function StoreProductDetailPage() {
               </Badge>
             </span>
 
+            {pricing.hasDiscount ? (
+              <span className="absolute right-3 top-3 inline-flex items-center rounded-full bg-orange-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
+                -{pricing.percent}%
+              </span>
+            ) : null}
+
             {stockCount > 1 ? (
-              <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-[10px] font-semibold text-store-ink-soft shadow-sm backdrop-blur-sm">
+              <span
+                className={cn(
+                  'absolute right-3 inline-flex items-center gap-1 rounded-full bg-store-surface/90 px-2.5 py-1 text-[10px] font-semibold text-store-ink-soft shadow-sm backdrop-blur-sm',
+                  pricing.hasDiscount ? 'bottom-3' : 'top-3',
+                )}
+              >
                 <TbPackages size={17} aria-hidden="true" />
                 {formatNumber(stockCount)} {coming ? 'en camino' : 'disponibles'}
               </span>
@@ -482,7 +489,11 @@ export default function StoreProductDetailPage() {
 
           <div className="mt-3 rounded-2xl bg-store-soft p-3">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-store-ink-faint">
-              {coming ? 'Precio' : 'Precio en la app'}
+              {coming
+                ? 'Precio'
+                : pricing.hasDiscount
+                  ? 'Precio con rebaja'
+                  : 'Precio en la app'}
             </p>
             {coming ? (
               <p className="mt-0.5 text-2xl font-semibold leading-tight text-store-ink">
@@ -490,32 +501,66 @@ export default function StoreProductDetailPage() {
               </p>
             ) : (
               <>
-                {hasReference ? (
-                  <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
-                    P. local{' '}
-                    <span className="tabular-nums line-through">
-                      {formatCup(referencePrice)}
-                    </span>
-                  </p>
-                ) : null}
-                <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-                  <p className="text-2xl font-semibold tabular-nums text-store-price">
-                    {formatCup(appPrice)}
-                  </p>
-                  {product.priceZelle ? (
-                    <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
-                      {formatNumber(product.priceZelle)}{' '}
-                      <span className="text-[11px] font-medium text-store-ink-muted">
-                        zelle
+                {pricing.hasDiscount ? (
+                  <>
+                    <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
+                      Precio local{' '}
+                      <span className="tabular-nums line-through">
+                        {formatCup(pricing.localPrice)}
                       </span>
                     </p>
-                  ) : null}
-                </div>
-                {hasReference ? (
-                  <p className="mt-1.5 inline-flex items-center rounded-full bg-store-gain/10 px-2 py-0.5 text-[10px] font-semibold text-store-gain">
-                    Ahorras {formatCup(savings)} ({savingsPercent}%)
-                  </p>
-                ) : null}
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                      <p className="text-2xl font-semibold tabular-nums text-orange-700">
+                        {formatCup(pricing.finalPrice)}
+                      </p>
+                      {pricing.finalZelle ? (
+                        <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
+                          {formatNumber(pricing.finalZelle)}{' '}
+                          <span className="text-[11px] font-medium text-store-ink-muted">
+                            zelle
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    <p className="mt-1.5 inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                      Precio con rebaja · Ahorras{' '}
+                      {formatCup(pricing.discountAmount)} ({pricing.percent}%)
+                    </p>
+                    <p className="mt-1.5 text-[10px] leading-relaxed text-store-ink-faint">
+                      Esta rebaja no acumula otros descuentos.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    {pricing.savings > 0 ? (
+                      <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
+                        P. local{' '}
+                        <span className="tabular-nums line-through">
+                          {formatCup(pricing.localPrice)}
+                        </span>
+                      </p>
+                    ) : null}
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                      <p className="text-2xl font-semibold tabular-nums text-store-price">
+                        {formatCup(pricing.finalPrice)}
+                      </p>
+                      {pricing.finalZelle ? (
+                        <p className="text-sm font-semibold tabular-nums text-store-ink-soft">
+                          {formatNumber(pricing.finalZelle)}{' '}
+                          <span className="text-[11px] font-medium text-store-ink-muted">
+                            zelle
+                          </span>
+                        </p>
+                      ) : null}
+                    </div>
+                    {pricing.savings > 0 ? (
+                      <p className="mt-1.5 inline-flex items-center rounded-full bg-store-gain/10 px-2 py-0.5 text-[10px] font-semibold text-store-gain">
+                        Ahorras {formatCup(pricing.savings)} (
+                        {pricing.savingsPercent}%)
+                      </p>
+                    ) : null}
+                  </>
+                )}
 
                 {transferPercent > 0 ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -727,14 +772,19 @@ export default function StoreProductDetailPage() {
               </p>
             ) : (
               <div className="flex items-baseline gap-1.5">
-                {hasReference ? (
+                {pricing.hasDiscount || pricing.savings > 0 ? (
                   <span className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through">
-                    {formatCup(referencePrice)}
+                    {formatCup(pricing.localPrice)}
                   </span>
                 ) : null}
                 <p className="text-base font-semibold tabular-nums text-store-price">
-                  {formatCup(appPrice)}
+                  {formatCup(pricing.finalPrice)}
                 </p>
+                {pricing.hasDiscount ? (
+                  <span className="rounded-full bg-orange-100 px-1.5 py-0.5 text-[9px] font-bold text-orange-800">
+                    -{pricing.percent}%
+                  </span>
+                ) : null}
               </div>
             )}
           </div>

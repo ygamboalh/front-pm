@@ -42,27 +42,39 @@ export function computeCartTotals({
       ? clientDiscount.percent
       : 0;
 
-  // 1) Descuento propio de cada producto y ahorro contra el precio local.
+  // La rebaja de un producto se calcula sobre el precio más alto (precio local)
+  // y reemplaza cualquier otro descuento en esa línea. Las demás líneas siguen
+  // con el tratamiento normal.
   const prepared = items.map((item) => {
     const quantity = Number(item.quantity) || 0;
-    const base = Number(item.price) || 0;
+    const appPrice = Number(item.price) || 0;
     const rawReference = Number(item.referencePrice) || 0;
-    const hasReference = rawReference > base && base > 0;
-    const reference = hasReference ? rawReference : base;
-    const localDiscountUnit = hasReference ? rawReference - base : 0;
-
-    const productPercent = Number(item.discountPercent) || 0;
-    const productDiscountUnit = Math.round(
-      (base * productPercent) / 100,
+    const productPercent = Math.min(
+      100,
+      Math.max(0, Number(item.discountPercent) || 0),
     );
-    const unitAfterProduct = Math.max(0, base - productDiscountUnit);
+    const referencePrice = rawReference > appPrice ? rawReference : appPrice;
+    const hasDiscount = productPercent > 0 && referencePrice > 0;
+    const basePrice = hasDiscount ? referencePrice : appPrice;
+    const unitAfterProduct = hasDiscount
+      ? Math.max(0, Math.round((basePrice * (100 - productPercent)) / 100))
+      : appPrice;
+    const productDiscountUnit = hasDiscount
+      ? Math.max(0, basePrice - unitAfterProduct)
+      : 0;
+    const hasReference =
+      !hasDiscount && referencePrice > appPrice && appPrice > 0;
+    const localDiscountUnit = hasReference
+      ? referencePrice - appPrice
+      : 0;
 
     return {
       key: item.key,
       quantity,
-      base,
-      reference,
-      baseLine: reference * quantity,
+      base: appPrice,
+      reference: referencePrice,
+      baseLine: referencePrice * quantity,
+      hasDiscount,
       localDiscountUnit,
       localDiscount: localDiscountUnit * quantity,
       productPercent,
@@ -84,26 +96,33 @@ export function computeCartTotals({
     0,
   );
 
-  // 2) Descuento de cliente: se reparte entre las líneas para poder mostrarlo
-  // por producto. La última línea ajusta el redondeo para que la suma cuadre
-  // exactamente con el descuento calculado sobre el subtotal.
-  const clientDiscountAmount = Math.round(
-    (subtotal * clientPercent) / 100,
+  // El descuento de cliente solo aplica a las líneas sin rebaja de producto.
+  const eligibleSubtotal = prepared.reduce(
+    (sum, line) => (line.hasDiscount ? sum : sum + line.grossLine),
+    0,
   );
+  const clientDiscountAmount = Math.round(
+    (eligibleSubtotal * clientPercent) / 100,
+  );
+  const eligibleIndexes = prepared
+    .map((line, index) => (line.hasDiscount ? -1 : index))
+    .filter((index) => index >= 0);
+  const lastEligibleIndex = eligibleIndexes[eligibleIndexes.length - 1];
   let allocated = 0;
 
   const lines = prepared.map((line, index) => {
-    const isLast = index === prepared.length - 1;
-    const share =
-      clientDiscountAmount <= 0
-        ? 0
-        : isLast
+    let share = 0;
+
+    if (clientDiscountAmount > 0 && !line.hasDiscount) {
+      share =
+        index === lastEligibleIndex
           ? Math.max(0, clientDiscountAmount - allocated)
           : Math.round(
               clientDiscountAmount *
-                (subtotal > 0 ? line.grossLine / subtotal : 0),
+                (eligibleSubtotal > 0 ? line.grossLine / eligibleSubtotal : 0),
             );
-    allocated += share;
+      allocated += share;
+    }
 
     const lineTotal = Math.max(0, line.grossLine - share);
     const lineDiscount =

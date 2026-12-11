@@ -106,16 +106,37 @@ export const useCartStore = create(
        */
       syncItems: (products = []) => {
         const groups = new Map();
+        const entries = [];
 
         for (const product of products) {
-          groups.set(storefrontGroupKey(product), product);
+          const key = storefrontGroupKey(product);
+          groups.set(key, product);
+          entries.push([key, product]);
         }
 
         const removed = [];
         const nextItems = [];
 
         for (const item of get().items) {
-          const group = groups.get(item.key);
+          let key = item.key;
+          let group = groups.get(key);
+
+          if (!group) {
+            // La clave cambia si cambia el precio o se activa/desactiva una
+            // rebaja. Buscamos la misma unidad para no borrar el artículo.
+            const match = entries.find(
+              ([, candidate]) =>
+                candidate.id === item.productId ||
+                (Array.isArray(candidate.unitIds) &&
+                  candidate.unitIds.includes(item.productId)) ||
+                (candidate.description === item.description &&
+                  candidate.category === item.category),
+            );
+
+            if (match) {
+              [key, group] = match;
+            }
+          }
 
           if (!group) {
             removed.push(item.description);
@@ -131,6 +152,7 @@ export const useCartStore = create(
 
           nextItems.push({
             ...item,
+            key,
             unitIds: Array.isArray(group.unitIds)
               ? [...group.unitIds]
               : item.unitIds,
