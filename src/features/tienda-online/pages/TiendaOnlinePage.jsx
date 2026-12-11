@@ -727,6 +727,7 @@ export default function TiendaOnlinePage() {
   const changeTab = (next) => {
     setTab(next);
     const params = new URLSearchParams(searchParams);
+    params.delete('item');
     if (next === 'home') {
       params.delete('tab');
     } else {
@@ -1056,6 +1057,7 @@ export default function TiendaOnlinePage() {
           <StoreEncargarTab
             items={data?.encargar ?? []}
             whatsappNumber={whatsappNumber}
+            highlightCode={searchParams.get('item') || ''}
           />
         ) : tab === 'profile' ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />

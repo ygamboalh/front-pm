@@ -7,11 +7,13 @@ import {
   TbClock,
   TbPackage,
   TbPackages,
+  TbShare3,
   TbShieldCheck,
   TbShoppingBag,
   TbTruckDelivery,
 } from 'react-icons/tb';
 import { useNavigate, useParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
@@ -28,6 +30,7 @@ import {
   groupStorefrontProducts,
   normalizeWhatsAppNumber,
   resolveStoreImage,
+  storeShareUrl,
 } from '../api';
 
 const DELIVERY_PLACES = 'Niquero · Media Luna · Pilón';
@@ -92,7 +95,7 @@ function suggestedSpecs(product) {
   return specs;
 }
 
-function DetailHeader({ whatsappHref, onBack }) {
+function DetailHeader({ whatsappHref, onShare, onBack }) {
   return (
     <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
@@ -108,19 +111,32 @@ function DetailHeader({ whatsappHref, onBack }) {
           Detalles del producto
         </p>
 
-        {whatsappHref ? (
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Escribir por WhatsApp"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-gain"
-          >
-            <TbBrandWhatsapp size={19} aria-hidden="true" />
-          </a>
-        ) : (
-          <span className="h-9 w-9 shrink-0" aria-hidden="true" />
-        )}
+        <div className="flex items-center gap-1.5">
+          {onShare ? (
+            <button
+              type="button"
+              onClick={onShare}
+              aria-label="Compartir producto"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-ink-soft transition hover:bg-store-hover"
+            >
+              <TbShare3 size={19} aria-hidden="true" />
+            </button>
+          ) : null}
+
+          {whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Escribir por WhatsApp"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-gain"
+            >
+              <TbBrandWhatsapp size={19} aria-hidden="true" />
+            </a>
+          ) : onShare ? null : (
+            <span className="h-9 w-9 shrink-0" aria-hidden="true" />
+          )}
+        </div>
       </div>
     </header>
   );
@@ -203,9 +219,42 @@ export default function StoreProductDetailPage() {
   );
 
   const product =
-    products.find((item) => item.id === productId) ||
+    products.find(
+      (item) =>
+        item.id === productId || item.unitIds?.includes(productId),
+    ) ||
     orderProduct ||
     reserveProduct;
+
+  const shareUrl = product?.publicCode
+    ? storeShareUrl(product.publicCode)
+    : null;
+
+  const handleShare = async () => {
+    if (!shareUrl || !product) return;
+
+    const payload = {
+      title: product.description,
+      text: `Mira este producto en ${APP_NAME}`,
+      url: shareUrl,
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Enlace copiado');
+    } catch {
+      toast.error('No se pudo copiar el enlace');
+    }
+  };
   const coming = product?.status === 'coming';
   const stockCount = coming
     ? Number(product?.quantity) || 0
@@ -362,7 +411,11 @@ export default function StoreProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
-      <DetailHeader whatsappHref={whatsappHref} onBack={goBack} />
+      <DetailHeader
+        whatsappHref={whatsappHref}
+        onShare={shareUrl ? handleShare : undefined}
+        onBack={goBack}
+      />
 
       <main className="mx-auto w-full max-w-md px-4 pb-32 pt-3">
         <GeneralMessageBanner

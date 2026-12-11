@@ -1,15 +1,21 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TbBrandWhatsapp,
   TbExternalLink,
   TbPackage,
   TbPlaneDeparture,
+  TbShare3,
 } from 'react-icons/tb';
+import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import { formatNumber } from '@/shared/lib/formatters';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
-import { normalizeWhatsAppNumber, resolveStoreImage } from '../api';
+import {
+  normalizeWhatsAppNumber,
+  resolveStoreImage,
+  storeShareUrl,
+} from '../api';
 
 function buildEncargarMessage(item) {
   const base = `Hola, quiero encargar "${item.name}". ¿Cuál es el precio según la tienda?`;
@@ -76,7 +82,8 @@ function DataRow({ label, value, className = '' }) {
   );
 }
 
-function EncargarCard({ item, whatsappNumber }) {
+function EncargarCard({ item, whatsappNumber, highlighted = false, onShare }) {
+  const cardRef = useRef(null);
   const image = resolveStoreImage(
     item.imageLarge || item.image || item.imageThumb,
   );
@@ -87,8 +94,20 @@ function EncargarCard({ item, whatsappNumber }) {
       )}`
     : null;
 
+  useEffect(() => {
+    if (!highlighted) return;
+    cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [highlighted]);
+
   return (
-    <article className="overflow-hidden rounded-2xl border border-store-line bg-store-surface shadow-store-card">
+    <article
+      ref={cardRef}
+      className={`overflow-hidden rounded-2xl border bg-store-surface shadow-store-card ${
+        highlighted
+          ? 'border-brand-500 ring-2 ring-brand-500/30'
+          : 'border-store-line'
+      }`}
+    >
       <div className="relative aspect-[4/3] w-full bg-store-soft">
         {image ? (
           <img
@@ -175,6 +194,16 @@ function EncargarCard({ item, whatsappNumber }) {
               <TbExternalLink size={15} aria-hidden="true" /> Abrir enlace
             </a>
           ) : null}
+          {onShare && item.publicCode ? (
+            <button
+              type="button"
+              onClick={() => onShare(item)}
+              aria-label="Compartir encargo"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-store-line bg-store-soft text-store-ink-soft transition hover:text-store-ink"
+            >
+              <TbShare3 size={16} aria-hidden="true" />
+            </button>
+          ) : null}
         </div>
       </div>
     </article>
@@ -184,8 +213,41 @@ function EncargarCard({ item, whatsappNumber }) {
 export default function StoreEncargarTab({
   items = [],
   whatsappNumber = '',
+  highlightCode = '',
 }) {
   const [category, setCategory] = useState('');
+  const activeHighlight = String(highlightCode || '').trim();
+
+  useEffect(() => {
+    if (activeHighlight) setCategory('');
+  }, [activeHighlight]);
+
+  const handleShare = async (item) => {
+    const url = storeShareUrl(item?.publicCode);
+    if (!url) return;
+
+    const payload = {
+      title: item?.name || 'Producto por encargo',
+      text: 'Mira este encargo en Primera Mano',
+      url,
+    };
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Enlace copiado');
+    } catch {
+      toast.error('No se pudo copiar el enlace');
+    }
+  };
 
   const categories = useMemo(
     () =>
@@ -252,6 +314,11 @@ export default function StoreEncargarTab({
               key={item.id}
               item={item}
               whatsappNumber={whatsappNumber}
+              highlighted={
+                Boolean(activeHighlight) &&
+                item.publicCode === activeHighlight
+              }
+              onShare={handleShare}
             />
           ))}
         </div>

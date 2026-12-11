@@ -15,6 +15,19 @@ export function storeProductPath(id) {
   return `/tienda-online/producto/${encodeURIComponent(String(id ?? ''))}`;
 }
 
+const STORE_PUBLIC_URL = (
+  import.meta.env.VITE_STORE_PUBLIC_URL || 'https://pm-niquero.vercel.app'
+).replace(/\/+$/, '');
+
+export function storeSharePath(publicCode) {
+  return `/p/${encodeURIComponent(String(publicCode ?? ''))}`;
+}
+
+export function storeShareUrl(publicCode) {
+  if (!publicCode) return null;
+  return `${STORE_PUBLIC_URL}${storeSharePath(publicCode)}`;
+}
+
 function normalizeResourceKey(value) {
   return String(value ?? '')
     .normalize('NFD')
