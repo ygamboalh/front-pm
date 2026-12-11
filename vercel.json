@@ -1,7 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/p/:code", "destination": "/api/p/:code" },
+    {
+      "source": "/p/:code",
+      "destination": "https://pm-backend-strapi-production.up.railway.app/api/storefront/page/:code"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
