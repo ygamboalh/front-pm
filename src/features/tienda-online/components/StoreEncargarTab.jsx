@@ -101,7 +101,7 @@ function HowItWorks({ resources = [] }) {
             'Descarga la app de la tienda y activa una VPN para abrirla.',
             'Busca el producto y copia el enlace de la publicación.',
             'Envíanos el enlace por WhatsApp y te confirmamos el precio.',
-            'Cuando lo apruebes, lo compramos y te avisamos al llegar.',
+            'Cuando lo pagues, lo compramos y te avisamos al llegar.',
           ].map((step, index) => (
             <li
               key={step}
@@ -162,7 +162,7 @@ function HowItWorks({ resources = [] }) {
                 </span>
                 <span className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-medium text-brand-700">
                   <TbDownload size={12} aria-hidden="true" />
-                  Descargar app
+                  Descargar
                 </span>
               </span>
             </a>

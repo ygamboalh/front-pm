@@ -1059,6 +1059,18 @@ export default function TiendaOnlinePage() {
                     >
                       <TbUser size={17} aria-hidden="true" /> Perfil
                     </button>
+                    
+                    <Link
+
+                to={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Escribir por WhatsApp"
+                className="flex w-full hover:cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-green-700 transition hover:bg-green-50"
+                >
+                <TbBrandWhatsapp size={19} aria-hidden="true" /> Contactar
+              </Link>
+                
                     <button
                       type="button"
                       role="menuitem"
