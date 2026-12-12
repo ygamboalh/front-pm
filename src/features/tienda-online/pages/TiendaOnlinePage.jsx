@@ -981,10 +981,10 @@ export default function TiendaOnlinePage() {
               className="h-10 w-10 shrink-0 rounded-xl object-cover"
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-store-ink">
+              <span className="block truncate text-xs font-semibold text-store-ink">
                 {APP_NAME}
               </span>
-              <span className="block text-[9px] leading-[1.2] text-store-ink-faint">
+              <span className="block text-[8px] leading-[1.2] text-store-ink-faint">
                 Tienda en línea
               </span>
             </span>
@@ -1005,7 +1005,7 @@ export default function TiendaOnlinePage() {
               ) : null}
             </button>
 
-            {whatsappHref ? (
+            {/*{whatsappHref ? (
               <a
                 href={whatsappHref}
                 target="_blank"
@@ -1015,7 +1015,7 @@ export default function TiendaOnlinePage() {
               >
                 <TbBrandWhatsapp size={19} aria-hidden="true" />
               </a>
-            ) : null}
+            ) : null}*/}
 
             {isLoggedIn ? (
               <div ref={menuRef} className="relative shrink-0">
@@ -1103,7 +1103,7 @@ export default function TiendaOnlinePage() {
             <TbPackage size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium text-store-ink">No se pudo cargar la tienda</p>
             <p className="mt-1 text-xs text-store-ink-muted">
-              {storefrontQuery.error?.message || 'Inténtalo de nuevo en unos segundos.'}
+              {'Inténtalo de nuevo en unos segundos.'}
             </p>
             <Button className="mt-4" variant="secondary-light" onClick={storefrontQuery.refetch}>
               Reintentar
@@ -1141,11 +1141,7 @@ export default function TiendaOnlinePage() {
           renderComing()
         )}
 
-        {!waDigits ? (
-          <div className="mt-4 rounded-xl border border-store-price/25 bg-store-price/10 px-4 py-3 text-xs text-store-price">
-            La compra por WhatsApp estará disponible muy pronto.
-          </div>
-        ) : null}
+       
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-store-line bg-store-surface/95 backdrop-blur">
