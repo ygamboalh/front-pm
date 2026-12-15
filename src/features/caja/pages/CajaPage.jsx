@@ -43,6 +43,7 @@ import {
   useDeleteCashMovement,
 } from '../hooks';
 import CashMovementModal from '../components/CashMovementModal';
+import ExpenseCategoryReport from '../components/ExpenseCategoryReport';
 
 const PAGE_SIZE = 15;
 const COLUMNS = 6;
@@ -197,6 +198,12 @@ export default function CajaPage() {
           tone="neutral"
         />
       </div>
+
+      <ExpenseCategoryReport
+        movements={movements}
+        loading={movementsQuery.isLoading}
+        error={movementsQuery.isError}
+      />
 
       <Card className="p-4">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_auto]">

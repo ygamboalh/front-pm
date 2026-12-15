@@ -4,9 +4,19 @@ export const EXPENSE_REASONS = [
   'Compra USD',
   'Pago de ganancia',
   'Aduana',
+  'Impuestos',
   'Devolución',
   'Casa',
   'Ajustes',
+  'Otros gastos',
+];
+
+// Categorías que resume el informe mensual de gastos en Caja.
+// Cualquier otro motivo se agrupa en "Otros gastos".
+export const EXPENSE_REPORT_CATEGORIES = [
+  'Aduana',
+  'Casa',
+  'Impuestos',
   'Otros gastos',
 ];
 
