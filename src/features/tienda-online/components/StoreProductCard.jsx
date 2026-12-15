@@ -40,6 +40,7 @@ export default function StoreProductCard({
     ? product.quantity
     : (product.availableQuantity ?? product.quantity);
   const outOfStock = !coming && Number(stockCount) <= 0;
+  const isLastUnit = !coming && Number(stockCount) === 1;
 
   return (
     <article
@@ -143,14 +144,23 @@ export default function StoreProductCard({
           </p>
         )}
 
-        <span className="inline-flex items-center gap-1 text-[9px] font-medium leading-tight text-store-ink-faint">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 leading-tight',
+            isLastUnit
+              ? 'w-fit rounded-md bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-store-danger ring-1 ring-inset ring-rose-200'
+              : 'text-[9px] font-medium text-store-ink-faint',
+          )}
+        >
           <TbPackages size={13} aria-hidden="true" />
-          {formatNumber(stockCount)}{' '}
-          {coming
-            ? 'en camino'
-            : stockCount === 1
-              ? 'disponible'
-              : 'disponibles'}
+          {isLastUnit ? (
+            '¡Solo 1 disponible!'
+          ) : (
+            <>
+              {formatNumber(stockCount)}{' '}
+              {coming ? 'en camino' : 'disponibles'}
+            </>
+          )}
         </span>
 
         <div className="mt-auto space-y-1 pt-1">
