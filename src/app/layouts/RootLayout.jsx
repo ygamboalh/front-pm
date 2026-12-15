@@ -1,20 +1,21 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { TbChevronRight, TbLogout, TbMenu2, TbX } from 'react-icons/tb';
+import { TbChevronRight, TbMenu2, TbX } from 'react-icons/tb';
 import { NAV_GROUPS, findPageGroup, findPageTitle } from '@/app/navigation';
 import GlobalSearch from '@/app/components/GlobalSearch';
 import NotificationsMenu from '@/app/components/NotificationsMenu';
+import UserMenu from '@/app/components/UserMenu';
 import { useCurrentUser } from '@/features/auth/hooks';
 import { logoutRequest } from '@/features/auth/api';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useConfiguration } from '@/features/configuracion/hooks';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
+import { resolveMediaThumbnail } from '@/shared/api/media';
 import { APP_NAME, APP_VERSION } from '@/shared/lib/constants';
-import { getInitials } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 
-function SidebarContent({ displayName, email, initials, onLogout, onNavigate }) {
+function SidebarContent({ onNavigate }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-[72px] shrink-0 items-center gap-3 border-b border-line/60 px-4">
@@ -84,25 +85,7 @@ function SidebarContent({ displayName, email, initials, onLogout, onNavigate }) 
       </nav>
 
       <div className="shrink-0 border-t border-line/60 p-3">
-        <div className="flex items-center gap-2.5 rounded-xl border border-line/70 bg-surface/60 p-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500/15 text-[11px] font-semibold text-brand-200">
-            {initials || 'PM'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[12px] font-semibold text-ink">{displayName}</p>
-            <p className="truncate text-[10px] text-ink-faint">{email || 'Sesión activa'}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-            className="rounded-lg p-1.5 text-ink-faint transition hover:bg-danger/10 hover:text-danger"
-          >
-            <TbLogout size={17} />
-          </button>
-        </div>
-        <p className="mt-2 px-1 text-[10px] text-ink-faint">Versión {APP_VERSION}</p>
+        <p className="px-1 text-[10px] text-ink-faint">Versión {APP_VERSION}</p>
       </div>
     </div>
   );
@@ -134,24 +117,21 @@ export default function RootLayout() {
     navigate('/login', { replace: true });
   };
 
-  const displayName = user?.username || user?.email?.split('@')[0] || 'Usuario';
-  const email = user?.email || 'Sesión activa';
+  const displayName =
+    user?.clientName ||
+    user?.username ||
+    user?.email?.split('@')[0] ||
+    'Usuario';
+  const avatarUrl = resolveMediaThumbnail(user?.userPicture, 'thumbnail');
   const title = findPageTitle(location.pathname);
   const group = findPageGroup(location.pathname);
   const isDashboard = location.pathname === '/';
   const pageHeading = isDashboard ? `Bienvenido, ${displayName}` : title;
 
-  const sidebarProps = {
-    displayName,
-    email,
-    initials: getInitials(displayName),
-    onLogout: handleLogout,
-  };
-
   return (
     <div className="min-h-screen bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 bg-canvas-deep lg:block">
-        <SidebarContent {...sidebarProps} />
+        <SidebarContent />
       </aside>
 
       {sidebarOpen ? (
@@ -171,10 +151,7 @@ export default function RootLayout() {
             >
               <TbX size={20} />
             </button>
-            <SidebarContent
-              {...sidebarProps}
-              onNavigate={() => setSidebarOpen(false)}
-            />
+            <SidebarContent onNavigate={() => setSidebarOpen(false)} />
           </aside>
         </div>
       ) : null}
@@ -204,6 +181,11 @@ export default function RootLayout() {
 
             <GlobalSearch />
             <NotificationsMenu />
+            <UserMenu
+              displayName={displayName}
+              avatarUrl={avatarUrl}
+              onLogout={handleLogout}
+            />
           </div>
         </header>
 
