@@ -6,6 +6,7 @@ import {
   fetchProductStats,
   fetchProductTypes,
   fetchProducts,
+  fetchPurchaseProducts,
   fetchSalesSummary,
   markProductSold,
   markProductShipped,
@@ -48,6 +49,14 @@ export function useProductTypes() {
     queryKey: queryKeys.types.all,
     queryFn: fetchProductTypes,
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function usePurchaseProducts() {
+  return useQuery({
+    queryKey: queryKeys.products.purchases,
+    queryFn: fetchPurchaseProducts,
+    staleTime: 30 * 1000,
   });
 }
 

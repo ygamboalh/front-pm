@@ -37,6 +37,7 @@ export const queryKeys = {
     all: ['products'],
     stats: (status) => ['products', 'stats', status || 'all'],
     salesSummary: ['products', 'sales-summary'],
+    purchases: ['products', 'purchases'],
     list: (params) => ['products', 'list', params],
   },
   reports: {

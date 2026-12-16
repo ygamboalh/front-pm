@@ -5,6 +5,7 @@ export const EXPENSE_REASONS = [
   'Pago de ganancia',
   'Aduana',
   'Impuestos',
+  'Familia',
   'Devolución',
   'Casa',
   'Ajustes',
@@ -16,6 +17,7 @@ export const EXPENSE_REASONS = [
 export const EXPENSE_REPORT_CATEGORIES = [
   'Aduana',
   'Casa',
+  'Familia',
   'Impuestos',
   'Otros gastos',
 ];

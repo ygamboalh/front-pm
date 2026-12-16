@@ -153,6 +153,33 @@ export async function fetchProducts({
   };
 }
 
+export async function fetchPurchaseProducts() {
+  const pageSize = 100;
+  let page = 1;
+  let pageCount = 1;
+  const items = [];
+
+  do {
+    const { data } = await strapiClient.get('/api/products', {
+      params: {
+        'fields[0]': 'totalCost',
+        'fields[1]': 'buyDate',
+        'fields[2]': 'category',
+        'fields[3]': 'deliveredStatus',
+        'pagination[page]': page,
+        'pagination[pageSize]': pageSize,
+        sort: 'buyDate:asc',
+      },
+    });
+
+    items.push(...(data.data ?? []));
+    pageCount = data.meta?.pagination?.pageCount ?? 1;
+    page += 1;
+  } while (page <= pageCount);
+
+  return items;
+}
+
 async function countProducts(filters = {}) {
   const { data } = await strapiClient.get('/api/products', {
     params: { ...filters, 'pagination[pageSize]': 1 },

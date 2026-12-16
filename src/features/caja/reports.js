@@ -1,6 +1,8 @@
 import { EXPENSE_REPORT_CATEGORIES } from './constants';
+import { summarizePurchasesByMonth } from '@/shared/lib/purchases';
 
 const FALLBACK_CATEGORY = 'Otros gastos';
+const PURCHASE_CATEGORY = 'Compra de productos';
 
 function toDate(value) {
   if (!value) return null;
@@ -16,7 +18,10 @@ export function expenseCategoryOf(movement) {
   return match || FALLBACK_CATEGORY;
 }
 
-export function buildExpenseReport(movements = [], { year, month }) {
+export function buildExpenseReport(
+  movements = [],
+  { year, month, purchaseProducts = [] },
+) {
   const buckets = new Map(
     EXPENSE_REPORT_CATEGORIES.map((category) => [
       category,
@@ -25,9 +30,9 @@ export function buildExpenseReport(movements = [], { year, month }) {
   );
   const previousMonth = new Date(year, month - 1, 1);
 
-  let total = 0;
+  let manualTotal = 0;
   let count = 0;
-  let previousTotal = 0;
+  let previousManualTotal = 0;
 
   for (const movement of movements) {
     const amount = Number(movement?.gasto) || 0;
@@ -40,23 +45,46 @@ export function buildExpenseReport(movements = [], { year, month }) {
       const bucket = buckets.get(expenseCategoryOf(movement));
       bucket.amount += amount;
       bucket.count += 1;
-      total += amount;
+      manualTotal += amount;
       count += 1;
     } else if (
       date.getFullYear() === previousMonth.getFullYear() &&
       date.getMonth() === previousMonth.getMonth()
     ) {
-      previousTotal += amount;
+      previousManualTotal += amount;
     }
   }
 
-  const rows = EXPENSE_REPORT_CATEGORIES.map((category) => {
+  const purchases = summarizePurchasesByMonth(purchaseProducts, year, month);
+  const previousPurchases = summarizePurchasesByMonth(
+    purchaseProducts,
+    previousMonth.getFullYear(),
+    previousMonth.getMonth(),
+  );
+
+  const total = manualTotal + purchases.total;
+  const previousTotal = previousManualTotal + previousPurchases.total;
+  const shareOf = (amount) => (total > 0 ? (amount / total) * 100 : 0);
+
+  const baseRows = EXPENSE_REPORT_CATEGORIES.map((category) => {
     const bucket = buckets.get(category);
-    return {
-      ...bucket,
-      share: total > 0 ? (bucket.amount / total) * 100 : 0,
-    };
+    return { ...bucket, share: shareOf(bucket.amount), automatic: false };
   });
+
+  const purchaseRow = {
+    category: PURCHASE_CATEGORY,
+    amount: purchases.total,
+    count: purchases.count,
+    share: shareOf(purchases.total),
+    automatic: true,
+    statuses: purchases.statuses,
+  };
+
+  const rows = [
+    ...baseRows.filter((row) => row.category !== FALLBACK_CATEGORY),
+    purchaseRow,
+    ...baseRows.filter((row) => row.category === FALLBACK_CATEGORY),
+  ];
 
   const top = rows.reduce(
     (best, row) => (row.amount > best.amount ? row : best),
@@ -67,7 +95,10 @@ export function buildExpenseReport(movements = [], { year, month }) {
     year,
     month,
     total,
+    manualTotal,
+    purchaseTotal: purchases.total,
     count,
+    purchaseCount: purchases.count,
     rows,
     topCategory: top && top.amount > 0 ? top : null,
     previousTotal,

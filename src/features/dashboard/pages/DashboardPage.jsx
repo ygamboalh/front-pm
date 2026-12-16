@@ -36,6 +36,11 @@ import { resolveMediaThumbnail } from '@/shared/api/media';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
+import { usePurchaseProducts } from '@/features/productos/hooks';
+import {
+  formatPurchaseStatusBreakdown,
+  summarizePurchasesByMonth,
+} from '@/shared/lib/purchases';
 import { formatDate, formatCup, formatNumber } from '@/shared/lib/formatters';
 import { payStatusVariant } from '@/shared/lib/status';
 import { cn } from '@/shared/lib/cn';
@@ -125,6 +130,124 @@ function SalesGoalCard({ amount, count, monthLabel, trend, goal = SALES_GOAL }) 
           className="h-full rounded-full bg-brand-500"
           style={{ width: `${safePercent}%` }}
         />
+      </div>
+    </Card>
+  );
+}
+
+function MonthComparisonCard({ purchases, sales, monthLabel }) {
+  const maxValue = Math.max(Number(purchases.total) || 0, Number(sales.total) || 0, 1);
+  const recoveredPercent =
+    purchases.total > 0 ? (sales.total / purchases.total) * 100 : null;
+  const net = sales.total - purchases.total;
+
+  const rows = [
+    {
+      key: 'purchases',
+      label: 'Gastado en compras',
+      value: purchases.total,
+      hint:
+        purchases.count > 0
+          ? `${formatNumber(purchases.count)} ${purchases.count === 1 ? 'producto' : 'productos'}: ${formatPurchaseStatusBreakdown(purchases.statuses)}`
+          : 'Total de productos comprados en el mes',
+      valueClass: 'text-danger',
+      barClass: 'bg-danger',
+    },
+    {
+      key: 'sales',
+      label: 'Dinero recogido',
+      value: sales.total,
+      hint: `Total de ventas del mes · ${formatNumber(sales.count)} ${sales.count === 1 ? 'venta' : 'ventas'}`,
+      valueClass: 'text-gain',
+      barClass: 'bg-gain',
+    },
+  ];
+
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-ink-faint">
+            Comparativa del mes
+          </p>
+          <h2 className="mt-1 text-lg font-semibold text-ink">
+            Compras vs. dinero recogido
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Gasto en compras de productos frente al total de ventas de {monthLabel}.
+          </p>
+        </div>
+        {recoveredPercent !== null ? (
+          <span
+            className={cn(
+              'inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold',
+              net >= 0 ? 'bg-gain/10 text-gain' : 'bg-danger/10 text-danger',
+            )}
+          >
+            {percentFormatter.format(recoveredPercent)}% recuperado
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {rows.map((row) => (
+          <div
+            key={row.key}
+            className="rounded-xl border border-line/70 bg-canvas/40 p-4"
+          >
+            <p className="text-[11px] font-medium uppercase tracking-wide text-ink-faint">
+              {row.label}
+            </p>
+            <p
+              className={cn(
+                'mt-1 text-2xl font-semibold leading-none tabular-nums',
+                row.valueClass,
+              )}
+            >
+              {formatCup(row.value)}
+            </p>
+            <p className="mt-1.5 text-xs text-ink-muted">{row.hint}</p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-hover">
+              <div
+                className={cn('h-full rounded-full', row.barClass)}
+                style={{
+                  width: `${Math.max(0, Math.min(100, (row.value / maxValue) * 100))}%`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 px-4 py-3 text-xs">
+        <span className="text-ink-muted">
+          {purchases.total > 0 ? (
+            <>
+              Recuperado de las compras:{' '}
+              <strong
+                className={cn(
+                  'font-semibold tabular-nums',
+                  net >= 0 ? 'text-gain' : 'text-danger',
+                )}
+              >
+                {percentFormatter.format(recoveredPercent)}%
+              </strong>
+            </>
+          ) : (
+            'Sin compras registradas este mes.'
+          )}
+        </span>
+        <span className="text-ink-muted">
+          Diferencia (ventas − compras):{' '}
+          <strong
+            className={cn(
+              'font-semibold tabular-nums',
+              net >= 0 ? 'text-gain' : 'text-danger',
+            )}
+          >
+            {formatCup(net)}
+          </strong>
+        </span>
       </div>
     </Card>
   );
@@ -662,8 +785,17 @@ export default function DashboardPage() {
     staleTime: 60 * 1000,
   });
   const cashQuery = useCashMovements();
+  const purchaseProductsQuery = usePurchaseProducts();
 
   const sold = useMemo(() => soldQuery.data ?? [], [soldQuery.data]);
+  const purchases = useMemo(() => {
+    const now = new Date();
+    return summarizePurchasesByMonth(
+      purchaseProductsQuery.data ?? [],
+      now.getFullYear(),
+      now.getMonth(),
+    );
+  }, [purchaseProductsQuery.data]);
   const series = useMemo(() => buildDailySeries(sold, period), [sold, period]);
   const periodTotals = useMemo(
     () =>
@@ -718,17 +850,25 @@ export default function DashboardPage() {
     totalFund > 0 ? ((Number(metrics.purchasedCost) || 0) / totalFund) * 100 : 0;
 
   const loading =
-    overviewQuery.isLoading || soldQuery.isLoading || cashQuery.isLoading;
+    overviewQuery.isLoading ||
+    soldQuery.isLoading ||
+    cashQuery.isLoading ||
+    purchaseProductsQuery.isLoading;
 
-  if (overviewQuery.isError || soldQuery.isError) {
+  if (overviewQuery.isError || soldQuery.isError || purchaseProductsQuery.isError) {
     return (
       <Card>
         <ErrorState
           title="No se pudo cargar el panel"
-          error={overviewQuery.error || soldQuery.error}
+          error={
+            overviewQuery.error ||
+            soldQuery.error ||
+            purchaseProductsQuery.error
+          }
           onRetry={() => {
             overviewQuery.refetch();
             soldQuery.refetch();
+            purchaseProductsQuery.refetch();
           }}
         />
       </Card>
@@ -806,6 +946,12 @@ export default function DashboardPage() {
           barClass="bg-price"
         />
       </div>
+
+      <MonthComparisonCard
+        purchases={purchases}
+        sales={{ total: month.amount, count: month.count }}
+        monthLabel={monthLabel}
+      />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start">
         <Card className="overflow-hidden">

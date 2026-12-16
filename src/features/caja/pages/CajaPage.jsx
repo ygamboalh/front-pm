@@ -42,6 +42,7 @@ import {
   useCreateCashMovement,
   useDeleteCashMovement,
 } from '../hooks';
+import { usePurchaseProducts } from '@/features/productos/hooks';
 import CashMovementModal from '../components/CashMovementModal';
 import ExpenseCategoryReport from '../components/ExpenseCategoryReport';
 
@@ -74,6 +75,7 @@ export default function CajaPage() {
   const clearDialog = useDisclosure();
 
   const movementsQuery = useCashMovements();
+  const purchaseProductsQuery = usePurchaseProducts();
   const createMovement = useCreateCashMovement();
   const deleteMovement = useDeleteCashMovement();
   const clearMovements = useClearCashMovements();
@@ -201,7 +203,8 @@ export default function CajaPage() {
 
       <ExpenseCategoryReport
         movements={movements}
-        loading={movementsQuery.isLoading}
+        purchaseProducts={purchaseProductsQuery.data ?? []}
+        loading={movementsQuery.isLoading || purchaseProductsQuery.isLoading}
         error={movementsQuery.isError}
       />
 

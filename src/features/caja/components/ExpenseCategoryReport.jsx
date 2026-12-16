@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '@/shared/components/ui/Table';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
+import { formatPurchaseStatusBreakdown } from '@/shared/lib/purchases';
 import { cn } from '@/shared/lib/cn';
 import { buildExpenseReport } from '../reports';
 
@@ -59,6 +60,7 @@ function ReportStat({ label, value, hint, tone = 'text-ink', icon: Icon }) {
 
 export default function ExpenseCategoryReport({
   movements = [],
+  purchaseProducts = [],
   loading = false,
   error = false,
 }) {
@@ -72,9 +74,13 @@ export default function ExpenseCategoryReport({
       buildExpenseReport(movements, {
         year: cursor.getFullYear(),
         month: cursor.getMonth(),
+        purchaseProducts,
       }),
-    [movements, cursor],
+    [movements, cursor, purchaseProducts],
   );
+
+  const totalRecords = report.count + report.purchaseCount;
+  const hasExpenses = totalRecords > 0;
 
   if (error) return null;
 
@@ -163,7 +169,7 @@ export default function ExpenseCategoryReport({
             <ReportStat
               label="Total del mes"
               value={formatCup(report.total)}
-              hint={`${formatNumber(report.count)} ${report.count === 1 ? 'gasto registrado' : 'gastos registrados'}`}
+              hint={`${formatNumber(report.count)} ${report.count === 1 ? 'gasto de caja' : 'gastos de caja'} · ${formatNumber(report.purchaseCount)} ${report.purchaseCount === 1 ? 'producto comprado' : 'productos comprados'}`}
               tone="text-danger"
               icon={TbTrendingDown}
             />
@@ -179,8 +185,8 @@ export default function ExpenseCategoryReport({
             />
             <ReportStat
               label="Movimientos"
-              value={formatNumber(report.count)}
-              hint="Gastos del mes seleccionado"
+              value={formatNumber(totalRecords)}
+              hint={`${formatNumber(report.count)} de caja · ${formatNumber(report.purchaseCount)} productos`}
               icon={TbReceipt}
             />
             <ReportStat
@@ -202,7 +208,7 @@ export default function ExpenseCategoryReport({
               </TableRow>
             </TableHead>
             <TableBody>
-              {report.count === 0 ? (
+              {!hasExpenses ? (
                 <TableEmpty
                   colSpan={COLUMNS}
                   icon={TbReceipt}
@@ -212,8 +218,30 @@ export default function ExpenseCategoryReport({
               ) : (
                 report.rows.map((row) => (
                   <TableRow key={row.category}>
-                    <TableCell className="font-medium text-ink">{row.category}</TableCell>
-                    <TableCell align="right" className="tabular-nums">
+                    <TableCell className="font-medium text-ink">
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        {row.category}
+                        {row.automatic ? (
+                          <span
+                            className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-ink-faint ring-1 ring-inset ring-line"
+                            title="Calculado desde los productos comprados en el mes"
+                          >
+                            Auto
+                          </span>
+                        ) : null}
+                      </span>
+                      {row.automatic ? (
+                        <span className="mt-0.5 block text-[10px] font-normal text-ink-faint">
+                          {formatPurchaseStatusBreakdown(row.statuses) ||
+                            'Sin productos comprados'}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell
+                      align="right"
+                      className="tabular-nums"
+                      title={row.automatic ? 'Productos comprados' : undefined}
+                    >
                       {formatNumber(row.count)}
                     </TableCell>
                     <TableCell
@@ -242,12 +270,12 @@ export default function ExpenseCategoryReport({
                 ))
               )}
             </TableBody>
-            {report.count > 0 ? (
+            {hasExpenses ? (
               <tfoot className="bg-surface-raised/60 text-xs">
                 <TableRow className="hover:bg-transparent">
                   <TableCell className="font-semibold text-ink">Total</TableCell>
                   <TableCell align="right" className="font-semibold tabular-nums text-ink">
-                    {formatNumber(report.count)}
+                    {formatNumber(totalRecords)}
                   </TableCell>
                   <TableCell
                     align="right"
