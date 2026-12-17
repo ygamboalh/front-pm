@@ -10,7 +10,8 @@
   }
 
   body {
-    @apply bg-canvas text-ink;
+    @apply text-ink;
+    background-color: #f5f7fb;
   }
 
   ::selection {
@@ -53,7 +54,7 @@
 }
 
 html.store-light {
-  color-scheme: light;
+  color-scheme: only light;
   scrollbar-color: #cbd5e1 transparent;
 }
 

@@ -6,6 +6,7 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Tienda en línea" />
+    <meta name="color-scheme" content="only light" />
     <meta name="theme-color" content="#FFD400" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -32,9 +33,79 @@
     <meta name="twitter:title" content="Primera Mano Niquero" />
     <meta name="twitter:description" content="Tienda en línea" />
     <meta name="twitter:image" content="https://pm-backend-strapi-production.up.railway.app/uploads/og_image_4585d28e96.png" />
+
+    <style>
+      #boot-fallback {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f5f7fb;
+        color: #0b1220;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        text-align: center;
+      }
+      #boot-fallback[hidden] {
+        display: none;
+      }
+      #boot-fallback p {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      #boot-fallback span {
+        display: block;
+        margin-top: 6px;
+        color: #5b6b83;
+        font-size: 13px;
+        font-weight: 400;
+      }
+      #boot-fallback button {
+        margin-top: 16px;
+        border: 0;
+        border-radius: 999px;
+        background: #0b1220;
+        color: #ffffff;
+        padding: 12px 20px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-fallback" hidden>
+      <p>No se pudo cargar la aplicación</p>
+      <span>Comprueba tu conexión e inténtalo de nuevo.</span>
+      <button type="button" onclick="window.location.reload()">Recargar la página</button>
+    </div>
+    <script>
+      (function () {
+        var fallback = document.getElementById('boot-fallback');
+        var root = document.getElementById('root');
+
+        function hideIfMounted() {
+          if (root && root.childElementCount > 0) {
+            fallback.hidden = true;
+          }
+        }
+
+        if (root && 'MutationObserver' in window) {
+          new MutationObserver(hideIfMounted).observe(root, { childList: true });
+        }
+
+        window.setTimeout(function () {
+          if (root && root.childElementCount === 0) {
+            fallback.hidden = false;
+          }
+        }, 7000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
