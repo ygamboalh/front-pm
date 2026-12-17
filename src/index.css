@@ -66,6 +66,10 @@ body.store-light {
   background-color: #f5f7fb;
 }
 
+body.store-light.store-white {
+  background-color: #ffffff;
+}
+
 body.store-light * {
   scrollbar-color: #cbd5e1 transparent;
 }

@@ -73,11 +73,11 @@ export default function LoginPage() {
   useEffect(() => {
     document.title = `Iniciar sesión · ${APP_NAME}`;
     document.documentElement.classList.add('store-light');
-    document.body.classList.add('store-light');
+    document.body.classList.add('store-light', 'store-white');
 
     return () => {
       document.documentElement.classList.remove('store-light');
-      document.body.classList.remove('store-light');
+      document.body.classList.remove('store-light', 'store-white');
     };
   }, []);
 
@@ -116,8 +116,8 @@ export default function LoginPage() {
   });
 
   return (
-    <div className="min-h-screen bg-store-bg text-store-ink">
-      <header className="border-b border-store-line/80 bg-store-surface/95 backdrop-blur">
+    <div className="min-h-screen bg-white text-store-ink">
+      <header className="border-b border-slate-900/10 bg-[#FFD400] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
           <Link
             to="/tienda-online"
@@ -132,7 +132,7 @@ export default function LoginPage() {
               <span className="block truncate text-sm font-semibold text-store-ink">
                 {APP_NAME}
               </span>
-              <span className="block text-[9px] leading-[1.2] text-store-ink-faint">
+              <span className="block text-[9px] leading-[1.2] text-slate-900/70">
                 Tienda en línea
               </span>
             </span>
@@ -140,7 +140,7 @@ export default function LoginPage() {
 
           <Link
             to="/tienda-online"
-            className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-brand-700"
+            className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-store-ink transition hover:text-store-ink/70"
           >
             <TbArrowLeft size={14} aria-hidden="true" /> Entrar a la tienda
           </Link>

@@ -114,11 +114,11 @@ export default function StoreRegisterPage() {
   useEffect(() => {
     document.title = `Crear cuenta · ${APP_NAME}`;
     document.documentElement.classList.add('store-light');
-    document.body.classList.add('store-light');
+    document.body.classList.add('store-light', 'store-white');
 
     return () => {
       document.documentElement.classList.remove('store-light');
-      document.body.classList.remove('store-light');
+      document.body.classList.remove('store-light', 'store-white');
     };
   }, []);
 
@@ -193,7 +193,7 @@ export default function StoreRegisterPage() {
   });
 
   return (
-    <div className="min-h-screen bg-store-bg text-store-ink">
+    <div className="min-h-screen bg-white text-store-ink">
       <StoreHeader onBack={goBack} />
 
       <main className="mx-auto w-full max-w-md px-4 pb-8 pt-3">
