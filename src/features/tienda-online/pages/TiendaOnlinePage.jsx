@@ -6,6 +6,7 @@ import {
   TbFilterOff,
   TbHome,
   TbLayoutGrid,
+  TbLogin,
   TbLogout,
   TbPackage,
   TbPlaneDeparture,
@@ -1024,37 +1025,37 @@ export default function TiendaOnlinePage() {
               </a>
             ) : null}*/}
 
-            {isLoggedIn ? (
-              <div ref={menuRef} className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen((current) => !current)}
-                  aria-label="Menú de usuario"
-                  aria-haspopup="menu"
-                  aria-expanded={menuOpen}
-                  className="inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
-                >
-                  <span className="truncate text-[11px] font-medium text-store-ink">
-                    Hola, {displayName}
+            <div ref={menuRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((current) => !current)}
+                aria-label="Menú de usuario"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                className="inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
+              >
+                <span className="truncate text-[11px] font-medium text-store-ink">
+                  Hola, {isLoggedIn ? displayName : 'Invitado'}
+                </span>
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={`Foto de ${displayName}`}
+                    className="h-7 w-7 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-store-ink-muted">
+                    <TbUser size={16} aria-hidden="true" />
                   </span>
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={`Foto de ${displayName}`}
-                      className="h-7 w-7 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-store-ink-muted">
-                      <TbUser size={16} aria-hidden="true" />
-                    </span>
-                  )}
-                </button>
+                )}
+              </button>
 
-                {menuOpen ? (
-                  <div
-                    role="menu"
-                    className="absolute right-0 top-full z-50 mt-2 w-52 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
-                  >
+              {menuOpen ? (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-50 mt-2 w-52 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
+                >
+                  {isLoggedIn ? (
                     <button
                       type="button"
                       role="menuitem"
@@ -1066,44 +1067,56 @@ export default function TiendaOnlinePage() {
                     >
                       <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
                     </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        changeTab('encargar');
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
-                    >
-                      <TbPlaneDeparture size={17} aria-hidden="true" /> Encargar
-                    </button>
-
+                  ) : (
                     <Link
-                      to="/descargar"
+                      to="/login"
+                      state={{ from: '/tienda-online?tab=profile' }}
                       role="menuitem"
                       onClick={() => setMenuOpen(false)}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-store-ink transition hover:bg-store-soft"
                     >
-                      <TbDownload size={17} aria-hidden="true" /> Descargar app
-                      {appInfo?.sizeLabel ? (
-                        <span className="ml-auto text-[10px] font-normal text-store-ink-faint">
-                          {appInfo.sizeLabel}
-                        </span>
-                      ) : null}
+                      <TbLogin size={17} aria-hidden="true" /> Iniciar sesión
                     </Link>
-                    
-                    <Link
+                  )}
 
-                to={whatsappHref}
-                target="_blank"
-                rel="noreferrer"
-                aria-label="Escribir por WhatsApp"
-                className="flex w-full hover:cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-green-700 transition hover:bg-green-50"
-                >
-                <TbBrandWhatsapp size={19} aria-hidden="true" /> Contactar
-              </Link>
-                
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      changeTab('encargar');
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                  >
+                    <TbPlaneDeparture size={17} aria-hidden="true" /> Encargar
+                  </button>
+
+                  <Link
+                    to="/descargar"
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                  >
+                    <TbDownload size={17} aria-hidden="true" /> Descargar app
+                    {appInfo?.sizeLabel ? (
+                      <span className="ml-auto text-[10px] font-normal text-store-ink-faint">
+                        {appInfo.sizeLabel}
+                      </span>
+                    ) : null}
+                  </Link>
+                  
+                  <Link
+
+              to={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Escribir por WhatsApp"
+              className="flex w-full hover:cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-green-700 transition hover:bg-green-50"
+              >
+              <TbBrandWhatsapp size={19} aria-hidden="true" /> Contactar
+            </Link>
+              
+                  {isLoggedIn ? (
                     <button
                       type="button"
                       role="menuitem"
@@ -1112,24 +1125,10 @@ export default function TiendaOnlinePage() {
                     >
                       <TbLogout size={17} aria-hidden="true" /> Cerrar sesión
                     </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <Link
-                to="/login"
-                state={{ from: '/tienda-online?tab=profile' }}
-                aria-label="Iniciar sesión"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-900/10 bg-white/85 pl-1 pr-2.5"
-              >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-store-ink-muted">
-                  <TbUser size={16} aria-hidden="true" />
-                </span>
-                <span className="text-[11px] font-medium text-store-ink">
-                  Iniciar sesión
-                </span>
-              </Link>
-            )}
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
