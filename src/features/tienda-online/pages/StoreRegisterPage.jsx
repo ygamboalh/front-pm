@@ -18,6 +18,7 @@ import { APP_NAME } from '@/shared/lib/constants';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useStorefront } from '../hooks';
+import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { registerStoreClient } from '../api';
 
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
@@ -88,6 +89,7 @@ export default function StoreRegisterPage() {
   const fileInputRef = useRef(null);
   const storefrontQuery = useStorefront();
   const generalMessage = storefrontQuery.data?.generalMessage ?? '';
+  const whatsappNumber = storefrontQuery.data?.whatsappNumber ?? '';
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
   const [registered, setRegistered] = useState(null);
@@ -363,6 +365,11 @@ export default function StoreRegisterPage() {
           </form>
         )}
       </main>
+
+      <StoreWhatsAppFab
+        whatsappNumber={whatsappNumber}
+        bottom="calc(1rem + env(safe-area-inset-bottom))"
+      />
     </div>
   );
 }

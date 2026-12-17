@@ -25,6 +25,7 @@ import StoreProductCard from '../components/StoreProductCard';
 import StoreOrderModal from '../components/StoreOrderModal';
 import StoreReserveModal from '../components/StoreReserveModal';
 import { useStorefront } from '../hooks';
+import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { resolveProductPricing } from '../pricing';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import {
@@ -818,6 +819,11 @@ export default function StoreProductDetailPage() {
           )}
         </div>
       </div>
+
+      <StoreWhatsAppFab
+        whatsappNumber={whatsappNumber}
+        bottom="calc(5.25rem + env(safe-area-inset-bottom))"
+      />
 
       <StoreOrderModal
         open={orderOpen}

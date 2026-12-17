@@ -44,6 +44,7 @@ import StoreAdminTab from '../components/StoreAdminTab';
 import StoreEncargarTab from '../components/StoreEncargarTab';
 import StoreProfileTab from '../components/StoreProfileTab';
 import StoreVideoModal from '../components/StoreVideoModal';
+import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
 import { useCartStore } from '@/features/cart/store';
@@ -1229,6 +1230,8 @@ export default function TiendaOnlinePage() {
           })}
         </div>
       </nav>
+
+      {tab !== 'admin' ? <StoreWhatsAppFab whatsappNumber={whatsappNumber} /> : null}
 
       <StoreVideoModal product={videoProduct} onClose={() => setVideoProduct(null)} />
       <CartModal
