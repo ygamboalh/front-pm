@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  TbBell,
   TbBrandWhatsapp,
   TbClock,
   TbDownload,
@@ -39,10 +40,12 @@ import { logoutRequest } from '@/features/auth/api';
 import { useCurrentUser } from '@/features/auth/hooks';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { isAdminUser } from '@/features/auth/utils';
+import { useMyNotifications } from '@/features/notifications/hooks';
 import StoreInstallBanner from '../components/StoreInstallBanner';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
 import StoreEncargarTab from '../components/StoreEncargarTab';
+import StoreNotificationsModal from '../components/StoreNotificationsModal';
 import StoreProfileTab from '../components/StoreProfileTab';
 import StoreVideoModal from '../components/StoreVideoModal';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
@@ -486,7 +489,10 @@ export default function TiendaOnlinePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const menuRef = useRef(null);
+  const notificationsQuery = useMyNotifications(isLoggedIn);
+  const unreadNotifications = notificationsQuery.data?.unreadCount ?? 0;
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = [
     'home',
@@ -798,6 +804,7 @@ export default function TiendaOnlinePage() {
     queryClient.removeQueries({ queryKey: queryKeys.auth.me });
     queryClient.removeQueries({ queryKey: queryKeys.clients.history });
     queryClient.removeQueries({ queryKey: queryKeys.orders.mine });
+    queryClient.removeQueries({ queryKey: queryKeys.notifications.mine });
 
     setTab('home');
     const params = new URLSearchParams(searchParams);
@@ -1039,11 +1046,16 @@ export default function TiendaOnlinePage() {
                 aria-label="Menú de usuario"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                className="inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
+                className="relative inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
               >
                 <span className="truncate text-[11px] font-medium text-store-ink">
                   Hola, {isLoggedIn ? displayName : 'Invitado'}
                 </span>
+                {isLoggedIn && unreadNotifications > 0 ? (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </span>
+                ) : null}
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
@@ -1063,17 +1075,35 @@ export default function TiendaOnlinePage() {
                   className="absolute right-0 top-full z-50 mt-2 w-52 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
                 >
                   {isLoggedIn ? (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        changeTab('profile');
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
-                    >
-                      <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          setNotificationsOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                      >
+                        <TbBell size={17} aria-hidden="true" /> Notificaciones
+                        {unreadNotifications > 0 ? (
+                          <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                            {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                          </span>
+                        ) : null}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          changeTab('profile');
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                      >
+                        <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
+                      </button>
+                    </>
                   ) : (
                     <Link
                       to="/login"
@@ -1237,6 +1267,10 @@ export default function TiendaOnlinePage() {
 
       {tab !== 'admin' ? <StoreWhatsAppFab whatsappNumber={whatsappNumber} /> : null}
 
+      <StoreNotificationsModal
+        open={notificationsOpen}
+        onClose={() => setNotificationsOpen(false)}
+      />
       <StoreVideoModal product={videoProduct} onClose={() => setVideoProduct(null)} />
       <CartModal
         open={cartOpen}

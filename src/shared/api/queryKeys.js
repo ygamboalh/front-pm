@@ -60,4 +60,7 @@ export const queryKeys = {
     all: ['clients'],
     history: ['clients', 'history'],
   },
+  notifications: {
+    mine: ['notifications', 'mine'],
+  },
 };

@@ -111,6 +111,7 @@ export default function LoginPage() {
       queryClient.removeQueries({ queryKey: queryKeys.auth.me });
       queryClient.removeQueries({ queryKey: queryKeys.clients.history });
       queryClient.removeQueries({ queryKey: queryKeys.orders.mine });
+      queryClient.removeQueries({ queryKey: queryKeys.notifications.mine });
 
       const target = isAdminUser(profile)
         ? '/tienda-online?tab=admin'
