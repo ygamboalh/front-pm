@@ -16,7 +16,11 @@ export function useStoreHistory(enabled = true) {
     queryKey: queryKeys.clients.history,
     queryFn: fetchStoreHistory,
     enabled,
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 60 * 1000,
   });
 }
 

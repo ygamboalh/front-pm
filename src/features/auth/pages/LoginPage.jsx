@@ -13,11 +13,13 @@ import {
   TbTruckDelivery,
 } from 'react-icons/tb';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import Button from '@/shared/components/ui/Button';
 import Input from '@/shared/components/ui/Input';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { queryKeys } from '@/shared/api/queryKeys';
 import { APP_NAME } from '@/shared/lib/constants';
 import { useStorefront } from '@/features/tienda-online/hooks';
 import { useLogin } from '../hooks';
@@ -56,6 +58,7 @@ export default function LoginPage() {
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const login = useLogin();
   const storefrontQuery = useStorefront();
   const generalMessage = storefrontQuery.data?.generalMessage ?? '';
@@ -104,6 +107,10 @@ export default function LoginPage() {
       }
 
       toast.success('Bienvenido de nuevo');
+
+      queryClient.removeQueries({ queryKey: queryKeys.auth.me });
+      queryClient.removeQueries({ queryKey: queryKeys.clients.history });
+      queryClient.removeQueries({ queryKey: queryKeys.orders.mine });
 
       const target = isAdminUser(profile)
         ? '/tienda-online?tab=admin'

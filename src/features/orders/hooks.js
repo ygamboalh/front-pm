@@ -32,7 +32,11 @@ export function useMyOrders(enabled = true) {
     queryKey: queryKeys.orders.mine,
     queryFn: fetchMyOrders,
     enabled,
-    staleTime: 30 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 60 * 1000,
   });
 }
 

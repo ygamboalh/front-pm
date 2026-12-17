@@ -794,6 +794,8 @@ export default function TiendaOnlinePage() {
 
     clearSession();
     queryClient.removeQueries({ queryKey: queryKeys.auth.me });
+    queryClient.removeQueries({ queryKey: queryKeys.clients.history });
+    queryClient.removeQueries({ queryKey: queryKeys.orders.mine });
 
     setTab('home');
     const params = new URLSearchParams(searchParams);

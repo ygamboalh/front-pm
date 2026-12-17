@@ -95,7 +95,9 @@ function RequestItem({ item, onCancel, cancelling }) {
                 ? 'Cancelada por el usuario'
                 : item.kind === 'reserva'
                   ? 'Reserva pendiente de llegada'
-                  : 'Entrega pendiente'}
+                  : item.status
+                    ? `Estado: ${item.status}`
+                    : 'Entrega pendiente'}
           </p>
         </div>
       </div>
