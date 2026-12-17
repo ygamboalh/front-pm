@@ -82,9 +82,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,jpg,jpeg,woff,woff2}'],
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/p\//, /^\/api\//, /^\/\.well-known\//],
+        // El HTML de la app NO se precachea ni se sirve desde caché: siempre
+        // se pide a la red para que apunte a los assets del último despliegue.
+        // Así se evita quedar con una versión vieja tras actualizar en Vercel.
+        globPatterns: ['**/*.{js,css,svg,png,ico,webp,jpg,jpeg,woff,woff2}'],
+        globIgnores: ['sw-custom.js'],
+        navigateFallback: null,
+        importScripts: ['sw-custom.js'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
