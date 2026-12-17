@@ -977,7 +977,7 @@ export default function TiendaOnlinePage() {
 
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
-      <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-900/10 bg-[#FFD400] pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
           <a href="/tienda-online" className="flex min-w-0 flex-1 items-center gap-2.5">
             <img
@@ -989,7 +989,7 @@ export default function TiendaOnlinePage() {
               <span className="block truncate text-xs font-semibold text-store-ink">
                 {APP_NAME}
               </span>
-              <span className="block text-[8px] leading-[1.2] text-store-ink-faint">
+              <span className="block text-[8px] leading-[1.2] text-slate-900/70">
                 Tienda en línea
               </span>
             </span>
@@ -1030,9 +1030,9 @@ export default function TiendaOnlinePage() {
                   aria-label="Menú de usuario"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-store-line bg-store-soft pl-3 pr-1"
+                  className="inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
                 >
-                  <span className="truncate text-[11px] font-medium text-store-ink-soft">
+                  <span className="truncate text-[11px] font-medium text-store-ink">
                     Hola, {displayName}
                   </span>
                   {avatarUrl ? (
@@ -1092,12 +1092,12 @@ export default function TiendaOnlinePage() {
                 to="/login"
                 state={{ from: '/tienda-online?tab=profile' }}
                 aria-label="Iniciar sesión"
-                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-store-line bg-store-soft pl-1 pr-2.5"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-900/10 bg-white/85 pl-1 pr-2.5"
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-store-ink-muted">
                   <TbUser size={16} aria-hidden="true" />
                 </span>
-                <span className="text-[11px] font-medium text-store-ink-muted">
+                <span className="text-[11px] font-medium text-store-ink">
                   Iniciar sesión
                 </span>
               </Link>
@@ -1161,7 +1161,7 @@ export default function TiendaOnlinePage() {
        
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-store-line bg-store-surface/95 backdrop-blur">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-900/10 bg-[#FFD400]">
         <div
           className={`mx-auto grid max-w-md ${
             TAB_COLUMNS[tabs.length] ?? 'grid-cols-5'
@@ -1180,8 +1180,8 @@ export default function TiendaOnlinePage() {
                 <span
                   className={
                     active
-                      ? 'flex h-8 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700'
-                      : 'flex h-8 w-12 items-center justify-center rounded-full text-store-ink-faint'
+                      ? 'flex h-8 w-12 items-center justify-center rounded-full bg-white text-store-ink shadow-sm'
+                      : 'flex h-8 w-12 items-center justify-center rounded-full text-slate-900/65'
                   }
                 >
                   <Icon size={22} aria-hidden="true" />
@@ -1189,8 +1189,8 @@ export default function TiendaOnlinePage() {
                 <span
                   className={
                     active
-                      ? 'text-[10px] font-semibold text-brand-700'
-                      : 'text-[10px] font-medium text-store-ink-faint'
+                      ? 'text-[10px] font-semibold text-store-ink'
+                      : 'text-[10px] font-medium text-slate-900/70'
                   }
                 >
                   {label}

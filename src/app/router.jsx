@@ -46,6 +46,9 @@ const StoreProductDetailPage = lazyWithReload(
 const StoreRegisterPage = lazyWithReload(
   () => import('@/features/tienda-online/pages/StoreRegisterPage'),
 );
+const StoreDownloadPage = lazyWithReload(
+  () => import('@/features/tienda-online/pages/StoreDownloadPage'),
+);
 
 export const router = createBrowserRouter([
   {
@@ -61,6 +64,11 @@ export const router = createBrowserRouter([
   {
     path: '/tienda-online/registro',
     element: <StoreRegisterPage />,
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/descargar',
+    element: <StoreDownloadPage />,
     errorElement: <RouteErrorPage />,
   },
   {

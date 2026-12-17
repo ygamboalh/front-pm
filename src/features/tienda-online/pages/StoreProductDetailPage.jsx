@@ -99,12 +99,12 @@ function suggestedSpecs(product) {
 
 function DetailHeader({ whatsappHref, onShare, onBack }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-slate-900/10 bg-[#FFD400] pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-store-line bg-store-soft pl-2 pr-3 text-[11px] font-semibold text-store-ink-soft transition hover:bg-store-hover"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-slate-900/10 bg-white/85 pl-2 pr-3 text-[11px] font-semibold text-store-ink transition hover:bg-white"
         >
           <TbArrowLeft size={18} aria-hidden="true" /> Atrás
         </button>
@@ -119,7 +119,7 @@ function DetailHeader({ whatsappHref, onShare, onBack }) {
               type="button"
               onClick={onShare}
               aria-label="Compartir producto"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-ink-soft transition hover:bg-store-hover"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/10 bg-white/85 text-store-ink transition hover:bg-white"
             >
               <TbShare3 size={19} aria-hidden="true" />
             </button>
@@ -131,7 +131,7 @@ function DetailHeader({ whatsappHref, onShare, onBack }) {
               target="_blank"
               rel="noreferrer"
               aria-label="Escribir por WhatsApp"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-store-line bg-store-soft text-store-gain"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/10 bg-white/85 text-store-gain transition hover:bg-white"
             >
               <TbBrandWhatsapp size={19} aria-hidden="true" />
             </a>
