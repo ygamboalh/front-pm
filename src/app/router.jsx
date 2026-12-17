@@ -1,32 +1,49 @@
-import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AuthLayout from './layouts/AuthLayout';
 import RootLayout from './layouts/RootLayout';
 import ProtectedRoute from './components/ProtectedRoute';
+import RouteErrorPage from './components/RouteErrorPage';
 import NotFoundPage from './pages/NotFoundPage';
+import { lazyWithReload } from './lazyWithReload';
 
-const LoginPage = lazy(() => import('@/features/auth/pages/LoginPage'));
-const DashboardPage = lazy(() => import('@/features/dashboard/pages/DashboardPage'));
-const InformesPage = lazy(() => import('@/features/informes/pages/InformesPage'));
-const EncargosPage = lazy(() => import('@/features/encargos/pages/EncargosPage'));
-const OrdersPage = lazy(() => import('@/features/orders/pages/OrdersPage'));
-const EncargarPage = lazy(() => import('@/features/encargar/pages/EncargarPage'));
-const ComprasPage = lazy(() => import('@/features/compras/pages/ComprasPage'));
-const CajaPage = lazy(() => import('@/features/caja/pages/CajaPage'));
-const ProductosPage = lazy(() => import('@/features/productos/pages/ProductosPage'));
-const ClientesPage = lazy(() => import('@/features/clientes/pages/ClientesPage'));
-const ImpuestosPage = lazy(() => import('@/features/impuestos/pages/ImpuestosPage'));
-const ConfiguracionPage = lazy(
+const LoginPage = lazyWithReload(() => import('@/features/auth/pages/LoginPage'));
+const DashboardPage = lazyWithReload(
+  () => import('@/features/dashboard/pages/DashboardPage'),
+);
+const InformesPage = lazyWithReload(
+  () => import('@/features/informes/pages/InformesPage'),
+);
+const EncargosPage = lazyWithReload(
+  () => import('@/features/encargos/pages/EncargosPage'),
+);
+const OrdersPage = lazyWithReload(() => import('@/features/orders/pages/OrdersPage'));
+const EncargarPage = lazyWithReload(
+  () => import('@/features/encargar/pages/EncargarPage'),
+);
+const ComprasPage = lazyWithReload(
+  () => import('@/features/compras/pages/ComprasPage'),
+);
+const CajaPage = lazyWithReload(() => import('@/features/caja/pages/CajaPage'));
+const ProductosPage = lazyWithReload(
+  () => import('@/features/productos/pages/ProductosPage'),
+);
+const ClientesPage = lazyWithReload(
+  () => import('@/features/clientes/pages/ClientesPage'),
+);
+const ImpuestosPage = lazyWithReload(
+  () => import('@/features/impuestos/pages/ImpuestosPage'),
+);
+const ConfiguracionPage = lazyWithReload(
   () => import('@/features/configuracion/pages/ConfiguracionPage'),
 );
-const DesignSystemPage = lazy(() => import('./pages/DesignSystemPage'));
-const TiendaOnlinePage = lazy(
+const DesignSystemPage = lazyWithReload(() => import('./pages/DesignSystemPage'));
+const TiendaOnlinePage = lazyWithReload(
   () => import('@/features/tienda-online/pages/TiendaOnlinePage'),
 );
-const StoreProductDetailPage = lazy(
+const StoreProductDetailPage = lazyWithReload(
   () => import('@/features/tienda-online/pages/StoreProductDetailPage'),
 );
-const StoreRegisterPage = lazy(
+const StoreRegisterPage = lazyWithReload(
   () => import('@/features/tienda-online/pages/StoreRegisterPage'),
 );
 
@@ -34,22 +51,27 @@ export const router = createBrowserRouter([
   {
     path: '/tienda-online',
     element: <TiendaOnlinePage />,
+    errorElement: <RouteErrorPage />,
   },
   {
     path: '/tienda-online/producto/:productId',
     element: <StoreProductDetailPage />,
+    errorElement: <RouteErrorPage />,
   },
   {
     path: '/tienda-online/registro',
     element: <StoreRegisterPage />,
+    errorElement: <RouteErrorPage />,
   },
   {
     path: '/login',
     element: <AuthLayout />,
+    errorElement: <RouteErrorPage />,
     children: [{ index: true, element: <LoginPage /> }],
   },
   {
     element: <ProtectedRoute />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <RootLayout />,
@@ -75,5 +97,5 @@ export const router = createBrowserRouter([
       },
     ],
   },
-  { path: '*', element: <NotFoundPage /> },
+  { path: '*', element: <NotFoundPage />, errorElement: <RouteErrorPage /> },
 ]);
