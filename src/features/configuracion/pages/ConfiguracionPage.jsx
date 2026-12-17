@@ -26,7 +26,7 @@ const schema = z.object({
     .number({ invalid_type_error: 'Introduce un número válido' })
     .int('Debe ser un número entero')
     .min(0, 'No puede ser negativo')
-    .max(1000, 'Máximo 1000 %'),
+    .max(99, 'Máximo 99 %'),
   transferPercent: z
     .number({ invalid_type_error: 'Introduce un número válido' })
     .int('Debe ser un número entero')
@@ -253,14 +253,14 @@ export default function ConfiguracionPage() {
                       {...register('poundPrice', { valueAsNumber: true })}
                     />
                     <Input
-                      label="Ganancia del negocio (%)"
+                      label="Margen del negocio (%)"
                       type="number"
                       inputMode="numeric"
                       step="1"
                       min="0"
-                      max="1000"
+                      max="99"
                       tone="percent"
-                      hint="Porcentaje aplicado a cada artículo"
+                      hint="Margen de referencia sobre el precio de venta"
                       error={errors.gainPercentForBusiness?.message}
                       {...register('gainPercentForBusiness', { valueAsNumber: true })}
                     />

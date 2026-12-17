@@ -116,7 +116,7 @@ export function computeProductCosts(values, usdOverride) {
     shopPrice * usdPrice * 1.12 + weight * poundPrice * usdPrice,
   );
   const gainPlanned = Math.round(sellPrice - totalCost);
-  const gainPercent = totalCost > 0 ? (gainPlanned / totalCost) * 100 : 0;
+  const gainPercent = sellPrice > 0 ? (gainPlanned / sellPrice) * 100 : 0;
 
   return { totalCost, gainPlanned, gainPercent };
 }
@@ -125,9 +125,10 @@ export function computeSuggestedPrice(product, usdPrice) {
   const { totalCost } = computeProductCosts(product, usdPrice);
   const percent = Number(product?.gainPercent) || 0;
 
-  if (totalCost <= 0) return 0;
+  if (totalCost <= 0 || percent >= 100) return 0;
 
-  const suggested = Math.round(totalCost * (1 + percent / 100));
+  // El porcentaje guardado es el margen sobre el precio de venta.
+  const suggested = Math.round(totalCost / (1 - percent / 100));
   // Igual que la tienda online: se redondea al millar más cercano.
   return Math.round(suggested / 1000) * 1000;
 }

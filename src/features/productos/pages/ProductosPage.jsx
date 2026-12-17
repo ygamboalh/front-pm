@@ -50,6 +50,7 @@ import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { useConfiguration } from '@/features/configuracion/hooks';
 import { useOrders } from '@/features/orders/hooks';
+import { marginPercent } from '@/shared/lib/margins';
 import { computeProductCosts, computeSuggestedPrice } from '../schema';
 import {
   PRODUCT_CATEGORY_OPTIONS,
@@ -185,8 +186,7 @@ function SalesMiniRow({ title, subtitle, icon: Icon, tone, data, loading }) {
   const isToday = tone === 'today';
   const amount = Number(data.amount) || 0;
   const gain = Number(data.gain) || 0;
-  const cost = Math.max(0, amount - gain);
-  const percent = cost > 0 ? (gain / cost) * 100 : 0;
+  const percent = marginPercent(gain, amount);
 
   return (
     <div className="flex items-center gap-2 px-2 py-1.5">
@@ -238,9 +238,9 @@ function SalesMiniRow({ title, subtitle, icon: Icon, tone, data, loading }) {
             {loading ? '—' : formatCup(data.gain)}
           </p>
         </div>
-        <div title="Porcentaje de ganancia sobre el coste">
+        <div title="Margen de ganancia sobre el precio de venta">
           <p className="whitespace-nowrap text-[9px] uppercase tracking-wide text-ink-faint">
-            % ganancia
+            % margen
           </p>
           <p
             className={cn(
@@ -799,7 +799,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                     </TableHeaderCell>
                     <TableHeaderCell
                       align="right"
-                      title="Precio calculado con el USD de Configuración y el % de ganancia del producto"
+                      title="Precio calculado con el USD de Configuración y el % de margen del producto"
                     >
                       USD actual
                     </TableHeaderCell>
@@ -859,14 +859,16 @@ export default function ProductosPage({ mode = 'tienda' }) {
                         ? computeProductCosts(product, currentUsdPrice).totalCost
                         : Number(product.totalCost) || 0;
                     const rowGainPercent =
-                      currentCost > 0
-                        ? Math.round(((rowPrice - currentCost) / currentCost) * 100)
+                      currentCost > 0 && rowPrice > 0
+                        ? Math.round(marginPercent(rowPrice - currentCost, rowPrice))
                         : null;
                     const rowOutPrice =
                       Number(product.outPrice) || Number(product.sellPrice) || 0;
                     const rowOutGainPercent =
-                      currentCost > 0
-                        ? Math.round(((rowOutPrice - currentCost) / currentCost) * 100)
+                      currentCost > 0 && rowOutPrice > 0
+                        ? Math.round(
+                            marginPercent(rowOutPrice - currentCost, rowOutPrice),
+                          )
                         : null;
                     const stockStart =
                       product.arrivedAt ||
@@ -901,9 +903,10 @@ export default function ProductosPage({ mode = 'tienda' }) {
                     const usdActualGainPercent =
                       currentCost > 0 && Number(usdPriceToday) > 0
                         ? Math.round(
-                            ((Number(usdPriceToday) - currentCost) /
-                              currentCost) *
-                              100,
+                            marginPercent(
+                              Number(usdPriceToday) - currentCost,
+                              Number(usdPriceToday),
+                            ),
                           )
                         : null;
                     const belowUsdReference =
@@ -1119,8 +1122,13 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               )}
                             >
                               <p>{formatCup(product.gainPlanned)}</p>
-                              <p className="text-[10px] font-medium tabular-nums text-percent">
-                                {product.gainPercent ? `${product.gainPercent}%` : '—'}
+                              <p
+                                className="text-[10px] font-medium tabular-nums text-percent"
+                                title="Margen sobre el precio de venta"
+                              >
+                                {Number(product.sellPrice) > 0
+                                  ? `${percentFormatter.format(marginPercent(gain, product.sellPrice))}%`
+                                  : '—'}
                               </p>
                             </TableCell>
                             <TableCell
@@ -1204,7 +1212,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               {rowGainPercent !== null ? (
                                 <span
                                   className="ml-1 text-[10px] font-medium tabular-nums text-percent"
-                                  title="Margen sobre el coste con el USD actual"
+                                  title="Margen sobre el precio de venta con el USD actual"
                                 >
                                   <span className="mr-0.5 text-ink-faint">·</span>
                                   {rowGainPercent}%
@@ -1221,7 +1229,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                 {rowOutGainPercent !== null ? (
                                   <span
                                     className="text-[10px] font-medium text-percent"
-                                    title="Margen sobre el coste con el USD actual"
+                                    title="Margen sobre el precio de venta con el USD actual"
                                   >
                                     ·{rowOutGainPercent}%
                                   </span>
@@ -1234,7 +1242,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                 {usdActualGainPercent !== null ? (
                                   <span
                                     className="text-[10px] font-medium text-price"
-                                    title="Margen real sobre el coste actual"
+                                    title="Margen sobre el precio de venta actual"
                                   >
                                     ·{usdActualGainPercent}%
                                   </span>

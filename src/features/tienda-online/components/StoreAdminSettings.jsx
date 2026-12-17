@@ -25,7 +25,7 @@ const integerField = z
 const schema = z.object({
   usdPrice: integerField,
   poundPrice: numberField,
-  gainPercentForBusiness: integerField.max(1000, 'Máximo 1000 %'),
+  gainPercentForBusiness: integerField.max(99, 'Máximo 99 %'),
   transferPercent: integerField.max(100, 'Máximo 100 %'),
   cardTax: numberField.max(100, 'Máximo 100 %'),
   localDeliveryTax: integerField,
@@ -152,13 +152,13 @@ export default function StoreAdminSettings() {
             {...register('poundPrice', { valueAsNumber: true })}
           />
           <Input
-            label="Ganancia (%)"
+            label="Margen (%)"
             variant="light"
             type="number"
             inputMode="numeric"
             step="1"
             min="0"
-            max="1000"
+            max="99"
             error={errors.gainPercentForBusiness?.message}
             {...register('gainPercentForBusiness', { valueAsNumber: true })}
           />

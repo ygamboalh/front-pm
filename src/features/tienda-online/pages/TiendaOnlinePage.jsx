@@ -65,7 +65,6 @@ const TABS = [
   { value: 'home', label: 'Inicio', icon: TbHome },
   { value: 'available', label: 'Disponible', icon: TbShoppingBag },
   { value: 'coming', label: 'Próximamente', icon: TbClock },
-  { value: 'encargar', label: 'Encargar', icon: TbPlaneDeparture },
   { value: 'profile', label: 'Perfil', icon: TbUser },
 ];
 
@@ -1063,6 +1062,18 @@ export default function TiendaOnlinePage() {
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
                     >
                       <TbUser size={17} aria-hidden="true" /> Perfil
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        changeTab('encargar');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                    >
+                      <TbPlaneDeparture size={17} aria-hidden="true" /> Encargar
                     </button>
                     
                     <Link

@@ -1,6 +1,7 @@
 import { strapiClient } from '@/shared/api/strapiClient';
 import { normalizeConfiguration } from '@/features/configuracion/api';
 import { isNonCalculatedCategory } from '@/shared/lib/constants';
+import { marginPercent } from '@/shared/lib/margins';
 
 const ACTIVE_STATUSES = ['Recibido', 'Disponible'];
 
@@ -67,7 +68,7 @@ function soldCategoryRows(products, categories) {
   return [...map.values()]
     .map((row) => ({
       ...row,
-      percent: row.cost > 0 ? (row.gain / row.cost) * 100 : 0,
+      percent: marginPercent(row.gain, row.amount),
     }))
     .sort((a, b) => b.amount - a.amount);
 }
@@ -80,6 +81,7 @@ function inventoryCategoryRows(products, totalInvestment, categories) {
       category,
       count: 0,
       investment: 0,
+      sale: 0,
       gain: 0,
     });
   }
@@ -90,11 +92,13 @@ function inventoryCategoryRows(products, totalInvestment, categories) {
       category: key,
       count: 0,
       investment: 0,
+      sale: 0,
       gain: 0,
     };
 
     row.count += 1;
     row.investment += Number(product.totalCost) || 0;
+    row.sale += Number(product.sellPrice) || 0;
     row.gain += Number(product.gainPlanned) || 0;
     map.set(key, row);
   }
@@ -102,7 +106,7 @@ function inventoryCategoryRows(products, totalInvestment, categories) {
   return [...map.values()]
     .map((row) => ({
       ...row,
-      percent: row.investment > 0 ? (row.gain / row.investment) * 100 : 0,
+      percent: marginPercent(row.gain, row.sale),
       share: totalInvestment > 0 ? (row.investment / totalInvestment) * 100 : 0,
     }))
     .sort((a, b) => b.investment - a.investment);
@@ -188,9 +192,10 @@ export function buildReportData({
     (totals, row) => ({
       count: totals.count + row.count,
       investment: totals.investment + row.investment,
+      sale: totals.sale + row.sale,
       gain: totals.gain + row.gain,
     }),
-    { count: 0, investment: 0, gain: 0 },
+    { count: 0, investment: 0, sale: 0, gain: 0 },
   );
 
   const totalBuySpent = sumField(closedShoppings, 'buySpent');
@@ -233,17 +238,14 @@ export function buildReportData({
       rows: soldRows,
       totals: {
         ...soldTotals,
-        percent: soldTotals.cost > 0 ? (soldTotals.gain / soldTotals.cost) * 100 : 0,
+        percent: marginPercent(soldTotals.gain, soldTotals.amount),
       },
     },
     inventory: {
       rows: inventoryRows,
       totals: {
         ...inventoryTotals,
-        percent:
-          inventoryTotals.investment > 0
-            ? (inventoryTotals.gain / inventoryTotals.investment) * 100
-            : 0,
+        percent: marginPercent(inventoryTotals.gain, inventoryTotals.sale),
       },
     },
   };

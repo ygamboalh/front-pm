@@ -256,7 +256,7 @@ export default function InformesPage() {
           <Card>
             <CardHeader
               title="Ventas del mes por categoría"
-              description="Costo, recuperación y ganancia real de los productos vendidos."
+              description="Costo, recuperación y margen real de los productos vendidos."
               actions={<Badge variant="brand">{monthLabel}</Badge>}
             />
             <Table>
@@ -267,7 +267,7 @@ export default function InformesPage() {
                   <TableHeaderCell align="right">Costo</TableHeaderCell>
                   <TableHeaderCell align="right">Recuperado</TableHeaderCell>
                   <TableHeaderCell align="right">Ganancia</TableHeaderCell>
-                  <TableHeaderCell align="right">% ganancia</TableHeaderCell>
+                  <TableHeaderCell align="right">% margen</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -360,7 +360,7 @@ export default function InformesPage() {
           <Card>
             <CardHeader
               title="Inventario comprado por categoría"
-              description="Mercancía comprada pendiente de recibir, su inversión y ganancia planificada."
+              description="Mercancía comprada pendiente de recibir, su inversión y margen planificado."
             />
             <Table>
               <TableHead>
@@ -369,7 +369,7 @@ export default function InformesPage() {
                   <TableHeaderCell align="right">Artículos</TableHeaderCell>
                   <TableHeaderCell align="right">Inversión</TableHeaderCell>
                   <TableHeaderCell align="right">Ganancia plan.</TableHeaderCell>
-                  <TableHeaderCell align="right">% ganancia</TableHeaderCell>
+                  <TableHeaderCell align="right">% margen</TableHeaderCell>
                   <TableHeaderCell align="right">% inversión</TableHeaderCell>
                 </TableRow>
               </TableHead>

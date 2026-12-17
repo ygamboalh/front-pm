@@ -13,6 +13,7 @@ import CategoryIcon from '@/shared/components/CategoryIcon';
 import Input from '@/shared/components/ui/Input';
 import { resolveMediaUrl } from '@/shared/api/media';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
+import { marginPercent } from '@/shared/lib/margins';
 import { computeProductCosts } from '../schema';
 import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
@@ -106,7 +107,11 @@ export default function ProductDetailModal({
       : totalCost;
   const priceNumber = Number(salePrice) || 0;
   const saleGain = Math.round(priceNumber - previewCost);
-  const salePercent = previewCost > 0 ? (saleGain / previewCost) * 100 : 0;
+  const salePercent = priceNumber > 0 ? marginPercent(saleGain, priceNumber) : 0;
+  const plannedPercent =
+    Number(product.sellPrice) > 0
+      ? marginPercent(product.gainPlanned, product.sellPrice)
+      : null;
   const mainImage = images[activeImage] || images[0];
   const mainUrl = resolveMediaUrl(mainImage);
 
@@ -273,8 +278,12 @@ export default function ProductDetailModal({
                 }
               />
               <Field
-                label="% de ganancia"
-                value={product.gainPercent ? `${product.gainPercent} %` : '—'}
+                label="% margen"
+                value={
+                  plannedPercent !== null
+                    ? `${percentFormatter.format(plannedPercent)} %`
+                    : '—'
+                }
                 tone="text-percent"
               />
               {!inStock ? (
@@ -344,7 +353,7 @@ export default function ProductDetailModal({
                   <div className="flex items-baseline gap-2">
                     <span
                       className="text-[10px] uppercase tracking-wide text-ink-faint"
-                      title="Ganancia sobre el coste actual (USD de Configuración y precio de la libra del producto)"
+                      title="Ganancia con el coste actual (USD de Configuración y precio de la libra del producto)"
                     >
                       Ganancia
                     </span>
@@ -359,9 +368,11 @@ export default function ProductDetailModal({
                     <span className="text-xs text-ink-faint">·</span>
                     <span
                       className="text-sm font-semibold tabular-nums text-percent"
-                      title="Porcentaje de la ganancia sobre el coste actual"
+                      title="Margen de ganancia sobre el precio de venta"
                     >
-                      {previewCost > 0 ? `${percentFormatter.format(salePercent)} %` : '—'}
+                      {previewCost > 0 && priceNumber > 0
+                        ? `${percentFormatter.format(salePercent)} %`
+                        : '—'}
                     </span>
                   </div>
                 </div>

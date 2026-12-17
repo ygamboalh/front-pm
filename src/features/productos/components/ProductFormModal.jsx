@@ -105,6 +105,7 @@ export default function ProductFormModal({
   const showArrivalDate = (canMarkReceived && received) || Boolean(watchedValues.arrivedAt);
   const { totalCost, gainPlanned, gainPercent } = computeProductCosts(watchedValues);
   const hasCost = totalCost > 0;
+  const hasSalePrice = (Number(watchedValues.sellPrice) || 0) > 0;
   const quantity = Math.max(
     1,
     Math.min(50, Math.round(Number(watchedValues.quantity) || 1)),
@@ -534,19 +535,22 @@ export default function ProductFormModal({
                   </label>
                   <span className="relative inline-flex items-center">
                     <select
-                      aria-label="Porcentaje de ganancia"
-                      title="Porcentaje de ganancia"
+                      aria-label="Margen sobre el precio de venta"
+                      title="Margen sobre el precio de venta"
                       className="h-6 appearance-none rounded-md border border-percent/30 bg-percent/10 pl-2 pr-6 text-[11px] font-semibold text-percent outline-none transition focus:border-percent/60"
                       {...register('gainPercent', {
                         valueAsNumber: true,
                         onChange: (event) => {
                           const percent = Number(event.target.value);
                           const { totalCost: cost } = computeProductCosts(getValues());
-                          setValue(
-                            'sellPrice',
-                            Math.round(cost * (1 + percent / 100)),
-                            { shouldDirty: true, shouldValidate: true },
-                          );
+                          const suggested =
+                            cost > 0 && percent < 100
+                              ? Math.round(cost / (1 - percent / 100))
+                              : 0;
+                          setValue('sellPrice', suggested, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
                         },
                       })}
                     >
@@ -668,10 +672,12 @@ export default function ProductFormModal({
               </div>
               <div className="rounded-lg bg-percent/10 px-2 py-2 ring-1 ring-inset ring-percent/20">
                 <p className="text-[10px] font-medium uppercase tracking-wide text-percent/80">
-                  % ganancia
+                  % margen
                 </p>
                 <p className="text-sm font-semibold tabular-nums text-percent">
-                  {hasCost ? `${percentFormatter.format(gainPercent)} %` : '—'}
+                  {hasCost && hasSalePrice
+                    ? `${percentFormatter.format(gainPercent)} %`
+                    : '—'}
                 </p>
               </div>
             </div>
