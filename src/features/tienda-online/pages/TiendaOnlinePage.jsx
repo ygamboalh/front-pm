@@ -44,6 +44,7 @@ import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
 import { useCartStore } from '@/features/cart/store';
 import { useStorefront } from '../hooks';
+import { pickRecommendedProducts } from '../recommendations';
 import {
   findCategoryResource,
   groupStorefrontProducts,
@@ -642,7 +643,8 @@ export default function TiendaOnlinePage() {
   const hasFilters = Boolean(search.trim() || category);
 
   const featured = useMemo(
-    () => groupStorefrontProducts(data?.available ?? []).slice(0, 8),
+    () =>
+      pickRecommendedProducts(groupStorefrontProducts(data?.available ?? []), 8),
     [data],
   );
 
