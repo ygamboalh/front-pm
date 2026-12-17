@@ -65,10 +65,10 @@ const TABS = [
   { value: 'home', label: 'Inicio', icon: TbHome },
   { value: 'available', label: 'Disponible', icon: TbShoppingBag },
   { value: 'coming', label: 'Próximamente', icon: TbClock },
-  { value: 'profile', label: 'Perfil', icon: TbUser },
 ];
 
 const TAB_COLUMNS = {
+  3: 'grid-cols-3',
   4: 'grid-cols-4',
   5: 'grid-cols-5',
   6: 'grid-cols-6',
@@ -1050,7 +1050,7 @@ export default function TiendaOnlinePage() {
                 {menuOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 top-full z-50 mt-2 w-44 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
+                    className="absolute right-0 top-full z-50 mt-2 w-48 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
                   >
                     <button
                       type="button"
@@ -1061,7 +1061,7 @@ export default function TiendaOnlinePage() {
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
                     >
-                      <TbUser size={17} aria-hidden="true" /> Perfil
+                      <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
                     </button>
 
                     <button
