@@ -35,6 +35,7 @@ import { logoutRequest } from '@/features/auth/api';
 import { useCurrentUser } from '@/features/auth/hooks';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { isAdminUser } from '@/features/auth/utils';
+import StoreInstallBanner from '../components/StoreInstallBanner';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
 import StoreEncargarTab from '../components/StoreEncargarTab';
@@ -259,6 +260,8 @@ function HomeScreen({
           </div>
         </div>
       </section>
+
+      <StoreInstallBanner />
 
       {categories.length > 0 ? (
         <section className="space-y-2">
@@ -974,7 +977,7 @@ export default function TiendaOnlinePage() {
 
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
-      <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-store-line/80 bg-store-surface/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
           <a href="/tienda-online" className="flex min-w-0 flex-1 items-center gap-2.5">
             <img
