@@ -8,6 +8,7 @@ import {
   TbLayoutGrid,
   TbLogin,
   TbLogout,
+  TbMapPin,
   TbPackage,
   TbPlaneDeparture,
   TbSearch,
@@ -995,8 +996,11 @@ export default function TiendaOnlinePage() {
               <span className="block truncate text-xs font-semibold text-store-ink">
                 {APP_NAME}
               </span>
-              <span className="block text-[8px] leading-[1.2] text-slate-900/70">
-                Tienda en línea
+              <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] font-medium leading-none text-slate-900/80">
+                <TbMapPin size={12} className="shrink-0" aria-hidden="true" />
+                <span className="truncate" title="Calle 29, Niquero">
+                  Calle 29, Niquero
+                </span>
               </span>
             </span>
           </a>
