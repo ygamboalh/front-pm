@@ -8,6 +8,7 @@ import {
   TbDownload,
 } from 'react-icons/tb';
 import { APP_NAME } from '@/shared/lib/constants';
+import { useAppInfo } from '@/shared/hooks/useAppInfo';
 
 function isStandaloneMode() {
   if (typeof window === 'undefined') return false;
@@ -27,6 +28,7 @@ export default function StoreDownloadPage() {
   const [installed, setInstalled] = useState(isStandaloneMode);
   const [promptEvent, setPromptEvent] = useState(null);
   const [copied, setCopied] = useState(false);
+  const appInfo = useAppInfo();
 
   useEffect(() => {
     document.title = `Descargar app · ${APP_NAME}`;
@@ -114,6 +116,11 @@ export default function StoreDownloadPage() {
             Instala la tienda en tu teléfono para abrirla desde tu pantalla de inicio,
             sin barra del navegador.
           </p>
+          {appInfo?.sizeLabel ? (
+            <p className="mt-1 text-[11px] font-medium text-store-ink-muted">
+              Tamaño de descarga aproximado: ~{appInfo.sizeLabel}
+            </p>
+          ) : null}
 
           {installed ? (
             <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-3">
@@ -152,8 +159,9 @@ export default function StoreDownloadPage() {
           ) : (
             <div className="mt-4 rounded-xl border border-store-line bg-store-soft px-3 py-2.5 text-left">
               <p className="text-xs leading-relaxed text-store-ink-soft">
-                Esta app está disponible solo para Android. Abre este enlace en tu
-                teléfono Android para instalarla.
+                Esta app está disponible solo para Android. En iPhone puedes usar la
+                tienda directamente desde el navegador. Si estás en una computadora,
+                abre este enlace en tu teléfono Android para instalarla.
               </p>
               <button
                 type="button"

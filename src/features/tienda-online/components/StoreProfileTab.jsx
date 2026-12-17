@@ -6,6 +6,7 @@ import {
   TbCamera,
   TbCheck,
   TbCopy,
+  TbDownload,
   TbGift,
   TbShoppingBag,
   TbStar,
@@ -22,6 +23,7 @@ import Input from '@/shared/components/ui/Input';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { useAppInfo } from '@/shared/hooks/useAppInfo';
 import { formatDate, formatNumber, getInitials } from '@/shared/lib/formatters';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import StoreProfileRequests from './StoreProfileRequests';
@@ -79,6 +81,30 @@ function MiniStat({ icon: Icon, label, value, tone = 'text-brand-700', hint }) {
   );
 }
 
+function DownloadAppButton() {
+  const appInfo = useAppInfo();
+
+  return (
+    <Link
+      to="/descargar"
+      className="flex w-full items-center gap-3 rounded-2xl bg-[#FFD400] px-4 py-3 text-left text-slate-900 shadow-store-card ring-1 ring-amber-500/40 transition active:scale-[0.99]"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm">
+        <TbDownload size={22} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold leading-tight">
+          Descargar app para Android
+        </span>
+        <span className="mt-0.5 block text-[11px] text-slate-900/75">
+          Instala Primera Mano en tu teléfono
+          {appInfo?.sizeLabel ? ` · ~${appInfo.sizeLabel}` : ''}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
 export default function StoreProfileTab({ user, isLoggedIn }) {
   const setUser = useAuthStore((state) => state.setUser);
   const queryClient = useQueryClient();
@@ -123,6 +149,7 @@ export default function StoreProfileTab({ user, isLoggedIn }) {
   if (!isLoggedIn || !user) {
     return (
       <div className="space-y-4">
+        <DownloadAppButton />
         <h1 className="text-xl font-semibold text-store-ink">Perfil de usuario</h1>
         <Card className="!border-store-line !bg-store-surface px-6 py-10 text-center shadow-store-card">
           <TbUserCircle size={52} className="mx-auto text-store-ink-faint" aria-hidden="true" />
@@ -227,6 +254,8 @@ export default function StoreProfileTab({ user, isLoggedIn }) {
 
   return (
     <div className="space-y-3">
+      <DownloadAppButton />
+
       <section className="rounded-3xl border border-store-line bg-store-surface p-4 shadow-store-card">
         <div className="flex items-center gap-3">
           <span className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-brand-50 text-brand-700">

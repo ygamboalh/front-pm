@@ -1,7 +1,49 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+function appInfoPlugin() {
+  return {
+    name: 'app-info',
+    apply: 'build',
+    closeBundle() {
+      const distDir = path.resolve('dist');
+
+      if (!fs.existsSync(distDir)) return;
+
+      const walk = (dir) =>
+        fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+          const full = path.join(dir, entry.name);
+          return entry.isDirectory() ? walk(full) : [full];
+        });
+
+      let sizeBytes = 0;
+
+      for (const file of walk(distDir)) {
+        if (path.basename(file) === 'app-info.json') continue;
+        sizeBytes += fs.statSync(file).size;
+      }
+
+      const megabytes = sizeBytes / (1024 * 1024);
+      const sizeLabel =
+        megabytes >= 1
+          ? `${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1 }).format(megabytes)} MB`
+          : `${Math.max(1, Math.round(sizeBytes / 1024))} KB`;
+
+      fs.writeFileSync(
+        path.join(distDir, 'app-info.json'),
+        JSON.stringify({
+          sizeBytes,
+          sizeLabel,
+          generatedAt: new Date().toISOString(),
+        }),
+      );
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
@@ -48,6 +90,7 @@ export default defineConfig({
         skipWaiting: true,
       },
     }),
+    appInfoPlugin(),
   ],
   resolve: {
     alias: {

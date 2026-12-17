@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   TbBrandWhatsapp,
   TbClock,
+  TbDownload,
   TbFilterOff,
   TbHome,
   TbLayoutGrid,
@@ -29,6 +30,7 @@ import Select from '@/shared/components/ui/Select';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { queryKeys } from '@/shared/api/queryKeys';
+import { useAppInfo } from '@/shared/hooks/useAppInfo';
 import { APP_NAME } from '@/shared/lib/constants';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { logoutRequest } from '@/features/auth/api';
@@ -475,6 +477,7 @@ export default function TiendaOnlinePage() {
   );
   const displayName = resolveGreetingName(authUser);
   const avatarUrl = resolveMediaThumbnail(authUser?.userPicture, 'thumbnail');
+  const appInfo = useAppInfo();
   const queryClient = useQueryClient();
   const clearSession = useAuthStore((state) => state.clearSession);
   const navigate = useNavigate();
@@ -1050,7 +1053,7 @@ export default function TiendaOnlinePage() {
                 {menuOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 top-full z-50 mt-2 w-48 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
+                    className="absolute right-0 top-full z-50 mt-2 w-52 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
                   >
                     <button
                       type="button"
@@ -1075,6 +1078,20 @@ export default function TiendaOnlinePage() {
                     >
                       <TbPlaneDeparture size={17} aria-hidden="true" /> Encargar
                     </button>
+
+                    <Link
+                      to="/descargar"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                    >
+                      <TbDownload size={17} aria-hidden="true" /> Descargar app
+                      {appInfo?.sizeLabel ? (
+                        <span className="ml-auto text-[10px] font-normal text-store-ink-faint">
+                          {appInfo.sizeLabel}
+                        </span>
+                      ) : null}
+                    </Link>
                     
                     <Link
 
