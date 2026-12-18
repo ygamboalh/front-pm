@@ -1,5 +1,6 @@
 import { strapiClient } from '@/shared/api/strapiClient';
 import { normalizeConfiguration } from '@/features/configuracion/api';
+import { isNonCalculatedCategory } from '@/shared/lib/constants';
 
 const PRODUCT_FIELDS = {
   'fields[0]': 'totalCost',
@@ -177,5 +178,7 @@ export async function fetchSoldHistory() {
     page += 1;
   } while (page <= pageCount);
 
-  return items;
+  return items.filter(
+    (product) => !isNonCalculatedCategory(product?.category),
+  );
 }
