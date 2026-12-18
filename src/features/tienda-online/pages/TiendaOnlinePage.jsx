@@ -1039,6 +1039,27 @@ export default function TiendaOnlinePage() {
               </a>
             ) : null}*/}
 
+            {isLoggedIn ? (
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(true)}
+                aria-label={
+                  unreadNotifications > 0
+                    ? `Notificaciones (${unreadNotifications} sin leer)`
+                    : 'Notificaciones'
+                }
+                title="Notificaciones"
+                className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/10 bg-white/85 text-store-ink transition hover:bg-white"
+              >
+                <TbBell size={19} aria-hidden="true" />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+
             <div ref={menuRef} className="relative shrink-0">
               <button
                 type="button"
@@ -1046,16 +1067,9 @@ export default function TiendaOnlinePage() {
                 aria-label="Menú de usuario"
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
-                className="relative inline-flex h-9 max-w-[170px] items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 pl-3 pr-1"
+                title={isLoggedIn ? displayName : 'Menú de usuario'}
+                className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/10 bg-white/85 p-0.5"
               >
-                <span className="truncate text-[11px] font-medium text-store-ink">
-                  Hola, {isLoggedIn ? displayName : 'Invitado'}
-                </span>
-                {isLoggedIn && unreadNotifications > 0 ? (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
-                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                  </span>
-                ) : null}
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
@@ -1075,35 +1089,17 @@ export default function TiendaOnlinePage() {
                   className="absolute right-0 top-full z-50 mt-2 w-52 animate-scale-in overflow-hidden rounded-xl border border-store-line bg-store-surface p-1 shadow-lg"
                 >
                   {isLoggedIn ? (
-                    <>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setNotificationsOpen(true);
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
-                      >
-                        <TbBell size={17} aria-hidden="true" /> Notificaciones
-                        {unreadNotifications > 0 ? (
-                          <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold leading-none text-white">
-                            {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                          </span>
-                        ) : null}
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          changeTab('profile');
-                        }}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
-                      >
-                        <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        changeTab('profile');
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
+                    >
+                      <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
+                    </button>
                   ) : (
                     <Link
                       to="/login"

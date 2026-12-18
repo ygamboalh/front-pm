@@ -34,23 +34,21 @@ export default function UserMenu({ displayName, avatarUrl, onLogout }) {
       <button
         type="button"
         onClick={() => setOpen((current) => !current)}
-        aria-label="Menú de usuario"
+        aria-label={displayName ? `Menú de usuario de ${displayName}` : 'Menú de usuario'}
+        title={displayName || 'Menú de usuario'}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="inline-flex h-10 max-w-[190px] items-center gap-2 rounded-full border border-line bg-surface pl-3 pr-1.5 text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface p-1 text-ink-soft transition hover:bg-surface-hover hover:text-ink"
       >
-        <span className="hidden truncate text-xs font-medium sm:inline">
-          Hola, {displayName}
-        </span>
         {avatarUrl ? (
           <img
             src={avatarUrl}
-            alt={`Foto de ${displayName}`}
-            className="h-7 w-7 shrink-0 rounded-full object-cover"
+            alt={`Foto de ${displayName || 'usuario'}`}
+            className="h-8 w-8 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-muted">
-            <TbUser size={16} aria-hidden="true" />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-muted">
+            <TbUser size={18} aria-hidden="true" />
           </span>
         )}
       </button>
