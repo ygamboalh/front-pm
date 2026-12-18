@@ -269,9 +269,10 @@ export default function StoreProductCard({
                   ? `${product.description} está apartado`
                   : `Agregar ${product.description} al carrito`
               }
-              className="relative flex w-full items-center justify-center rounded-lg bg-orange-500 py-1.5 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
+              className="relative flex w-full items-center justify-center gap-1 rounded-lg bg-orange-500 py-1.5 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
-              <TbShoppingCart size={17} aria-hidden="true" />
+              <TbShoppingCart size={16} aria-hidden="true" />
+              <span className="text-[10px] font-semibold leading-none">Agregar</span>
               {cartQuantity > 0 ? (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
                   {cartQuantity}

@@ -35,6 +35,7 @@ import { resolveMediaThumbnail } from '@/shared/api/media';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { useAppInfo } from '@/shared/hooks/useAppInfo';
 import { APP_NAME } from '@/shared/lib/constants';
+import { cn } from '@/shared/lib/cn';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { logoutRequest } from '@/features/auth/api';
 import { useCurrentUser } from '@/features/auth/hooks';
@@ -53,6 +54,7 @@ import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
 import { useCartStore } from '@/features/cart/store';
 import { useStorefront } from '../hooks';
+import { resolveProductPricing } from '../pricing';
 import { pickRecommendedProducts } from '../recommendations';
 import {
   findCategoryResource,
@@ -338,12 +340,18 @@ function HomeScreen({
           <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
             {featured.map((product) => {
               const image = resolveStoreImage(product.image);
+              const pricing = resolveProductPricing(product);
               return (
               <Link
                 key={product.id}
                 to={storeProductPath(product.id)}
                 onClick={() => onOpenProduct?.()}
-                className="w-36 shrink-0 overflow-hidden rounded-2xl border border-store-line bg-store-surface text-left shadow-store-card transition active:scale-[0.99]"
+                className={cn(
+                  'w-36 shrink-0 overflow-hidden rounded-2xl border text-left shadow-store-card transition active:scale-[0.99]',
+                  pricing.hasDiscount
+                    ? 'border-amber-200 bg-amber-50/80'
+                    : 'border-store-line bg-store-surface',
+                )}
               >
                 <div className="relative aspect-[4/5] bg-store-soft">
                   {image ? (
@@ -358,6 +366,11 @@ function HomeScreen({
                       <TbPackage size={34} aria-hidden="true" />
                     </span>
                   )}
+                  {pricing.hasDiscount ? (
+                    <span className="absolute left-1.5 top-1.5 rounded-full bg-orange-600 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white shadow-sm">
+                      -{pricing.percent}%
+                    </span>
+                  ) : null}
                   {product.quantity > 1 ? (
                     <span className="absolute right-2 top-2 rounded-full bg-store-surface/90 px-1.5 py-0.5 text-[9px] font-semibold text-store-ink-soft">
                       {formatNumber(product.quantity)}
@@ -368,9 +381,29 @@ function HomeScreen({
                   <p className="line-clamp-1 text-[11px] font-medium text-store-ink">
                     {product.description}
                   </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-store-price">
-                    {formatCup(product.price)}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+                    {pricing.hasDiscount || pricing.savings > 0 ? (
+                      <span
+                        className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
+                        title="P. local"
+                      >
+                        ${formatNumber(pricing.localPrice)}
+                      </span>
+                    ) : null}
+                    <span
+                      className={cn(
+                        'text-sm font-semibold tabular-nums',
+                        pricing.hasDiscount ? 'text-orange-700' : 'text-store-price',
+                      )}
+                    >
+                      {formatCup(pricing.finalPrice)}
+                    </span>
+                    {pricing.finalZelle ? (
+                      <span className="text-[10px] font-medium tabular-nums text-store-ink-muted">
+                        {formatNumber(pricing.finalZelle)} zelle
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
               </Link>
               );

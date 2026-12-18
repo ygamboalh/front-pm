@@ -9,7 +9,7 @@ import {
   TbPackages,
   TbShare3,
   TbShieldCheck,
-  TbShoppingBag,
+  TbShoppingCart,
   TbTruckDelivery,
 } from 'react-icons/tb';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -22,17 +22,20 @@ import { APP_NAME } from '@/shared/lib/constants';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import StoreProductCard from '../components/StoreProductCard';
-import StoreOrderModal from '../components/StoreOrderModal';
 import StoreReserveModal from '../components/StoreReserveModal';
 import { useStorefront } from '../hooks';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { resolveProductPricing } from '../pricing';
 import { useAuthStore } from '@/features/auth/store/authStore';
+import CartModal from '@/features/cart/CartModal';
+import CheckoutModal from '@/features/cart/CheckoutModal';
+import { cartUnitCount, useCartStore } from '@/features/cart/store';
 import {
   buildWhatsAppLink,
   groupStorefrontProducts,
   normalizeWhatsAppNumber,
   resolveStoreImage,
+  storefrontGroupKey,
   storeShareUrl,
 } from '../api';
 
@@ -98,10 +101,10 @@ function suggestedSpecs(product) {
   return specs;
 }
 
-function DetailHeader({ whatsappHref, onShare, onBack }) {
+function DetailHeader({ whatsappHref, onShare, onBack, onOpenCart, cartUnits = 0 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-900/10 bg-[#FFD400] pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-14 max-w-md items-center justify-between gap-2 px-4">
         <button
           type="button"
           onClick={onBack}
@@ -114,7 +117,27 @@ function DetailHeader({ whatsappHref, onShare, onBack }) {
           Detalles del producto
         </p>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onOpenCart ? (
+            <button
+              type="button"
+              onClick={onOpenCart}
+              aria-label={
+                cartUnits > 0
+                  ? `Abrir carrito (${cartUnits} artículos)`
+                  : 'Abrir carrito'
+              }
+              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-900/10 bg-white/85 text-store-ink transition hover:bg-white"
+            >
+              <TbShoppingCart size={19} aria-hidden="true" />
+              {cartUnits > 0 ? (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-600 px-1 text-[9px] font-semibold leading-none text-white">
+                  {formatNumber(cartUnits)}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+
           {onShare ? (
             <button
               type="button"
@@ -136,9 +159,9 @@ function DetailHeader({ whatsappHref, onShare, onBack }) {
             >
               <TbBrandWhatsapp size={19} aria-hidden="true" />
             </a>
-          ) : onShare ? null : (
+          ) : !onShare && !onOpenCart ? (
             <span className="h-9 w-9 shrink-0" aria-hidden="true" />
-          )}
+          ) : null}
         </div>
       </div>
     </header>
@@ -180,12 +203,14 @@ export default function StoreProductDetailPage() {
   const token = useAuthStore((state) => state.token);
   const authUser = useAuthStore((state) => state.user);
   const isLoggedIn = Boolean(token && authUser);
-  const [orderOpen, setOrderOpen] = useState(false);
-  const [orderProduct, setOrderProduct] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [reserveOpen, setReserveOpen] = useState(false);
   const [reserveProduct, setReserveProduct] = useState(null);
   const [reserveCreated, setReserveCreated] = useState(false);
-  const [orderReserved, setOrderReserved] = useState(false);
+  const cartItems = useCartStore((state) => state.items);
+  const addToCart = useCartStore((state) => state.addItem);
+  const syncCart = useCartStore((state) => state.syncItems);
 
   useEffect(() => {
     document.documentElement.classList.add('store-light');
@@ -212,6 +237,27 @@ export default function StoreProductDetailPage() {
     { label: 'Fuera del municipio', value: Number(data?.farDeliveryTax) || 0 },
   ];
 
+  const deliveryOptions = useMemo(
+    () => [
+      {
+        value: 'local',
+        label: 'Local',
+        amount: Number(data?.localDeliveryTax) || 0,
+      },
+      {
+        value: 'localFar',
+        label: 'Local alejado',
+        amount: Number(data?.localFarDeliveryTax) || 0,
+      },
+      {
+        value: 'far',
+        label: 'Fuera del municipio',
+        amount: Number(data?.farDeliveryTax) || 0,
+      },
+    ],
+    [data],
+  );
+
   const products = useMemo(
     () =>
       groupStorefrontProducts([
@@ -221,13 +267,22 @@ export default function StoreProductDetailPage() {
     [data],
   );
 
+  const availableProducts = useMemo(
+    () => groupStorefrontProducts(data?.available ?? []),
+    [data],
+  );
+
+  const cartQtyByKey = useMemo(
+    () => new Map(cartItems.map((item) => [item.key, item.quantity])),
+    [cartItems],
+  );
+  const cartUnits = cartUnitCount(cartItems);
+
   const product =
     products.find(
       (item) =>
         item.id === productId || item.unitIds?.includes(productId),
-    ) ||
-    orderProduct ||
-    reserveProduct;
+    ) || reserveProduct;
 
   const shareUrl = product?.publicCode
     ? storeShareUrl(product.publicCode)
@@ -358,19 +413,53 @@ export default function StoreProductDetailPage() {
   const description = product.longDescription?.trim() || genericDescription;
   const pricing = resolveProductPricing(product);
 
-  const handleBuy = (target = product) => {
+  const openCart = () => {
+    const { removed } = syncCart(availableProducts);
+
+    if (removed.length > 0) {
+      toast.error(
+        removed.length === 1
+          ? `${removed[0]} ya no está disponible y se quitó del carrito`
+          : `${removed.length} productos ya no están disponibles y se quitaron del carrito`,
+      );
+    }
+
+    setCartOpen(true);
+  };
+
+  const handleAddToCart = (target = product, { openAfter = false } = {}) => {
+    const result = addToCart(target);
+
+    if (!result.ok) {
+      if (result.reason === 'max') {
+        toast('Ya tienes todas las unidades disponibles en el carrito', {
+          icon: '🛒',
+        });
+        return;
+      }
+
+      toast.error('No hay más unidades disponibles de este producto');
+      return;
+    }
+
+    toast.success('Agregado al carrito');
+
+    if (openAfter) {
+      openCart();
+    }
+  };
+
+  const handleCartCheckout = () => {
+    setCartOpen(false);
+
     if (!isLoggedIn) {
       navigate('/login', {
-        state: { from: `/tienda-online/producto/${target.id || productId}` },
+        state: { from: `/tienda-online/producto/${productId}` },
       });
       return;
     }
 
-    if (Number((target && target.availableQuantity) ?? 1) <= 0) return;
-
-    setOrderReserved(false);
-    setOrderProduct(target);
-    setOrderOpen(true);
+    setCheckoutOpen(true);
   };
 
   const handleReserve = () => {
@@ -395,23 +484,14 @@ export default function StoreProductDetailPage() {
     setReserveProduct(null);
   };
 
-  const handleCloseOrder = () => {
-    setOrderOpen(false);
-
-    if (orderReserved) {
-      navigate('/tienda-online?tab=available', { replace: true });
-      return;
-    }
-
-    setOrderProduct(null);
-  };
-
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
       <DetailHeader
         whatsappHref={whatsappHref}
         onShare={shareUrl ? handleShare : undefined}
         onBack={goBack}
+        onOpenCart={openCart}
+        cartUnits={cartUnits}
       />
 
       <main className="mx-auto w-full max-w-md px-4 pb-32 pt-3">
@@ -745,7 +825,10 @@ export default function StoreProductDetailPage() {
                   key={item.id}
                   product={item}
                   transferPercent={transferPercent}
-                  onBuy={handleBuy}
+                  cartQuantity={
+                    cartQtyByKey.get(storefrontGroupKey(item)) || 0
+                  }
+                  onAddToCart={(target) => handleAddToCart(target)}
                 />
               ))}
             </div>
@@ -801,7 +884,7 @@ export default function StoreProductDetailPage() {
           ) : (
             <button
               type="button"
-              onClick={() => handleBuy()}
+              onClick={() => handleAddToCart(product, { openAfter: true })}
               disabled={outOfStock}
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
@@ -811,8 +894,8 @@ export default function StoreProductDetailPage() {
                 </>
               ) : (
                 <>
-                  <TbShoppingBag size={18} aria-hidden="true" /> Enviar a mi
-                  casa
+                  <TbShoppingCart size={18} aria-hidden="true" /> Agregar al
+                  carrito
                 </>
               )}
             </button>
@@ -825,13 +908,18 @@ export default function StoreProductDetailPage() {
         bottom="calc(5.25rem + env(safe-area-inset-bottom))"
       />
 
-      <StoreOrderModal
-        open={orderOpen}
-        onClose={handleCloseOrder}
-        onCreated={() => setOrderReserved(true)}
-        product={orderProduct || product}
+      <CartModal
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onCheckout={handleCartCheckout}
         user={authUser}
-        deliveryTax={Number(data?.localDeliveryTax) || 0}
+      />
+
+      <CheckoutModal
+        open={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        user={authUser}
+        deliveryOptions={deliveryOptions}
       />
 
       <StoreReserveModal
