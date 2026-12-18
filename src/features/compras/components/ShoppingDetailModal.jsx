@@ -80,9 +80,16 @@ export default function ShoppingDetailModal({
   onToggleClosed,
   toggling = false,
   configuration = null,
+  productMode = false,
 }) {
-  const encargosQuery = useShoppingEncargos(shopping?.documentId, open);
-  const productsQuery = useShoppingProducts(shopping?.documentId, open);
+  const encargosQuery = useShoppingEncargos(
+    shopping?.documentId,
+    open && !productMode,
+  );
+  const productsQuery = useShoppingProducts(
+    shopping?.documentId,
+    open && productMode,
+  );
   const updateProductPrice = useUpdateProductPrice();
   const [productFormOpen, setProductFormOpen] = useState(false);
   const [priceEditId, setPriceEditId] = useState('');
@@ -118,11 +125,9 @@ export default function ShoppingDetailModal({
   const code = getShoppingCode(shopping);
   const encargosTotal = encargosQuery.data?.total ?? 0;
   const productsTotal = products.length;
-  const closeDisabled =
-    !isClosed &&
-    (encargosQuery.isLoading ||
-      productsQuery.isLoading ||
-      (encargosTotal === 0 && productsTotal === 0));
+  const closeDisabled = productMode
+    ? !isClosed && (productsQuery.isLoading || productsTotal === 0)
+    : !isClosed && (encargosQuery.isLoading || encargosTotal === 0);
 
   const startPriceEdit = (product) => {
     setPriceEditId(product.documentId || String(product.id));
@@ -189,7 +194,9 @@ export default function ShoppingDetailModal({
               disabled={closeDisabled}
               title={
                 closeDisabled
-                  ? 'Añade al menos un encargo o producto para cerrar la compra'
+                  ? productMode
+                    ? 'Añade al menos un producto para cerrar la compra'
+                    : 'Añade al menos un encargo para cerrar la compra'
                   : undefined
               }
             >
@@ -207,19 +214,21 @@ export default function ShoppingDetailModal({
             <Badge variant={isClosed ? 'neutral' : 'brand'}>
               {isClosed ? 'Cerrada' : 'Abierta'}
             </Badge>
-            <Badge variant={shoppingType === 'local' ? 'percent' : 'neutral'}>
-              {PURCHASE_TYPE_LABELS[shoppingType]}
-            </Badge>
-            {shoppingType === 'internet' ? (
+            {productMode ? (
+              <Badge variant={shoppingType === 'local' ? 'percent' : 'neutral'}>
+                {PURCHASE_TYPE_LABELS[shoppingType]}
+              </Badge>
+            ) : (
               <>
                 <Badge variant="neutral">
                   {SENT_BY_LABELS[shopping.sentBy] || shopping.sentBy || 'Sin envío'}
                 </Badge>
                 <Badge variant="neutral">Zelle {formatCup(shopping.usdPrice)}</Badge>
               </>
-            ) : null}
+            )}
           </div>
 
+          {productMode ? (
           <div>
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">
@@ -520,7 +529,9 @@ export default function ShoppingDetailModal({
               </>
             )}
           </div>
+          ) : null}
 
+          {!productMode ? (
           <div>
             <div className="flex items-center justify-between border-b border-line pb-2">
               <h3 className="text-sm font-semibold text-ink">Encargos</h3>
@@ -529,48 +540,36 @@ export default function ShoppingDetailModal({
               </span>
             </div>
 
-            {encargosTotal > 0 ? (
-              <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-3">
-                <Field
-                  label="Peso total"
-                  value={`${formatNumber(shopping.totalWeight)} lb`}
-                />
-                <Field label="Encargos" value={formatNumber(shopping.totalEncargos)} />
-                {shoppingType === 'internet' ? (
-                  <>
-                    <Field
-                      label="Gasto en compra"
-                      value={formatCup(shopping.buySpent)}
-                      tone="text-price"
-                    />
-                    <Field
-                      label="Gasto en envío"
-                      value={formatCup(shopping.shippingSpent)}
-                      tone="text-price"
-                    />
-                    <Field
-                      label="Precio de la libra"
-                      value={formatUsd(shopping.poundPrice)}
-                      tone="text-price"
-                    />
-                  </>
-                ) : null}
-                <Field
-                  label="Total gastado"
-                  value={formatCup(shopping.totalSpent)}
-                  tone="text-price"
-                />
-                {shoppingType === 'internet' ? (
-                  <Field
-                    label="Total gastado (USD)"
-                    value={formatUsd(shopping.totalSpentUSD)}
-                    tone="text-price"
-                  />
-                ) : null}
-                <Field label="Ganancia" value={formatCup(shopping.gain)} tone="text-gain" />
-                <Field label="Dinero entregado" value={formatCup(shopping.givenMoney)} />
-              </dl>
-            ) : null}
+            <dl className="mt-3 grid grid-cols-2 gap-3 rounded-xl border border-line bg-canvas/40 p-4 sm:grid-cols-3">
+              <Field
+                label="Peso total"
+                value={`${formatNumber(shopping.totalWeight)} lb`}
+              />
+              <Field label="Precio de la libra" value={formatUsd(shopping.poundPrice)} tone="text-price" />
+              <Field label="Encargos" value={formatNumber(shopping.totalEncargos)} />
+              <Field
+                label="Gasto en compra"
+                value={formatCup(shopping.buySpent)}
+                tone="text-price"
+              />
+              <Field
+                label="Gasto en envío"
+                value={formatCup(shopping.shippingSpent)}
+                tone="text-price"
+              />
+              <Field
+                label="Total gastado"
+                value={formatCup(shopping.totalSpent)}
+                tone="text-price"
+              />
+              <Field
+                label="Total gastado (USD)"
+                value={formatUsd(shopping.totalSpentUSD)}
+                tone="text-price"
+              />
+              <Field label="Ganancia" value={formatCup(shopping.gain)} tone="text-gain" />
+              <Field label="Dinero entregado" value={formatCup(shopping.givenMoney)} />
+            </dl>
 
             {encargosQuery.isLoading ? (
               <div className="space-y-2 pt-3">
@@ -640,17 +639,20 @@ export default function ShoppingDetailModal({
               </div>
             ) : null}
           </div>
+          ) : null}
         </div>
       </Modal>
 
-      <ProductFormModal
-        open={productFormOpen}
-        onClose={() => setProductFormOpen(false)}
-        product={null}
-        configuration={configuration}
-        initialShoppingId={shopping.documentId}
-        initialPurchaseType={shoppingType}
-      />
+      {productMode ? (
+        <ProductFormModal
+          open={productFormOpen}
+          onClose={() => setProductFormOpen(false)}
+          product={null}
+          configuration={configuration}
+          initialShoppingId={shopping.documentId}
+          initialPurchaseType={shoppingType}
+        />
+      ) : null}
     </>
   );
 }

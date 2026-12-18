@@ -1,5 +1,6 @@
 import {
   TbAdjustmentsHorizontal,
+  TbBasket,
   TbBuildingStore,
   TbCash,
   TbLayoutDashboard,
@@ -34,6 +35,7 @@ const BASE_NAV_GROUPS = [
       { to: '/encargos', label: 'Encargos', icon: TbPackage },
       { to: '/pedidos', label: 'Pedidos', icon: TbShoppingBag },
       { to: '/compras', label: 'Compras', icon: TbShoppingCart },
+      { to: '/mis-compras', label: 'Mis compras', icon: TbBasket },
       { to: '/caja', label: 'Caja', icon: TbCash },
     ],
   },

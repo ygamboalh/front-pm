@@ -26,10 +26,16 @@ export function toShoppingPayload(values) {
     shoppingCreatedAt: toDateTime(values.shoppingCreatedAt),
     sentBy: values.sentBy,
     purchaseType: normalizeShoppingType(values),
+    isProductPurchase: Boolean(values.isProductPurchase),
   };
 }
 
-export async function fetchShoppings({ page = 1, pageSize = 10, isClosed = '' } = {}) {
+export async function fetchShoppings({
+  page = 1,
+  pageSize = 10,
+  isClosed = '',
+  productPurchases = null,
+} = {}) {
   const params = {
     'pagination[page]': page,
     'pagination[pageSize]': pageSize,
@@ -38,6 +44,10 @@ export async function fetchShoppings({ page = 1, pageSize = 10, isClosed = '' } 
 
   if (isClosed === 'true' || isClosed === 'false') {
     params['filters[isClosed][$eq]'] = isClosed === 'true';
+  }
+
+  if (productPurchases === true || productPurchases === false) {
+    params['filters[isProductPurchase][$eq]'] = productPurchases;
   }
 
   const { data } = await strapiClient.get('/api/shoppings', { params });
@@ -52,6 +62,7 @@ export async function fetchOpenShopping() {
   const { data } = await strapiClient.get('/api/shoppings', {
     params: {
       'filters[isClosed][$eq]': false,
+      'filters[isProductPurchase][$eq]': false,
       'pagination[pageSize]': 1,
       sort: 'shoppingCreatedAt:desc',
     },
@@ -69,6 +80,7 @@ export async function fetchAllShoppingOptions() {
   do {
     const { data } = await strapiClient.get('/api/shoppings', {
       params: {
+        'filters[isProductPurchase][$eq]': true,
         'pagination[page]': page,
         'pagination[pageSize]': pageSize,
         sort: 'shoppingCreatedAt:desc',
@@ -261,6 +273,7 @@ export async function createShopping(values, configuration) {
     totalEncargos: 0,
     totalSpentUSD: 0,
     purchaseType: normalizeShoppingType(values),
+    isProductPurchase: Boolean(values.isProductPurchase),
   };
 
   const { data } = await strapiClient.post(
