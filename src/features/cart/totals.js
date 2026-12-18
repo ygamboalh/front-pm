@@ -144,7 +144,10 @@ export function computeCartTotals({
   const productsTotal = Math.max(0, subtotal - clientDiscountAmount);
   const discountTotal =
     localDiscount + productDiscount + clientDiscountAmount;
-  const shipping = Math.max(0, Number(deliveryTax) || 0);
+  const requiresShipping = items.some((item) => !item.freeShipping);
+  const shipping = requiresShipping
+    ? Math.max(0, Number(deliveryTax) || 0)
+    : 0;
 
   return {
     baseTotal,
@@ -156,6 +159,7 @@ export function computeCartTotals({
     clientDiscountAmount,
     discountTotal,
     productsTotal,
+    requiresShipping,
     deliveryTax: shipping,
     total: productsTotal + shipping,
     activeDiscountedOrder,

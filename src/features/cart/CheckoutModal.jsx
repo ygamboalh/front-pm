@@ -311,11 +311,15 @@ export default function CheckoutModal({
             options={deliveryOptions.map((option) => ({
               value: option.value,
               label:
-                option.amount > 0
+                totals.requiresShipping && option.amount > 0
                   ? `${option.label} · ${formatCup(option.amount)}`
                   : option.label,
             }))}
-            hint="El envío se cobra una sola vez por pedido."
+            hint={
+              items.length > 0 && !totals.requiresShipping
+                ? 'Mensajería gratis para todos los productos del pedido.'
+                : 'El envío se cobra una sola vez por pedido.'
+            }
           />
 
           <dl className="divide-y divide-store-line rounded-2xl border border-store-line bg-store-soft/50 px-3 text-xs">
@@ -336,8 +340,8 @@ export default function CheckoutModal({
             <div className="flex justify-between gap-3 py-2">
               <dt className="text-store-ink-muted">Envío</dt>
               <dd className="font-medium tabular-nums text-store-ink">
-                {selectedZone?.amount > 0
-                  ? formatCup(selectedZone.amount)
+                {totals.deliveryTax > 0
+                  ? formatCup(totals.deliveryTax)
                   : 'Gratis'}
               </dd>
             </div>

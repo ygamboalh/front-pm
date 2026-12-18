@@ -381,6 +381,15 @@ function HomeScreen({
                   <p className="line-clamp-1 text-[11px] font-medium text-store-ink">
                     {product.description}
                   </p>
+                  {product.freeShipping ? (
+                    <p className="mt-1 inline-flex w-fit items-center gap-1 rounded bg-emerald-50 px-1 py-0.5 text-[9px] font-bold leading-none text-store-gain ring-1 ring-inset ring-emerald-200">
+                      <TbTruckDelivery size={11} aria-hidden="true" /> Mensajería gratis
+                    </p>
+                  ) : (
+                    <p className="mt-1 inline-flex w-fit items-center gap-1 rounded bg-orange-100 px-1 py-0.5 text-[9px] font-bold leading-none text-orange-700 ring-1 ring-inset ring-orange-300">
+                      <TbTruckDelivery size={11} aria-hidden="true" /> Mensajería
+                    </p>
+                  )}
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
                     {pricing.hasDiscount || pricing.savings > 0 ? (
                       <span

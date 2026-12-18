@@ -18,6 +18,7 @@ function toCartLine(product, quantity, key, max) {
     price: Number(product.price) || 0,
     referencePrice: Number(product.outPrice) || 0,
     discountPercent: Number(product.discountPercent) || 0,
+    freeShipping: Boolean(product.freeShipping),
     quantity: Math.min(max, Math.max(1, quantity)),
     maxQuantity: max,
   };
@@ -62,6 +63,7 @@ export const useCartStore = create(
                       price: Number(product.price) || item.price,
                       referencePrice: Number(product.outPrice) || 0,
                       discountPercent: Number(product.discountPercent) || 0,
+                      freeShipping: Boolean(product.freeShipping),
                       maxQuantity: max,
                       quantity: nextQuantity,
                     }
@@ -159,6 +161,7 @@ export const useCartStore = create(
             price: Number(group.price) || item.price,
             referencePrice: Number(group.outPrice) || 0,
             discountPercent: Number(group.discountPercent) || 0,
+            freeShipping: Boolean(group.freeShipping),
             maxQuantity: max,
             quantity: Math.min(item.quantity, max),
           });

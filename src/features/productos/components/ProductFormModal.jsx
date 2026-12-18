@@ -120,6 +120,7 @@ export default function ProductFormModal({
   const shopSelect = watchedValues.shopSelect;
   const isLocal = watchedValues.purchaseOrigin === 'local';
   const isConjunto = isNonCalculatedCategory(watchedValues.category);
+  const freeShipping = Boolean(watchedValues.freeShipping);
   const received = Boolean(watchedValues.received);
   const inDiscount = Boolean(watchedValues.isInDiscount);
   const canMarkReceived = ['Comprado', 'Enviado'].includes(
@@ -811,6 +812,38 @@ export default function ProductFormModal({
                   </label>
                 </div>
               ) : null}
+
+              <div className="col-span-2 space-y-1.5">
+                <span className="block text-sm font-medium text-ink-soft">
+                  Mensajería
+                </span>
+                <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-line bg-surface-raised px-3 py-2">
+                  <span className="min-w-0">
+                    <span
+                      className={cn(
+                        'block text-xs font-semibold',
+                        freeShipping ? 'text-gain' : 'text-orange-700',
+                      )}
+                    >
+                      {freeShipping ? 'Mensajería gratis' : 'Con mensajería'}
+                    </span>
+                    <span className="block text-[10px] leading-tight text-ink-muted">
+                      {freeShipping
+                        ? 'El cliente no paga mensajería por este producto.'
+                        : 'Se cobra la mensajería normal según la zona de entrega.'}
+                    </span>
+                  </span>
+                  <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+                    <input
+                      type="checkbox"
+                      className="peer sr-only"
+                      {...register('freeShipping')}
+                    />
+                    <span className="h-5 w-9 rounded-full bg-surface-hover ring-1 ring-inset ring-line transition peer-checked:bg-gain/25 peer-checked:ring-gain/40" />
+                    <span className="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-ink-faint transition peer-checked:translate-x-4 peer-checked:bg-gain" />
+                  </span>
+                </label>
+              </div>
             </div>
 
             <div className="mt-2 grid grid-cols-3 gap-2">

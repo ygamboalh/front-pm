@@ -52,6 +52,7 @@ export function toProductPayload(values, imageIds, current) {
     gainReal: Math.round(Number(current?.gainReal) || 0),
     gainPercent: Math.round(Number(values.gainPercent) || 30),
     discountAplicable: Math.round(Number(values.discountAplicable) || 0),
+    freeShipping: Boolean(values.freeShipping),
     isInDiscount: current ? Boolean(values.isInDiscount) : false,
     productImage: imageIds,
     deliveredStatus: values.received

@@ -282,6 +282,13 @@ export default function ProductDetailModal({
                 value={formatDate(product.buyDate)}
               />
               <Field
+                label="Mensajería"
+                value={
+                  product.freeShipping ? 'Mensajería gratis' : 'Con mensajería'
+                }
+                tone={product.freeShipping ? 'text-gain' : 'text-orange-700'}
+              />
+              <Field
                 label="Precio de lista"
                 value={formatCup(product.sellPrice)}
                 tone="text-price"

@@ -757,21 +757,28 @@ export default function StoreProductDetailPage() {
                 <dt className="text-[11px] text-store-ink-muted">
                   Costo de la mensajería
                 </dt>
-                <dd className="mt-1.5 grid grid-cols-3 gap-1.5">
-                  {deliveryPrices.map(({ label, value }) => (
-                    <div
-                      key={label}
-                      className="rounded-lg bg-store-soft px-2 py-1.5"
-                    >
-                      <p className="text-[9px] font-medium uppercase leading-tight tracking-wide text-store-ink-faint">
-                        {label}
-                      </p>
-                      <p className="mt-0.5 text-xs font-semibold tabular-nums text-store-ink">
-                        {value > 0 ? formatCup(value) : '—'}
-                      </p>
-                    </div>
-                  ))}
-                </dd>
+                {product.freeShipping ? (
+                  <dd className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-store-gain ring-1 ring-inset ring-emerald-200">
+                    <TbTruckDelivery size={16} aria-hidden="true" />
+                    Mensajería gratis
+                  </dd>
+                ) : (
+                  <dd className="mt-1.5 grid grid-cols-3 gap-1.5">
+                    {deliveryPrices.map(({ label, value }) => (
+                      <div
+                        key={label}
+                        className="rounded-lg bg-store-soft px-2 py-1.5"
+                      >
+                        <p className="text-[9px] font-medium uppercase leading-tight tracking-wide text-store-ink-faint">
+                          {label}
+                        </p>
+                        <p className="mt-0.5 text-xs font-semibold tabular-nums text-store-ink">
+                          {value > 0 ? formatCup(value) : '—'}
+                        </p>
+                      </div>
+                    ))}
+                  </dd>
+                )}
               </div>
             </dl>
           </SectionCard>

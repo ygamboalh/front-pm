@@ -61,6 +61,7 @@ export const productSchema = z
       .refine((value) => DISCOUNT_OPTIONS.includes(value), {
         message: 'Selecciona un descuento válido',
       }),
+    freeShipping: z.boolean().optional(),
     isInDiscount: z.boolean().optional(),
     received: z.boolean().optional(),
     arrivedAt: z.string().optional(),
@@ -193,6 +194,7 @@ export function getProductDefaults(product, configuration) {
       discountAplicable: DISCOUNT_OPTIONS.includes(Number(product.discountAplicable))
         ? Number(product.discountAplicable)
         : 0,
+      freeShipping: Boolean(product.freeShipping),
       isInDiscount: Boolean(product.isInDiscount),
       received: false,
       arrivedAt:
@@ -230,6 +232,7 @@ export function getProductDefaults(product, configuration) {
     outPrice: 0,
     gainPercent: 30,
     discountAplicable: 0,
+    freeShipping: false,
     isInDiscount: false,
     received: false,
     arrivedAt: '',

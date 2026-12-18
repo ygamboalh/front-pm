@@ -137,9 +137,14 @@ export default function StoreProductCard({
           </span>
         ) : null}
 
-        {coming ? null : (
-          <p className="inline-flex items-center gap-1 text-[10px] font-medium leading-tight text-store-gain">
-            <TbTruckDelivery size={15} aria-hidden="true" />
+        {product.freeShipping ? (
+          <p className="inline-flex w-fit items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-store-gain ring-1 ring-inset ring-emerald-200">
+            <TbTruckDelivery size={14} aria-hidden="true" />
+            Mensajería gratis
+          </p>
+        ) : (
+          <p className="inline-flex w-fit items-center gap-1 rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold leading-tight text-orange-700 ring-1 ring-inset ring-orange-300">
+            <TbTruckDelivery size={14} aria-hidden="true" />
             Mensajería
           </p>
         )}

@@ -145,6 +145,7 @@ export function storefrontGroupKey(product) {
     Number(product.outPrice) || 0,
     Number(product.discountPercent) || 0,
     product.inDiscount ? 1 : 0,
+    product.freeShipping ? 1 : 0,
   ].join('|');
 }
 
