@@ -530,20 +530,21 @@ export default function ProductFormModal({
                 error={errors.productLink?.message}
                 {...register('productLink')}
               />
-              <Input
-                label="Video de YouTube"
-                placeholder="https://www.youtube.com/watch?v=..."
-                error={errors.videoUrl?.message}
-                {...register('videoUrl')}
-              />
-
-              <div className="col-span-2 sm:col-span-3">
+              <div className="col-span-2 grid gap-2.5 sm:col-span-3 sm:grid-cols-3">
                 <Input
-                  label="Descripción"
-                  placeholder="Ej. Tenis deportivos talla 42"
-                  error={errors.productDescription?.message}
-                  {...register('productDescription')}
+                  label="Video de YouTube"
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  error={errors.videoUrl?.message}
+                  {...register('videoUrl')}
                 />
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Descripción"
+                    placeholder="Ej. Tenis deportivos talla 42"
+                    error={errors.productDescription?.message}
+                    {...register('productDescription')}
+                  />
+                </div>
               </div>
               <div className="col-span-2 sm:col-span-3">
                 <Input
