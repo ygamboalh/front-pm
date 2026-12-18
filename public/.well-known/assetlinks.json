@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.primeramano.tienda",
+      "sha256_cert_fingerprints": [
+        "FF:CD:2A:D8:40:D3:D1:AD:D1:BC:EC:5B:10:F3:5C:CA:23:91:81:AB:BA:A7:A0:50:F2:43:18:F6:72:C4:7E:37"
+      ]
+    }
+  }
+]
