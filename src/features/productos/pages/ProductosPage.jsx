@@ -73,6 +73,7 @@ import ProductDetailModal from '../components/ProductDetailModal';
 import ProductVendorModal from '../components/ProductVendorModal';
 import StoreVideoModal from '@/features/tienda-online/components/StoreVideoModal';
 import { getYouTubeId } from '@/features/tienda-online/api';
+import { getShoppingCode } from '@/features/compras/api';
 
 const PAGE_SIZE = 10;
 const percentFormatter = new Intl.NumberFormat('es-ES', {
@@ -113,7 +114,7 @@ const MODES = {
     stockFilter: true,
     soldColumns: false,
     purchaseColumns: false,
-    columnCount: 11,
+    columnCount: 12,
     sort: 'productCreatedAt:desc',
     wideTable: true,
   },
@@ -135,7 +136,7 @@ const MODES = {
     stockFilter: false,
     soldColumns: false,
     purchaseColumns: true,
-    columnCount: 11,
+    columnCount: 12,
     sort: 'buyDate:asc',
     wideTable: true,
   },
@@ -155,7 +156,7 @@ const MODES = {
     stockFilter: false,
     soldColumns: true,
     purchaseColumns: false,
-    columnCount: 7,
+    columnCount: 8,
     sort: 'productCreatedAt:desc',
     wideTable: false,
   },
@@ -762,6 +763,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
             <TableHead>
               <TableRow>
                 <TableHeaderCell>Producto</TableHeaderCell>
+                <TableHeaderCell>Compra</TableHeaderCell>
                 {config.soldColumns ? (
                   <>
                     <TableHeaderCell>Estado</TableHeaderCell>
@@ -772,7 +774,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                   </>
                 ) : config.purchaseColumns ? (
                   <>
-                    <TableHeaderCell title="Fecha de compra">Compra</TableHeaderCell>
+                    <TableHeaderCell title="Fecha de compra">Fecha compra</TableHeaderCell>
                     <TableHeaderCell align="right">Días</TableHeaderCell>
                     <TableHeaderCell align="right" title="Precio de tienda">
                       P. tienda
@@ -854,6 +856,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                     const inStock = isInStock(product);
                     const gain = Number(product.gainPlanned) || 0;
                     const rowPrice = Number(product.sellPrice) || 0;
+                    const isLocal = product.purchaseOrigin === 'local';
                     const currentCost =
                       currentUsdPrice > 0
                         ? computeProductCosts(product, currentUsdPrice).totalCost
@@ -1018,12 +1021,23 @@ export default function ProductosPage({ mode = 'tienda' }) {
                                 />
                                 <span className="truncate">
                                   {product.category || 'Sin categoría'} ·{' '}
-                                  {product.shopName || 'Sin tienda'}
+                                  {isLocal
+                                    ? 'Compra local'
+                                    : product.shopName || 'Sin tienda'}
                                   {product.condition ? ` · ${product.condition}` : ''}
                                 </span>
                               </p>
                             </div>
                           </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {product.shopping ? (
+                            <span className="font-medium text-ink-soft">
+                              {getShoppingCode(product.shopping)}
+                            </span>
+                          ) : (
+                            <span className="text-ink-faint">Sin compra</span>
+                          )}
                         </TableCell>
                         {config.soldColumns ? (
                           <>
@@ -1090,9 +1104,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
                             </TableCell>
                             <TableCell
                               align="right"
-                              className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                              className={cn(
+                                'whitespace-nowrap font-semibold tabular-nums',
+                                isLocal ? 'text-ink-faint' : '!text-price',
+                              )}
                             >
-                              {formatUsd(product.shopPrice)}
+                              {isLocal ? '—' : formatUsd(product.shopPrice)}
                             </TableCell>
                             <TableCell
                               align="right"
@@ -1102,9 +1119,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
                             </TableCell>
                             <TableCell
                               align="right"
-                              className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                              className={cn(
+                                'whitespace-nowrap font-semibold tabular-nums',
+                                isLocal ? 'text-ink-faint' : '!text-price',
+                              )}
                             >
-                              {formatCup(product.usdPrice)}
+                              {isLocal ? '—' : formatCup(product.usdPrice)}
                             </TableCell>
                             <TableCell
                               align="right"
@@ -1135,10 +1155,12 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               align="right"
                               className="whitespace-nowrap text-xs tabular-nums text-ink-muted"
                             >
-                              {formatNumber(product.weight)} lb
+                              {isLocal ? '—' : `${formatNumber(product.weight)} lb`}
                             </TableCell>
                             <TableCell className="whitespace-nowrap text-xs text-ink-muted">
-                              {SENT_BY_LABELS[product.sentBy] || product.sentBy || '—'}
+                              {isLocal
+                                ? 'Local'
+                                : SENT_BY_LABELS[product.sentBy] || product.sentBy || '—'}
                             </TableCell>
                           </>
                         ) : (
@@ -1271,7 +1293,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
                               align="right"
                               className="whitespace-nowrap text-xs tabular-nums text-ink-muted"
                             >
-                              {formatNumber(product.weight)} lb
+                              {isLocal ? '—' : `${formatNumber(product.weight)} lb`}
                             </TableCell>
                           </>
                         )}

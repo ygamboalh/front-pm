@@ -15,6 +15,7 @@ import {
   returnProductFromVendor,
   returnProductToStore,
   saveProduct,
+  updateProductPrice,
 } from './api';
 
 function useInvalidateProducts() {
@@ -23,6 +24,7 @@ function useInvalidateProducts() {
   return () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
+    queryClient.invalidateQueries({ queryKey: queryKeys.shoppings.all });
   };
 }
 
@@ -83,6 +85,15 @@ export function useSaveProduct() {
   return useMutation({
     mutationFn: saveProduct,
     onSettled: invalidate,
+  });
+}
+
+export function useUpdateProductPrice() {
+  const invalidate = useInvalidateProducts();
+
+  return useMutation({
+    mutationFn: updateProductPrice,
+    onSuccess: invalidate,
   });
 }
 

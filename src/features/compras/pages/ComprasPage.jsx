@@ -33,11 +33,13 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatDate, formatCup, formatNumber } from '@/shared/lib/formatters';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { useConfiguration } from '@/features/configuracion/hooks';
-import { getShoppingCode } from '../api';
+import { PURCHASE_TYPE_LABELS } from '@/shared/lib/constants';
+import { getShoppingCode, normalizeShoppingType } from '../api';
 import {
   useDeleteShopping,
   useOpenShopping,
   useShoppingEncargoCounts,
+  useShoppingProductStats,
   useShoppings,
   useToggleShoppingClosed,
 } from '../hooks';
@@ -47,7 +49,7 @@ import ShoppingCloseModal from '../components/ShoppingCloseModal';
 import EncargoFormModal from '@/features/encargos/components/EncargoFormModal';
 
 const PAGE_SIZE = 10;
-const COLUMNS = 9;
+const COLUMNS = 13;
 const STATUS_OPTIONS = [
   { value: '', label: 'Todas las compras' },
   { value: 'false', label: 'Abiertas' },
@@ -106,13 +108,23 @@ export default function ComprasPage() {
   const items = useMemo(() => shoppingsQuery.data?.items ?? [], [shoppingsQuery.data]);
   const meta = shoppingsQuery.data?.meta ?? { page: 1, pageCount: 1, total: 0 };
   const shoppingIds = useMemo(() => items.map((shopping) => Number(shopping.id)), [items]);
+  const shoppingDocumentIds = useMemo(
+    () => items.map((shopping) => shopping.documentId).filter(Boolean),
+    [items],
+  );
   const encargoCountsQuery = useShoppingEncargoCounts(shoppingIds);
   const encargoCounts = encargoCountsQuery.data ?? {};
+  const productStatsQuery = useShoppingProductStats(shoppingDocumentIds);
+  const productStats = productStatsQuery.data ?? {};
 
   const canToggleShopping = (shopping) => {
     if (shopping.isClosed) return true;
-    if (encargoCountsQuery.isLoading) return false;
-    return (encargoCounts[String(shopping.id)] ?? 0) > 0;
+    if (encargoCountsQuery.isLoading || productStatsQuery.isLoading) return false;
+    const key = shopping.documentId;
+    const total =
+      (encargoCounts[String(shopping.id)] ?? 0) +
+      (productStats[key]?.count ?? 0);
+    return total > 0;
   };
 
   useEffect(() => {
@@ -283,11 +295,25 @@ export default function ComprasPage() {
               <TableRow>
                 <TableHeaderCell>Compra</TableHeaderCell>
                 <TableHeaderCell>Fecha</TableHeaderCell>
+                <TableHeaderCell>Tipo</TableHeaderCell>
                 <TableHeaderCell align="right">Peso</TableHeaderCell>
-                <TableHeaderCell align="right">Compra</TableHeaderCell>
-                <TableHeaderCell align="right">Envío</TableHeaderCell>
-                <TableHeaderCell align="right">Ganancia</TableHeaderCell>
+                <TableHeaderCell align="right" title="Gastos de los encargos">
+                  Costo enc.
+                </TableHeaderCell>
+                <TableHeaderCell align="right" title="Envío de los encargos">
+                  Envío enc.
+                </TableHeaderCell>
+                <TableHeaderCell align="right" title="Ganancia de los encargos">
+                  Ganancia enc.
+                </TableHeaderCell>
                 <TableHeaderCell align="right">Encargos</TableHeaderCell>
+                <TableHeaderCell align="right">Productos</TableHeaderCell>
+                <TableHeaderCell align="right" title="Costo total de los productos de esta compra">
+                  Invertido
+                </TableHeaderCell>
+                <TableHeaderCell align="right" title="Vendido de los productos de esta compra">
+                  Recuperado
+                </TableHeaderCell>
                 <TableHeaderCell>Estado</TableHeaderCell>
                 <TableHeaderCell align="right">Acciones</TableHeaderCell>
               </TableRow>
@@ -305,7 +331,7 @@ export default function ComprasPage() {
                     description={
                       status
                         ? 'Cambia el filtro para ver otras compras.'
-                        : 'Abre una compra para agrupar los encargos de un mismo pedido.'
+                        : 'Abre una compra para agrupar productos y encargos de un mismo pedido.'
                     }
                   >
                     {!status ? (
@@ -323,8 +349,21 @@ export default function ComprasPage() {
                       <TableCell className="whitespace-nowrap text-ink-muted">
                         {formatDate(shopping.shoppingCreatedAt)}
                       </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            normalizeShoppingType(shopping) === 'local'
+                              ? 'percent'
+                              : 'neutral'
+                          }
+                        >
+                          {PURCHASE_TYPE_LABELS[normalizeShoppingType(shopping)]}
+                        </Badge>
+                      </TableCell>
                       <TableCell align="right">
-                        {formatNumber(shopping.totalWeight)} lb
+                        {normalizeShoppingType(shopping) === 'local'
+                          ? '—'
+                          : `${formatNumber(shopping.totalWeight)} lb`}
                       </TableCell>
                       <TableCell align="right" className="font-semibold tabular-nums !text-price">
                         {formatCup(shopping.buySpent)}
@@ -341,6 +380,29 @@ export default function ComprasPage() {
                             shopping.totalEncargos ??
                             0,
                         )}
+                      </TableCell>
+                      <TableCell align="right">
+                        {formatNumber(
+                          productStats[shopping.documentId]?.count ?? 0,
+                        )}
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        {formatCup(productStats[shopping.documentId]?.totalCost ?? 0)}
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <span className="font-semibold !text-gain">
+                          {formatCup(productStats[shopping.documentId]?.recovered ?? 0)}
+                        </span>
+                        {Number(productStats[shopping.documentId]?.totalCost) > 0 ? (
+                          <p className="text-[10px] font-medium text-percent">
+                            {Math.round(
+                              ((Number(productStats[shopping.documentId]?.recovered) || 0) /
+                                Number(productStats[shopping.documentId]?.totalCost)) *
+                                100,
+                            )}
+                            %
+                          </p>
+                        ) : null}
                       </TableCell>
                       <TableCell>
                         <Badge variant={shopping.isClosed ? 'neutral' : 'brand'}>
@@ -371,7 +433,7 @@ export default function ComprasPage() {
                             disabled={!canToggleShopping(shopping)}
                             title={
                               !canToggleShopping(shopping)
-                                ? 'Añade al menos un encargo para cerrar la compra'
+                                ? 'Añade al menos un encargo o producto para cerrar la compra'
                                 : undefined
                             }
                           >
@@ -420,6 +482,7 @@ export default function ComprasPage() {
       <ShoppingDetailModal
         open={detailModal.isOpen}
         shopping={selected}
+        configuration={configurationQuery.data}
         onClose={detailModal.close}
         onEdit={() => selected && openEdit(selected)}
         onDelete={() => selected && requestDelete(selected)}

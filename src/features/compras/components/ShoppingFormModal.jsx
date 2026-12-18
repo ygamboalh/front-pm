@@ -9,7 +9,11 @@ import Input from '@/shared/components/ui/Input';
 import Select from '@/shared/components/ui/Select';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatUsd } from '@/shared/lib/formatters';
-import { SENT_BY_LABELS, SENT_BY_OPTIONS } from '@/shared/lib/constants';
+import {
+  PURCHASE_TYPE_OPTIONS,
+  SENT_BY_LABELS,
+  SENT_BY_OPTIONS,
+} from '@/shared/lib/constants';
 import { getShoppingCode } from '../api';
 import { getShoppingDefaults, shoppingSchema } from '../schema';
 import { useSaveShopping } from '../hooks';
@@ -28,11 +32,14 @@ export default function ShoppingFormModal({ open, onClose, shopping, configurati
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(shoppingSchema),
     defaultValues: getShoppingDefaults(shopping),
   });
+
+  const purchaseType = watch('purchaseType');
 
   useEffect(() => {
     if (open) {
@@ -89,6 +96,12 @@ export default function ShoppingFormModal({ open, onClose, shopping, configurati
           {...register('shoppingCreatedAt')}
         />
         <Select
+          label="Tipo de compra"
+          options={PURCHASE_TYPE_OPTIONS}
+          error={errors.purchaseType?.message}
+          {...register('purchaseType')}
+        />
+        <Select
           label="Enviado por"
           options={SENT_OPTIONS}
           error={errors.sentBy?.message}
@@ -96,29 +109,39 @@ export default function ShoppingFormModal({ open, onClose, shopping, configurati
         />
 
         <div className="rounded-lg border border-line bg-canvas/40 px-4 py-3">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-            <TbInfoCircle size={20} aria-hidden="true" />
-            Precios desde Configuración
-          </p>
-          {hasPrices ? (
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <div>
-                <p className="text-[11px] text-ink-muted">Precio del Zelle</p>
-                <p className="text-sm font-semibold tabular-nums text-price">
-                  {formatCup(configuration?.usdPrice ?? 0)}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] text-ink-muted">Precio de la libra</p>
-                <p className="text-sm font-semibold tabular-nums text-price">
-                  {formatUsd(configuration?.poundPrice ?? 0)}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <p className="mt-1 text-xs text-price">
-              No hay precios configurados. Revísalos en Configuración antes de cerrar la compra.
+          {purchaseType === 'local' ? (
+            <p className="text-xs text-ink-muted">
+              Compra local: cada producto lleva solo su costo individual, sin
+              Zelle, libra ni el 12 %.
             </p>
+          ) : (
+            <>
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                <TbInfoCircle size={20} aria-hidden="true" />
+                Precios desde Configuración
+              </p>
+              {hasPrices ? (
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-[11px] text-ink-muted">Precio del Zelle</p>
+                    <p className="text-sm font-semibold tabular-nums text-price">
+                      {formatCup(configuration?.usdPrice ?? 0)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-ink-muted">Precio de la libra</p>
+                    <p className="text-sm font-semibold tabular-nums text-price">
+                      {formatUsd(configuration?.poundPrice ?? 0)}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-price">
+                  No hay precios configurados. Revísalos en Configuración antes de
+                  cerrar la compra.
+                </p>
+              )}
+            </>
           )}
         </div>
       </form>

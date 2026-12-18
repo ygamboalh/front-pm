@@ -117,7 +117,11 @@ export default function ShoppingCloseModal({ open, shopping, onClose }) {
       open={open}
       onClose={closeShopping.isPending ? undefined : onClose}
       title="Cerrar compra"
-      description={`Compra ${getShoppingCode(shopping)} · los totales se calculan con sus encargos`}
+      description={
+        (encargos ?? []).length === 0
+          ? `Compra ${getShoppingCode(shopping)} · sin encargos; el resultado de productos queda en el detalle`
+          : `Compra ${getShoppingCode(shopping)} · los totales se calculan con sus encargos`
+      }
       size="md"
       closeOnBackdrop={!closeShopping.isPending}
       footer={
@@ -179,7 +183,8 @@ export default function ShoppingCloseModal({ open, shopping, onClose }) {
 
           {totals.totalEncargos === 0 ? (
             <p className="text-xs text-price">
-              Esta compra no tiene encargos; los totales se cerrarán en cero.
+              Esta compra no tiene encargos. Puedes cerrarla; el resultado de sus
+              productos se calcula automáticamente en el detalle.
             </p>
           ) : null}
 

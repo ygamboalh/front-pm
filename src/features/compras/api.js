@@ -1,4 +1,5 @@
 import { strapiClient } from '@/shared/api/strapiClient';
+import { summarizeShoppingProducts } from './summary';
 
 function toDateTime(value) {
   if (!value) return null;
@@ -16,10 +17,15 @@ export function getShoppingCode(shopping) {
   return shopping?.id ? `CMP-${shopping.id}` : 'CMP';
 }
 
+export function normalizeShoppingType(shopping) {
+  return shopping?.purchaseType === 'local' ? 'local' : 'internet';
+}
+
 export function toShoppingPayload(values) {
   return {
     shoppingCreatedAt: toDateTime(values.shoppingCreatedAt),
     sentBy: values.sentBy,
+    purchaseType: normalizeShoppingType(values),
   };
 }
 
@@ -52,6 +58,112 @@ export async function fetchOpenShopping() {
   });
 
   return data.data?.[0] ?? null;
+}
+
+export async function fetchAllShoppingOptions() {
+  const pageSize = 100;
+  let page = 1;
+  let pageCount = 1;
+  const items = [];
+
+  do {
+    const { data } = await strapiClient.get('/api/shoppings', {
+      params: {
+        'pagination[page]': page,
+        'pagination[pageSize]': pageSize,
+        sort: 'shoppingCreatedAt:desc',
+      },
+    });
+
+    items.push(...(data.data ?? []));
+    pageCount = data.meta?.pagination?.pageCount ?? 1;
+    page += 1;
+  } while (page <= pageCount);
+
+  return items;
+}
+
+export async function fetchShoppingProducts(shoppingDocumentId) {
+  if (!shoppingDocumentId) return [];
+
+  const pageSize = 100;
+  let page = 1;
+  let pageCount = 1;
+  const items = [];
+
+  do {
+    const { data } = await strapiClient.get('/api/products', {
+      params: {
+        'filters[shopping][documentId][$eq]': shoppingDocumentId,
+        'populate[0]': 'productImage',
+        'populate[1]': 'shopping',
+        'pagination[page]': page,
+        'pagination[pageSize]': pageSize,
+        sort: 'buyDate:asc',
+      },
+    });
+
+    items.push(...(data.data ?? []));
+    pageCount = data.meta?.pagination?.pageCount ?? 1;
+    page += 1;
+  } while (page <= pageCount);
+
+  return items;
+}
+
+export async function fetchShoppingProductStats(shoppingDocumentIds) {
+  const ids = [...new Set((shoppingDocumentIds ?? []).filter(Boolean))];
+  const stats = Object.fromEntries(
+    ids.map((id) => [
+      String(id),
+      { count: 0, totalCost: 0, recovered: 0, soldCount: 0 },
+    ]),
+  );
+
+  if (ids.length === 0) return stats;
+
+  const grouped = new Map(ids.map((id) => [String(id), []]));
+  const pageSize = 100;
+  let page = 1;
+  let pageCount = 1;
+
+  do {
+    const params = {
+      'fields[0]': 'deliveredStatus',
+      'fields[1]': 'totalCost',
+      'fields[2]': 'sellPrice',
+      'fields[3]': 'soldPrice',
+      'populate[0]': 'shopping',
+      'pagination[page]': page,
+      'pagination[pageSize]': pageSize,
+    };
+
+    ids.forEach((id, index) => {
+      params[`filters[shopping][documentId][$in][${index}]`] = id;
+    });
+
+    const { data } = await strapiClient.get('/api/products', { params });
+
+    for (const row of data.data ?? []) {
+      const key = String(row.shopping?.documentId || '');
+      if (grouped.has(key)) grouped.get(key).push(row);
+    }
+
+    pageCount = data.meta?.pagination?.pageCount ?? 1;
+    page += 1;
+  } while (page <= pageCount);
+
+  for (const [id, products] of grouped.entries()) {
+    const summary = summarizeShoppingProducts(products);
+    stats[id] = {
+      count: summary.count,
+      totalCost: summary.totalCost,
+      recovered: summary.recovered,
+      soldCount: summary.soldCount,
+    };
+  }
+
+  return stats;
 }
 
 export async function fetchShoppingEncargos(shoppingDocumentId) {
@@ -148,6 +260,7 @@ export async function createShopping(values, configuration) {
     givenMoney: 0,
     totalEncargos: 0,
     totalSpentUSD: 0,
+    purchaseType: normalizeShoppingType(values),
   };
 
   const { data } = await strapiClient.post(

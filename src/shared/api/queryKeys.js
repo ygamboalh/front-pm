@@ -27,6 +27,10 @@ export const queryKeys = {
     encargosAll: (shoppingId) => ['shoppings', 'encargos-all', shoppingId],
     encargoCounts: (ids) => ['shoppings', 'encargo-counts', ids],
     encargoCountsRoot: ['shoppings', 'encargo-counts'],
+    options: ['shoppings', 'options'],
+    products: (shoppingId) => ['shoppings', 'products', shoppingId],
+    productStats: (ids) => ['shoppings', 'product-stats', ids],
+    productStatsRoot: ['shoppings', 'product-stats'],
   },
   orders: {
     all: ['orders'],

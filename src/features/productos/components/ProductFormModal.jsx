@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TbChevronDown, TbFolder, TbPhoto, TbUpload, TbX } from 'react-icons/tb';
@@ -12,7 +12,15 @@ import { resolveMediaThumbnail } from '@/shared/api/media';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
-import { SENT_BY_LABELS, SENT_BY_OPTIONS, SHOP_OPTIONS } from '@/shared/lib/constants';
+import {
+  PURCHASE_TYPE_LABELS,
+  SENT_BY_LABELS,
+  SENT_BY_OPTIONS,
+  SHOP_OPTIONS,
+  isNonCalculatedCategory,
+} from '@/shared/lib/constants';
+import { getShoppingCode } from '@/features/compras/api';
+import { useAllShoppingOptions } from '@/features/compras/hooks';
 import {
   GAIN_PERCENT_OPTIONS,
   DISCOUNT_OPTIONS,
@@ -38,6 +46,10 @@ const DISCOUNT_SELECT_OPTIONS = DISCOUNT_OPTIONS.map((value) => ({
   label: `${value}%`,
 }));
 const CONDITION_SELECT_OPTIONS = toSelectOptions(PRODUCT_CONDITION_OPTIONS);
+const ORIGIN_OPTIONS = [
+  { value: 'internet', label: 'Internet' },
+  { value: 'local', label: 'Local' },
+];
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MAX_IMAGES = 3;
@@ -62,11 +74,20 @@ export default function ProductFormModal({
   position = 0,
   total = 0,
   slideDirection = 'next',
+  initialShoppingId = '',
+  initialPurchaseType = '',
 }) {
   const isEditing = Boolean(product);
   const formId = useId();
   const saveProduct = useSaveProduct();
   const typesQuery = useProductTypes();
+  const shoppingsQuery = useAllShoppingOptions(open);
+  const shoppings = useMemo(
+    () => shoppingsQuery.data ?? [],
+    [shoppingsQuery.data],
+  );
+  const defaultShoppingAppliedRef = useRef(false);
+  const shoppingValueAppliedRef = useRef(false);
   const baseCategories = typesQuery.data?.length
     ? typesQuery.data
     : PRODUCT_CATEGORY_OPTIONS;
@@ -97,6 +118,8 @@ export default function ProductFormModal({
 
   const watchedValues = watch();
   const shopSelect = watchedValues.shopSelect;
+  const isLocal = watchedValues.purchaseOrigin === 'local';
+  const isConjunto = isNonCalculatedCategory(watchedValues.category);
   const received = Boolean(watchedValues.received);
   const inDiscount = Boolean(watchedValues.isInDiscount);
   const canMarkReceived = ['Comprado', 'Enviado'].includes(
@@ -113,7 +136,18 @@ export default function ProductFormModal({
 
   useEffect(() => {
     if (open) {
-      reset(getProductDefaults(product, configuration));
+      const defaults = getProductDefaults(product, configuration);
+      if (!product) {
+        if (initialShoppingId) {
+          defaults.shoppingDocumentId = initialShoppingId;
+        }
+        if (initialPurchaseType === 'local' || initialPurchaseType === 'internet') {
+          defaults.purchaseOrigin = initialPurchaseType;
+        }
+      }
+      reset(defaults);
+      defaultShoppingAppliedRef.current = false;
+      shoppingValueAppliedRef.current = false;
       const images = Array.isArray(product?.productImage)
         ? product.productImage
         : product?.productImage
@@ -124,7 +158,88 @@ export default function ProductFormModal({
       setImageError('');
       setPickerOpen(false);
     }
-  }, [open, product, configuration, reset]);
+  }, [
+    open,
+    product,
+    configuration,
+    initialShoppingId,
+    initialPurchaseType,
+    reset,
+  ]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      shoppingValueAppliedRef.current ||
+      !shoppingsQuery.isSuccess
+    ) {
+      return;
+    }
+
+    shoppingValueAppliedRef.current = true;
+    const intended = product
+      ? product.shopping?.documentId || ''
+      : initialShoppingId || getValues('shoppingDocumentId');
+
+    if (!intended) return;
+    if (!shoppings.some((item) => item.documentId === intended)) return;
+
+    setValue('shoppingDocumentId', intended, { shouldDirty: false });
+  }, [
+    open,
+    product,
+    initialShoppingId,
+    shoppingsQuery.isSuccess,
+    shoppings,
+    getValues,
+    setValue,
+  ]);
+
+  useEffect(() => {
+    if (!open || product || initialShoppingId) return;
+    if (!shoppingsQuery.isSuccess || defaultShoppingAppliedRef.current) return;
+
+    defaultShoppingAppliedRef.current = true;
+    if (getValues('shoppingDocumentId')) return;
+    if (isNonCalculatedCategory(getValues('category'))) return;
+
+    const latest = shoppings[0];
+    if (!latest) return;
+
+    setValue('shoppingDocumentId', latest.documentId, { shouldDirty: false });
+    if (latest.purchaseType === 'local') {
+      setValue('purchaseOrigin', 'local', { shouldDirty: false });
+    }
+  }, [
+    open,
+    product,
+    initialShoppingId,
+    shoppingsQuery.isSuccess,
+    shoppings,
+    getValues,
+    setValue,
+  ]);
+
+  useEffect(() => {
+    if (!open || !isConjunto) return;
+    if (getValues('shoppingDocumentId')) {
+      setValue('shoppingDocumentId', '', { shouldDirty: true });
+    }
+  }, [open, isConjunto, getValues, setValue]);
+
+  const shoppingSelectOptions = isConjunto
+    ? [{ value: '', label: 'No aplica (Conjunto)' }]
+    : [
+        { value: '', label: 'Sin compra' },
+        ...shoppings.map((shopping) => ({
+          value: shopping.documentId,
+          label: `${getShoppingCode(shopping)} · ${
+            PURCHASE_TYPE_LABELS[
+              shopping.purchaseType === 'local' ? 'local' : 'internet'
+            ]
+          }`,
+        })),
+      ];
 
   useEffect(() => {
     const urls = newFiles.map((file) => URL.createObjectURL(file));
@@ -306,33 +421,76 @@ export default function ProductFormModal({
                 error={errors.category?.message}
                 {...register('category')}
               />
-              <div className="space-y-2">
-                <Select
-                  label="Tienda"
-                  options={SHOP_SELECT_OPTIONS}
-                  error={errors.shopSelect?.message}
-                  {...register('shopSelect')}
-                />
-                {shopSelect === 'Otra' ? (
-                  <Input
-                    aria-label="Nombre de la tienda"
-                    placeholder="Nombre de la tienda"
-                    error={errors.customShopName?.message}
-                    {...register('customShopName')}
+              {!isLocal ? (
+                <div className="space-y-2">
+                  <Select
+                    label="Tienda"
+                    options={SHOP_SELECT_OPTIONS}
+                    error={errors.shopSelect?.message}
+                    {...register('shopSelect')}
                   />
-                ) : null}
-              </div>
-              <Select
-                label="Enviado por"
-                options={SENT_OPTIONS}
-                error={errors.sentBy?.message}
-                {...register('sentBy')}
-              />
+                  {shopSelect === 'Otra' ? (
+                    <Input
+                      aria-label="Nombre de la tienda"
+                      placeholder="Nombre de la tienda"
+                      error={errors.customShopName?.message}
+                      {...register('customShopName')}
+                    />
+                  ) : null}
+                </div>
+              ) : (
+                <>
+                  <input type="hidden" {...register('shopSelect')} />
+                  <input type="hidden" {...register('customShopName')} />
+                </>
+              )}
+              {!isLocal ? (
+                <Select
+                  label="Enviado por"
+                  options={SENT_OPTIONS}
+                  error={errors.sentBy?.message}
+                  {...register('sentBy')}
+                />
+              ) : (
+                <input type="hidden" {...register('sentBy')} />
+              )}
               <Select
                 label="Estado del producto"
                 options={CONDITION_SELECT_OPTIONS}
                 error={errors.condition?.message}
                 {...register('condition')}
+              />
+              <Select
+                label="Origen de compra"
+                options={ORIGIN_OPTIONS}
+                error={errors.purchaseOrigin?.message}
+                {...register('purchaseOrigin')}
+              />
+              <Select
+                label="Compra"
+                options={shoppingSelectOptions}
+                disabled={isConjunto}
+                hint={
+                  isConjunto
+                    ? 'Los productos Conjunto no se asocian a compras.'
+                    : undefined
+                }
+                error={errors.shoppingDocumentId?.message}
+                {...register('shoppingDocumentId', {
+                  onChange: (event) => {
+                    const selected = shoppings.find(
+                      (item) => item.documentId === event.target.value,
+                    );
+
+                    if (selected) {
+                      setValue(
+                        'purchaseOrigin',
+                        selected.purchaseType === 'local' ? 'local' : 'internet',
+                        { shouldDirty: true },
+                      );
+                    }
+                  },
+                })}
               />
 
               <Input
@@ -478,52 +636,71 @@ export default function ProductFormModal({
         </div>
           <section className="rounded-xl border border-line bg-canvas/30 p-2.5">
             <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-              Precios y medidas
+              {isLocal ? 'Precios' : 'Precios y medidas'}
             </h3>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <Input
-                label="Precio tienda (USD)"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                tone="price"
-                prefix="$"
-                error={errors.shopPrice?.message}
-                {...register('shopPrice', { valueAsNumber: true })}
-              />
-              <Input
-                label="Precio del Zelle ($)"
-                type="number"
-                inputMode="numeric"
-                step="1"
-                min="0"
-                tone="percent"
-                prefix="$"
-                error={errors.usdPrice?.message}
-                {...register('usdPrice', { valueAsNumber: true })}
-              />
-              <Input
-                label="Precio de la libra"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                tone="price"
-                prefix="$"
-                error={errors.poundPrice?.message}
-                {...register('poundPrice', { valueAsNumber: true })}
-              />
-              <Input
-                label="Peso (lb)"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                error={errors.weight?.message}
-                {...register('weight', { valueAsNumber: true })}
-              />
+              {isLocal ? (
+                <div className="col-span-2 space-y-1.5">
+                  <Input
+                    label="Costo de compra ($)"
+                    type="number"
+                    inputMode="numeric"
+                    step="1"
+                    min="0"
+                    tone="price"
+                    prefix="$"
+                    hint="Costo real del producto comprado localmente. No se suma el 12 % ni envío por libra."
+                    error={errors.localCost?.message}
+                    {...register('localCost', { valueAsNumber: true })}
+                  />
+                </div>
+              ) : (
+                <>
+                  <Input
+                    label="Precio tienda (USD)"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    tone="price"
+                    prefix="$"
+                    error={errors.shopPrice?.message}
+                    {...register('shopPrice', { valueAsNumber: true })}
+                  />
+                  <Input
+                    label="Precio del Zelle ($)"
+                    type="number"
+                    inputMode="numeric"
+                    step="1"
+                    min="0"
+                    tone="percent"
+                    prefix="$"
+                    error={errors.usdPrice?.message}
+                    {...register('usdPrice', { valueAsNumber: true })}
+                  />
+                  <Input
+                    label="Precio de la libra"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    tone="price"
+                    prefix="$"
+                    error={errors.poundPrice?.message}
+                    {...register('poundPrice', { valueAsNumber: true })}
+                  />
+                  <Input
+                    label="Peso (lb)"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    error={errors.weight?.message}
+                    {...register('weight', { valueAsNumber: true })}
+                  />
+                </>
+              )}
 
               <div className="col-span-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">

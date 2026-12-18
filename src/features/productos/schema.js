@@ -20,6 +20,13 @@ export const productSchema = z
     shopSelect: z.enum(SHOP_OPTIONS),
     customShopName: z.string().optional(),
     productDescription: z.string().trim().min(2, 'Describe el producto'),
+    purchaseOrigin: z
+      .enum(['internet', 'local'], {
+        errorMap: () => ({ message: 'Selecciona el origen de compra' }),
+      })
+      .default('internet'),
+    localCost: money().optional(),
+    shoppingDocumentId: z.string().optional(),
     productLink: z
       .string()
       .trim()
@@ -104,13 +111,30 @@ export function resolveProductShop(values) {
     : values.shopSelect;
 }
 
+export function isLocalProduct(product) {
+  return String(product?.purchaseOrigin || 'internet').trim().toLowerCase() === 'local';
+}
+
 export function computeProductCosts(values, usdOverride) {
+  const sellPrice = Number(values.sellPrice) || 0;
+
+  if (isLocalProduct(values)) {
+    const rawLocalCost =
+      values.localCost === undefined || values.localCost === null
+        ? values.totalCost
+        : values.localCost;
+    const totalCost = Math.round(Number(rawLocalCost) || 0);
+    const gainPlanned = Math.round(sellPrice - totalCost);
+    const gainPercent = sellPrice > 0 ? (gainPlanned / sellPrice) * 100 : 0;
+
+    return { totalCost, gainPlanned, gainPercent };
+  }
+
   const usdPrice =
     Number(usdOverride === undefined ? values.usdPrice : usdOverride) || 0;
   const poundPrice = Number(values.poundPrice) || 0;
   const shopPrice = Number(values.shopPrice) || 0;
   const weight = Number(values.weight) || 0;
-  const sellPrice = Number(values.sellPrice) || 0;
 
   const totalCost = Math.round(
     shopPrice * usdPrice * 1.12 + weight * poundPrice * usdPrice,
@@ -135,12 +159,22 @@ export function computeSuggestedPrice(product, usdPrice) {
 
 export function getProductDefaults(product, configuration) {
   if (product) {
+    const local = isLocalProduct(product);
+
     return {
       category: product.category?.trim() || 'Otros',
       condition: PRODUCT_CONDITION_OPTIONS.includes(product.condition)
         ? product.condition
         : 'Nuevo',
       ...resolveShop(product.shopName),
+      purchaseOrigin: local ? 'local' : 'internet',
+      localCost: local
+        ? Number(product.localCost ?? product.totalCost) || 0
+        : 0,
+      shoppingDocumentId:
+        String(product.category || '').trim().toLowerCase() === 'conjunto'
+          ? ''
+          : product.shopping?.documentId || '',
       productDescription: product.productDescription ?? '',
       productLink: product.productLink ?? '',
       longDescription: product.longDescription ?? '',
@@ -178,6 +212,9 @@ export function getProductDefaults(product, configuration) {
     condition: 'Nuevo',
     shopSelect: SHOP_OPTIONS[0],
     customShopName: '',
+    purchaseOrigin: 'internet',
+    localCost: 0,
+    shoppingDocumentId: '',
     productDescription: '',
     productLink: '',
     longDescription: '',

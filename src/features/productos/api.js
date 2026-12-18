@@ -23,6 +23,7 @@ const ASSIGNED_VENDOR_FILTER = {
 };
 
 export function toProductPayload(values, imageIds, current) {
+  const isLocal = String(values.purchaseOrigin || 'internet').trim() === 'local';
   const { totalCost, gainPlanned } = computeProductCosts(values);
   const isSold = current?.deliveredStatus === 'Vendido';
   const isReceived = values.received || current?.deliveredStatus === 'Recibido';
@@ -30,16 +31,18 @@ export function toProductPayload(values, imageIds, current) {
 
   return {
     productCreatedAt: toDateTime(values.productCreatedAt),
-    usdPrice: Math.round(Number(values.usdPrice) || 0),
-    poundPrice: Number(values.poundPrice) || 0,
-    shopPrice: Number(values.shopPrice) || 0,
+    purchaseOrigin: isLocal ? 'local' : 'internet',
+    localCost: isLocal ? totalCost : 0,
+    usdPrice: isLocal ? 0 : Math.round(Number(values.usdPrice) || 0),
+    poundPrice: isLocal ? 0 : Number(values.poundPrice) || 0,
+    shopPrice: isLocal ? 0 : Number(values.shopPrice) || 0,
     sellPrice: Math.round(Number(values.sellPrice) || 0),
     outPrice: Math.round(
       Number(values.outPrice) || Number(values.sellPrice) || 0,
     ),
     soldPrice: Math.round(Number(current?.soldPrice) || 0),
     totalCost,
-    weight: Number(values.weight) || 0,
+    weight: isLocal ? 0 : Number(values.weight) || 0,
     soldDate:
       isSold && current?.soldDate ? current.soldDate : toDateTime(values.buyDate),
     category: values.category.trim(),
@@ -61,7 +64,7 @@ export function toProductPayload(values, imageIds, current) {
     productDescription: values.productDescription.trim(),
     productLink: values.productLink?.trim() || null,
     longDescription: values.longDescription.trim(),
-    shopName: resolveProductShop(values),
+    shopName: isLocal ? 'Compra local' : resolveProductShop(values),
     sentBy: values.sentBy,
     takenByVendor: current?.takenByVendor?.trim() || 'En stock',
     dateTakenByVendor: current?.dateTakenByVendor ?? null,
@@ -98,7 +101,8 @@ export async function fetchProducts({
     'pagination[page]': page,
     'pagination[pageSize]': pageSize,
     sort,
-    populate: 'productImage',
+    'populate[0]': 'productImage',
+    'populate[1]': 'shopping',
   };
 
   const term = search.trim();
@@ -297,6 +301,33 @@ export async function returnProductFromVendor({ documentId, values, current }) {
   return data.data;
 }
 
+export async function updateProductPrice({
+  documentId,
+  current,
+  sellPrice,
+  outPrice,
+}) {
+  const price = Math.round(Number(sellPrice) || 0);
+  const localPrice = Math.round(
+    Number(outPrice === undefined ? current?.outPrice ?? price : outPrice) || 0,
+  );
+  const totalCost = Math.round(Number(current?.totalCost) || 0);
+
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}`,
+    {
+      data: {
+        sellPrice: price,
+        outPrice: localPrice,
+        gainPlanned: Math.round(price - totalCost),
+      },
+    },
+    { params: { status: 'published' } },
+  );
+
+  return data.data;
+}
+
 export async function saveProduct({
   documentId,
   values,
@@ -315,6 +346,15 @@ export async function saveProduct({
   }
 
   const payload = toProductPayload(values, imageIds, current);
+  const shoppingDocumentId = isNonCalculatedCategory(values.category)
+    ? ''
+    : String(values.shoppingDocumentId || '').trim();
+
+  if (shoppingDocumentId) {
+    payload.shopping = { connect: [{ documentId: shoppingDocumentId }] };
+  } else if (current?.shopping?.documentId) {
+    payload.shopping = { disconnect: [current.shopping.documentId] };
+  }
 
   if (documentId) {
     const { data } = await strapiClient.put(

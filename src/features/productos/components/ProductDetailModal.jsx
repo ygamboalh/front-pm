@@ -17,6 +17,7 @@ import { marginPercent } from '@/shared/lib/margins';
 import { computeProductCosts } from '../schema';
 import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { SENT_BY_LABELS } from '@/shared/lib/constants';
+import { getShoppingCode } from '@/features/compras/api';
 import { cn } from '@/shared/lib/cn';
 import ProductModalNav from './ProductModalNav';
 
@@ -93,6 +94,7 @@ export default function ProductDetailModal({
   if (!product) return null;
 
   const isSold = product.deliveredStatus === 'Vendido';
+  const isLocal = product.purchaseOrigin === 'local';
   const canSell =
     product.deliveredStatus === 'Recibido' ||
     product.deliveredStatus === 'Disponible';
@@ -252,21 +254,40 @@ export default function ProductDetailModal({
                 <Badge variant="neutral">{product.condition}</Badge>
               ) : null}
               <Badge variant="neutral">
-                {SENT_BY_LABELS[product.sentBy] || product.sentBy || 'Sin envío'}
+                {isLocal ? 'Compra local' : 'Internet'}
               </Badge>
+              {!isLocal ? (
+                <Badge variant="neutral">
+                  {SENT_BY_LABELS[product.sentBy] || product.sentBy || 'Sin envío'}
+                </Badge>
+              ) : null}
             </div>
 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-line bg-canvas/40 p-3">
-              <Field label="Tienda" value={product.shopName} />
+              <Field
+                label="Tienda"
+                value={isLocal ? 'Compra local' : product.shopName}
+              />
               <Field label="Estado" value={product.condition} />
-              <Field label="Compra" value={formatDate(product.buyDate)} />
+              <Field
+                label="Compra"
+                value={
+                  product.shopping
+                    ? getShoppingCode(product.shopping)
+                    : 'Sin compra'
+                }
+              />
+              <Field
+                label="Fecha de compra"
+                value={formatDate(product.buyDate)}
+              />
               <Field
                 label="Precio de lista"
                 value={formatCup(product.sellPrice)}
                 tone="text-price"
               />
               <Field
-                label="Coste total"
+                label={isLocal ? 'Costo de compra' : 'Coste total'}
                 value={formatCup(product.totalCost)}
                 tone="text-price"
               />

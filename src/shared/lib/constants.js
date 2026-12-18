@@ -8,6 +8,21 @@ export const SENT_BY_LABELS = {
   Barco: 'Barco',
 };
 
+export const PURCHASE_TYPE_LABELS = {
+  internet: 'Por internet',
+  local: 'Compra local',
+};
+
+export const PURCHASE_TYPE_OPTIONS = [
+  { value: 'internet', label: PURCHASE_TYPE_LABELS.internet },
+  { value: 'local', label: PURCHASE_TYPE_LABELS.local },
+];
+
+export const PURCHASE_ORIGIN_LABELS = {
+  internet: 'Internet',
+  local: 'Local',
+};
+
 export const SHOP_OPTIONS = [
   'Temu',
   'Shein',

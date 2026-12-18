@@ -5,9 +5,12 @@ import {
   createShopping,
   deleteShopping,
   fetchAllShoppingEncargos,
+  fetchAllShoppingOptions,
   fetchOpenShopping,
   fetchShoppingEncargoCounts,
   fetchShoppingEncargos,
+  fetchShoppingProductStats,
+  fetchShoppingProducts,
   fetchShoppings,
   setShoppingClosed,
   updateShopping,
@@ -21,6 +24,8 @@ function useInvalidateShoppings() {
     queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
     queryClient.invalidateQueries({ queryKey: queryKeys.encargos.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.shoppings.encargoCountsRoot });
+    queryClient.invalidateQueries({ queryKey: queryKeys.shoppings.productStatsRoot });
+    queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
   };
 }
 
@@ -37,6 +42,35 @@ export function useOpenShopping() {
   return useQuery({
     queryKey: queryKeys.shoppings.open,
     queryFn: fetchOpenShopping,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useAllShoppingOptions(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.shoppings.options,
+    queryFn: fetchAllShoppingOptions,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useShoppingProducts(shoppingId, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.shoppings.products(shoppingId),
+    queryFn: () => fetchShoppingProducts(shoppingId),
+    enabled: Boolean(shoppingId) && enabled,
+    staleTime: 10 * 1000,
+  });
+}
+
+export function useShoppingProductStats(shoppingIds = []) {
+  const ids = [...new Set(shoppingIds.filter(Boolean))].sort();
+
+  return useQuery({
+    queryKey: queryKeys.shoppings.productStats(ids),
+    queryFn: () => fetchShoppingProductStats(ids),
+    enabled: ids.length > 0,
     staleTime: 30 * 1000,
   });
 }
