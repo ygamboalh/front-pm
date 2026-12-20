@@ -61,7 +61,7 @@ const PERIODS = [
 ];
 
 const PENDING_COLUMNS = 4;
-const SALES_GOAL = 3000000;
+const SALES_GOAL = 4000000;
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
