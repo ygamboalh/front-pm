@@ -11,7 +11,6 @@ import {
   TbLogout,
   TbMapPin,
   TbPackage,
-  TbPlaneDeparture,
   TbSearch,
   TbSettings,
   TbShoppingBag,
@@ -45,7 +44,6 @@ import { useMyNotifications } from '@/features/notifications/hooks';
 import StoreInstallBanner from '../components/StoreInstallBanner';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
-import StoreEncargarTab from '../components/StoreEncargarTab';
 import StoreNotificationsModal from '../components/StoreNotificationsModal';
 import StoreProfileTab from '../components/StoreProfileTab';
 import StoreVideoModal from '../components/StoreVideoModal';
@@ -540,7 +538,6 @@ export default function TiendaOnlinePage() {
     'home',
     'available',
     'coming',
-    'encargar',
     'profile',
     'admin',
   ].includes(searchParams.get('tab'))
@@ -1154,18 +1151,6 @@ export default function TiendaOnlinePage() {
                     </Link>
                   )}
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      changeTab('encargar');
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
-                  >
-                    <TbPlaneDeparture size={17} aria-hidden="true" /> Encargar
-                  </button>
-
                   <Link
                     to="/descargar"
                     role="menuitem"
@@ -1245,13 +1230,6 @@ export default function TiendaOnlinePage() {
           />
         ) : tab === 'available' ? (
           renderAvailable()
-        ) : tab === 'encargar' ? (
-          <StoreEncargarTab
-            items={data?.encargar ?? []}
-            whatsappNumber={whatsappNumber}
-            highlightCode={searchParams.get('item') || ''}
-            resources={data?.resources ?? []}
-          />
         ) : tab === 'profile' ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />
         ) : tab === 'admin' && isAdmin ? (

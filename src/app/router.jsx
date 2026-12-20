@@ -17,9 +17,7 @@ const EncargosPage = lazyWithReload(
   () => import('@/features/encargos/pages/EncargosPage'),
 );
 const OrdersPage = lazyWithReload(() => import('@/features/orders/pages/OrdersPage'));
-const EncargarPage = lazyWithReload(
-  () => import('@/features/encargar/pages/EncargarPage'),
-);
+
 const ComprasPage = lazyWithReload(
   () => import('@/features/compras/pages/ComprasPage'),
 );
@@ -97,7 +95,6 @@ export const router = createBrowserRouter([
           { path: 'tienda', element: <ProductosPage mode="tienda" /> },
           { path: 'comprados', element: <ProductosPage mode="comprados" /> },
           { path: 'vendidos', element: <ProductosPage mode="vendidos" /> },
-          { path: 'encargar', element: <EncargarPage /> },
           { path: 'clientes', element: <ClientesPage /> },
           { path: 'productos', element: <Navigate to="/tienda" replace /> },
           { path: 'impuestos', element: <ImpuestosPage /> },

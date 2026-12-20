@@ -201,7 +201,6 @@ export async function fetchStorefront() {
     resources: Array.isArray(data?.resources) ? data.resources : [],
     available: Array.isArray(data?.available) ? data.available : [],
     coming: Array.isArray(data?.coming) ? data.coming : [],
-    encargar: Array.isArray(data?.encargar) ? data.encargar : [],
   };
 }
 

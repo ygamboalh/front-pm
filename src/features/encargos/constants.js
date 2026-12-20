@@ -31,3 +31,18 @@ export function getDeliveredStatusOptions(status) {
 }
 
 export const PAY_STATUS_OPTIONS = ['Pagado', 'No pagado'];
+
+export const ENCARGAR_CATEGORY_OPTIONS = [
+  'Ropa',
+  'Tecnología',
+  'Belleza',
+  'Herramientas',
+  'Hogar',
+  'Calzado',
+  'Teléfonos móviles',
+  'Juguetes',
+  'Salud',
+  'Electrodomésticos',
+  'Moda infantil',
+  'Joyería',
+];

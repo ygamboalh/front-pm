@@ -13,8 +13,8 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { cn } from '@/shared/lib/cn';
 import { useOpenShopping } from '@/features/compras/hooks';
 import { getShoppingCode } from '@/features/compras/api';
-import { ENCARGAR_CATEGORY_OPTIONS } from '@/features/encargar/constants';
 import {
+  ENCARGAR_CATEGORY_OPTIONS,
   PAY_STATUS_OPTIONS,
   SENT_BY_LABELS,
   SENT_BY_OPTIONS,

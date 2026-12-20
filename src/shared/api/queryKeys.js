@@ -15,10 +15,6 @@ export const queryKeys = {
     all: ['encargos'],
     list: (params) => ['encargos', 'list', params],
   },
-  encargar: {
-    all: ['encargar'],
-    list: (params) => ['encargar', 'list', params],
-  },
   shoppings: {
     all: ['shoppings'],
     list: (params) => ['shoppings', 'list', params],
