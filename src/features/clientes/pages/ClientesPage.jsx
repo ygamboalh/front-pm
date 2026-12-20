@@ -6,6 +6,7 @@ import {
   TbDatabase,
   TbEye,
   TbMail,
+  TbPencil,
   TbPhone,
   TbSearch,
   TbShoppingBag,
@@ -33,10 +34,12 @@ import {
 } from '@/shared/components/ui/Table';
 import { formatCup, formatDate, formatNumber, getInitials } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
+import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import { clientKey, parseVcf } from '../utils/vcard';
-import { useClients } from '../hooks';
+import { useClients, useDeleteClient } from '../hooks';
 import ClientDetailModal from '../components/ClientDetailModal';
+import ClientFormModal from '../components/ClientFormModal';
 
 const STORAGE_KEY = 'pm-clientes-preview-v1';
 const PAGE_SIZE = 12;
@@ -75,6 +78,8 @@ function mapDbClient(user) {
 
   return {
     id: `db-${user.id}`,
+    documentId: user.id,
+    role: user.role || '',
     name: user.name || user.username || user.email || 'Usuario',
     username: user.username || '',
     organization: '',
@@ -178,9 +183,12 @@ export default function ClientesPage() {
   const [page, setPage] = useState(1);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [detailClient, setDetailClient] = useState(null);
+  const [editingClient, setEditingClient] = useState(null);
+  const [clientFormOpen, setClientFormOpen] = useState(false);
   const fileInputRef = useRef(null);
 
   const clientsQuery = useClients();
+  const deleteClient = useDeleteClient();
   const term = search.trim().toLowerCase();
 
   const dbClients = useMemo(
@@ -306,19 +314,41 @@ export default function ClientesPage() {
     }
   };
 
-  const confirmDelete = () => {
+  const openEditClient = (client) => {
+    if (!client?.documentId) return;
+    setDetailClient(null);
+    setEditingClient(client);
+    setClientFormOpen(true);
+  };
+
+  const confirmDelete = async () => {
     if (!pendingDelete) return;
 
     if (pendingDelete.type === 'all') {
       setClients([]);
       toast.success('Contactos importados eliminados');
-    } else {
-      setClients((current) =>
-        current.filter((client) => client.id !== pendingDelete.client.id),
-      );
-      toast.success('Contacto eliminado de la lista');
+      setPendingDelete(null);
+      return;
     }
 
+    if (pendingDelete.type === 'client') {
+      try {
+        await deleteClient.mutateAsync(pendingDelete.client.documentId);
+        toast.success('Cliente eliminado');
+        if (detailClient?.documentId === pendingDelete.client.documentId) {
+          setDetailClient(null);
+        }
+        setPendingDelete(null);
+      } catch (error) {
+        toast.error(getApiErrorMessage(error, 'No se pudo eliminar el cliente'));
+      }
+      return;
+    }
+
+    setClients((current) =>
+      current.filter((client) => client.id !== pendingDelete.client.id),
+    );
+    toast.success('Contacto eliminado de la lista');
     setPendingDelete(null);
   };
 
@@ -468,6 +498,7 @@ export default function ClientesPage() {
             ) : (
               visible.map((client) => {
                 const isDatabase = client.origin === 'database';
+                const canManage = isDatabase && client.role === 'client';
                 const lastOrder = client.recentOrders?.[0] ?? null;
                 const stateLabel = client.blocked
                   ? 'Bloqueado'
@@ -648,15 +679,40 @@ export default function ClientesPage() {
                         >
                           <TbEye size={17} />
                         </button>
-                        {!isDatabase ? (
+                        {canManage ? (
                           <button
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
-                              setPendingDelete({ type: 'one', client });
+                              openEditClient(client);
                             }}
-                            aria-label={`Eliminar ${client.name || 'contacto'} de la lista`}
-                            title="Eliminar de la lista"
+                            aria-label={`Editar cliente ${client.name || ''}`.trim()}
+                            title="Editar cliente"
+                            className="rounded-md p-1.5 text-ink-faint transition hover:bg-surface-hover hover:text-ink-soft"
+                          >
+                            <TbPencil size={17} />
+                          </button>
+                        ) : null}
+                        {!isDatabase || canManage ? (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setPendingDelete({
+                                type: isDatabase ? 'client' : 'one',
+                                client,
+                              });
+                            }}
+                            aria-label={
+                              isDatabase
+                                ? `Eliminar cliente ${client.name || ''}`.trim()
+                                : `Eliminar ${client.name || 'contacto'} de la lista`
+                            }
+                            title={
+                              isDatabase
+                                ? 'Eliminar cliente'
+                                : 'Eliminar de la lista'
+                            }
                             className="rounded-md p-1.5 text-ink-faint transition hover:bg-danger/10 hover:text-danger"
                           >
                             <TbTrash size={17} />
@@ -687,25 +743,54 @@ export default function ClientesPage() {
         open={Boolean(detailClient)}
         onClose={() => setDetailClient(null)}
         client={detailClient}
+        onEdit={
+          detailClient?.origin === 'database' && detailClient?.role === 'client'
+            ? () => openEditClient(detailClient)
+            : undefined
+        }
+      />
+
+      <ClientFormModal
+        open={clientFormOpen}
+        onClose={() => {
+          setClientFormOpen(false);
+          setEditingClient(null);
+        }}
+        client={editingClient}
       />
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(null)}
+        onClose={() => {
+          if (!deleteClient.isPending) setPendingDelete(null);
+        }}
         onConfirm={confirmDelete}
         title={
           pendingDelete?.type === 'all'
             ? 'Vaciar contactos importados'
-            : 'Eliminar contacto'
+            : pendingDelete?.type === 'client'
+              ? 'Eliminar cliente'
+              : 'Eliminar contacto'
         }
         description={
           pendingDelete?.type === 'all'
             ? 'Se quitarán los contactos importados de esta vista previa. Los usuarios registrados en la base de datos no se modifican.'
-            : `Vas a quitar a "${
-                pendingDelete?.client?.name || 'este contacto'
-              }" de los contactos importados. Esta acción solo afecta a este navegador.`
+            : pendingDelete?.type === 'client'
+              ? `Vas a eliminar la cuenta de "${
+                  pendingDelete?.client?.name || 'este cliente'
+                }". Sus pedidos y encargos históricos se conservarán. Esta acción no se puede deshacer.`
+              : `Vas a quitar a "${
+                  pendingDelete?.client?.name || 'este contacto'
+                }" de los contactos importados. Esta acción solo afecta a este navegador.`
         }
-        confirmLabel={pendingDelete?.type === 'all' ? 'Sí, vaciar' : 'Sí, eliminar'}
+        confirmLabel={
+          pendingDelete?.type === 'all'
+            ? 'Sí, vaciar'
+            : pendingDelete?.type === 'client'
+              ? 'Sí, eliminar cliente'
+              : 'Sí, eliminar'
+        }
+        loading={pendingDelete?.type === 'client' && deleteClient.isPending}
       />
     </div>
   );

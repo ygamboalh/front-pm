@@ -4,6 +4,7 @@ import {
   TbMail,
   TbMapPin,
   TbPackage,
+  TbPencil,
   TbPhone,
   TbShoppingBag,
   TbStar,
@@ -12,6 +13,7 @@ import {
 } from 'react-icons/tb';
 import Modal from '@/shared/components/ui/Modal';
 import Badge from '@/shared/components/ui/Badge';
+import Button from '@/shared/components/ui/Button';
 import { formatCup, formatDate, formatNumber, getInitials } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { resolveStoreImage } from '@/features/tienda-online/api';
@@ -157,7 +159,7 @@ function HistorySection({ icon: Icon, title, count, items, kind, extra }) {
   );
 }
 
-export default function ClientDetailModal({ open, onClose, client }) {
+export default function ClientDetailModal({ open, onClose, client, onEdit }) {
   if (!client) return null;
 
   const avatar = resolveStoreImage(client.avatar);
@@ -173,6 +175,18 @@ export default function ClientDetailModal({ open, onClose, client }) {
       title={client.name || 'Cliente'}
       description="Ficha completa del cliente, compras, encargos y lealtad."
       size="2xl"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cerrar
+          </Button>
+          {onEdit ? (
+            <Button onClick={onEdit}>
+              <TbPencil size={20} /> Editar cliente
+            </Button>
+          ) : null}
+        </>
+      }
     >
       <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)]">
         <div className="space-y-2">
