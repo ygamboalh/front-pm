@@ -389,7 +389,7 @@ function HomeScreen({
                     </p>
                   )}
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-                    {pricing.hasDiscount || pricing.savings > 0 ? (
+                    {pricing.hasDiscount ? (
                       <span
                         className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
                         title="P. local"
@@ -405,12 +405,12 @@ function HomeScreen({
                     >
                       {formatCup(pricing.finalPrice)}
                     </span>
-                    {pricing.finalZelle ? (
-                      <span className="text-[10px] font-medium tabular-nums text-store-ink-muted">
-                        {formatNumber(pricing.finalZelle)} zelle
-                      </span>
-                    ) : null}
                   </div>
+                  {pricing.hasDiscount ? (
+                    <p className="mt-0.5 text-[9px] font-semibold leading-tight text-orange-700">
+                      Ahorras {formatCup(pricing.discountAmount)} ({pricing.percent}%)
+                    </p>
+                  ) : null}
                 </div>
               </Link>
               );
