@@ -112,12 +112,19 @@ export function getYouTubeId(value) {
   return null;
 }
 
+export function buildProductWhatsAppMessage(product) {
+  const pricing = resolveProductPricing(product);
+  const localPrice =
+    Number(pricing.localPrice) > 0 ? pricing.localPrice : pricing.finalPrice;
+
+  return `Hola, me interesa "${product.description}" ($${formatNumber(localPrice)}). ¿Sigue disponible?`;
+}
+
 export function buildWhatsAppLink(number, product) {
   const digits = normalizeWhatsAppNumber(number);
   if (!digits) return null;
 
-  const pricing = resolveProductPricing(product);
-  const message = `Hola, me interesa "${product.description}" ($${formatNumber(pricing.finalPrice)}). ¿Sigue disponible?`;
+  const message = buildProductWhatsAppMessage(product);
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 

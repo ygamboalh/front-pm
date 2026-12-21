@@ -31,7 +31,7 @@ import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
 import { cartUnitCount, useCartStore } from '@/features/cart/store';
 import {
-  buildWhatsAppLink,
+  buildProductWhatsAppMessage,
   groupStorefrontProducts,
   normalizeWhatsAppNumber,
   resolveStoreImage,
@@ -396,22 +396,23 @@ export default function StoreProductDetailPage() {
   }
 
   const image = resolveStoreImage(product.imageLarge || product.image);
-  const whatsappLink = coming
-    ? whatsappDigits
-      ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
-          `Hola, quiero reservar "${product.description}" ($${formatNumber(
-            product.price,
-          )}) que está por llegar. ¿Cuándo estará disponible?`,
-        )}`
-      : null
-    : buildWhatsAppLink(whatsappNumber, product);
+  const pricing = resolveProductPricing(product);
+  const localPrice =
+    Number(pricing.localPrice) > 0 ? pricing.localPrice : pricing.finalPrice;
+  const whatsappMessage = coming
+    ? `Hola, quiero reservar "${product.description}" ($${formatNumber(
+        localPrice,
+      )}) que está por llegar. ¿Cuándo estará disponible?`
+    : buildProductWhatsAppMessage(product);
+  const whatsappLink = whatsappDigits
+    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(whatsappMessage)}`
+    : null;
 
   const specs = suggestedSpecs(product);
   const genericDescription = coming
     ? `${product.description} forma parte de los productos que ya están comprados y llegarán pronto a Primera Mano. Puedes reservarlo desde la app y te avisamos en cuanto esté listo para entregártelo por mensajería en ${DELIVERY_PLACES}.`
     : `${product.description} de la categoría ${product.category}, seleccionado por Primera Mano por su calidad y buen precio. Es un producto nuevo y está disponible para entrega inmediata por mensajería en ${DELIVERY_PLACES}.`;
   const description = product.longDescription?.trim() || genericDescription;
-  const pricing = resolveProductPricing(product);
 
   const openCart = () => {
     const { removed } = syncCart(availableProducts);
@@ -487,7 +488,7 @@ export default function StoreProductDetailPage() {
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
       <DetailHeader
-        whatsappHref={whatsappHref}
+        whatsappHref={whatsappLink || whatsappHref}
         onShare={shareUrl ? handleShare : undefined}
         onBack={goBack}
         onOpenCart={openCart}
@@ -912,6 +913,7 @@ export default function StoreProductDetailPage() {
 
       <StoreWhatsAppFab
         whatsappNumber={whatsappNumber}
+        message={whatsappMessage}
         bottom="calc(5.25rem + env(safe-area-inset-bottom))"
       />
 
