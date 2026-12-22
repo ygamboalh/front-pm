@@ -42,6 +42,14 @@ export const queryKeys = {
   },
   reports: {
     all: ['reports'],
+    monthly: ['reports', 'monthly'],
+    monthlyPreviewRoot: ['reports', 'monthly-preview'],
+    monthlyPreview: (year, month) => [
+      'reports',
+      'monthly-preview',
+      year,
+      month,
+    ],
   },
   types: {
     all: ['types'],

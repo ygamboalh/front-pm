@@ -26,6 +26,7 @@ import {
 import { formatCup, formatNumber, formatUsd } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import { useReports } from '../hooks';
+import MonthlyReportsSection from '../components/MonthlyReportsSection';
 
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
@@ -104,6 +105,8 @@ export default function InformesPage() {
         description="Resumen general del negocio, inventario y ventas por categoría."
         actions={<Badge variant="brand">{monthLabel}</Badge>}
       />
+
+      <MonthlyReportsSection />
 
       {reportQuery.isError ? (
         <ErrorState

@@ -1,7 +1,9 @@
 import { strapiClient } from '@/shared/api/strapiClient';
+import { fetchCashMovements } from '@/features/caja/api';
 import { normalizeConfiguration } from '@/features/configuracion/api';
 import { isNonCalculatedCategory } from '@/shared/lib/constants';
 import { marginPercent } from '@/shared/lib/margins';
+import { buildMonthlyMetrics } from './monthly';
 
 const ACTIVE_STATUSES = ['Recibido', 'Disponible'];
 
@@ -9,7 +11,7 @@ function buildFields(fields) {
   return Object.fromEntries(fields.map((field, index) => [`fields[${index}]`, field]));
 }
 
-async function fetchAllCollection(path, fields) {
+async function fetchAllCollection(path, fields, extraParams = {}) {
   const pageSize = 100;
   let page = 1;
   let pageCount = 1;
@@ -19,6 +21,7 @@ async function fetchAllCollection(path, fields) {
     const { data } = await strapiClient.get(path, {
       params: {
         ...buildFields(fields),
+        ...extraParams,
         'pagination[page]': page,
         'pagination[pageSize]': pageSize,
         sort: 'id:asc',
@@ -288,4 +291,68 @@ export async function fetchReportData() {
     encargos,
     types,
   });
+}
+
+export async function fetchMonthlyReports() {
+  const { data } = await strapiClient.get('/api/monthly-reports');
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+export async function fetchMonthlyReportPreview({ year, month }) {
+  const [products, cashMovements, encargos] = await Promise.all([
+    fetchAllCollection('/api/products', [
+      'category',
+      'deliveredStatus',
+      'totalCost',
+      'soldPrice',
+      'soldDate',
+      'buyDate',
+      'weight',
+      'poundPrice',
+      'usdPrice',
+      'takenByVendor',
+    ]),
+    fetchCashMovements(),
+    fetchAllCollection(
+      '/api/encargos',
+      ['productWeight', 'poundPrice', 'deliveredStatus'],
+      { populate: 'shopping' },
+    ),
+  ]);
+
+  return buildMonthlyMetrics({
+    products,
+    cashMovements,
+    encargos,
+    year,
+    month,
+  });
+}
+
+export async function saveMonthlyGoal({ year, month, salesGoal }) {
+  const { data } = await strapiClient.post('/api/monthly-reports/goal', {
+    data: { year, month, salesGoal },
+  });
+
+  return data?.data ?? null;
+}
+
+export async function closeMonthlyReport({
+  year,
+  month,
+  salesGoal,
+  notes = '',
+  metrics,
+}) {
+  const { data } = await strapiClient.post('/api/monthly-reports/close', {
+    data: {
+      year,
+      month,
+      salesGoal,
+      notes,
+      ...metrics,
+    },
+  });
+
+  return data?.data ?? null;
 }

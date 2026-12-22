@@ -37,6 +37,7 @@ import { useAuthStore } from '@/features/auth/store/authStore';
 import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
 import { usePurchaseProducts } from '@/features/productos/hooks';
+import { useMonthlyReports } from '@/features/informes/hooks';
 import {
   formatPurchaseStatusBreakdown,
   summarizePurchasesByMonth,
@@ -786,6 +787,19 @@ export default function DashboardPage() {
   });
   const cashQuery = useCashMovements();
   const purchaseProductsQuery = usePurchaseProducts();
+  const monthlyReportsQuery = useMonthlyReports();
+
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(
+    now.getMonth() + 1,
+  ).padStart(2, '0')}`;
+  const currentMonthlyReport = (monthlyReportsQuery.data ?? []).find(
+    (report) => report.monthKey === currentMonthKey,
+  );
+  const salesGoal =
+    Number(currentMonthlyReport?.salesGoal) > 0
+      ? Number(currentMonthlyReport.salesGoal)
+      : SALES_GOAL;
 
   const sold = useMemo(() => soldQuery.data ?? [], [soldQuery.data]);
   const purchases = useMemo(() => {
@@ -920,6 +934,7 @@ export default function DashboardPage() {
           count={month.count}
           monthLabel={monthLabel}
           trend={salesTrend}
+          goal={salesGoal}
         />
         <InventoryKpiCard
           label="En tienda"
