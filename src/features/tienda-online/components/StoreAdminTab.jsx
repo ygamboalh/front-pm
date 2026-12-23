@@ -16,6 +16,8 @@ import Card from '@/shared/components/ui/Card';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
+import { useCashMovements } from '@/features/caja/hooks';
+import { summarizeCash } from '@/features/caja/api';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
 import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
 import { buildOrderItemRows } from '@/features/orders/itemRows';
@@ -24,7 +26,15 @@ import { resolveStoreImage } from '../api';
 import StoreAdminSell from './StoreAdminSell';
 import StoreAdminSettings from './StoreAdminSettings';
 
-function StatCard({ label, value, hint, tone = 'text-store-ink' }) {
+const percentFormatter = new Intl.NumberFormat('es-ES', {
+  maximumFractionDigits: 1,
+});
+
+function formatShare(value) {
+  return `${percentFormatter.format(Number(value) || 0)}%`;
+}
+
+function StatCard({ label, value, unit, hint, tone = 'text-store-ink' }) {
   return (
     <div className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
       <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-store-ink-faint">
@@ -32,6 +42,11 @@ function StatCard({ label, value, hint, tone = 'text-store-ink' }) {
       </p>
       <p className={`mt-1 text-lg font-semibold leading-none tabular-nums ${tone}`}>
         {value}
+        {unit ? (
+          <span className="ml-1 text-[10px] font-medium text-store-ink-muted">
+            {unit}
+          </span>
+        ) : null}
       </p>
       {hint ? (
         <p className="mt-1 text-[10px] leading-tight text-store-ink-muted">{hint}</p>
@@ -265,6 +280,7 @@ function AdminHome({ onOpen }) {
     staleTime: 30 * 1000,
   });
   const salesQuery = useSalesSummary();
+  const cashQuery = useCashMovements();
   const ordersQuery = useOrders({ status: 'Pendiente' });
   const updateStatus = useUpdateOrderStatus();
   const pendingOrders = ordersQuery.data ?? [];
@@ -288,7 +304,30 @@ function AdminHome({ onOpen }) {
   };
   const today = salesQuery.data?.today ?? { count: 0, amount: 0, gain: 0 };
   const month = salesQuery.data?.month ?? { count: 0, amount: 0, gain: 0 };
-  const loading = overviewQuery.isLoading || salesQuery.isLoading;
+  const cash = useMemo(
+    () => summarizeCash(cashQuery.data ?? []),
+    [cashQuery.data],
+  );
+  const metrics = overviewQuery.data?.metrics ?? {
+    storeCost: 0,
+    purchasedCost: 0,
+    purchasedShipping: 0,
+    encargosShipping: 0,
+  };
+  const totalShipping =
+    (Number(metrics.encargosShipping) || 0) +
+    (Number(metrics.purchasedShipping) || 0);
+  const totalFund =
+    (Number(metrics.storeCost) || 0) +
+    (Number(metrics.purchasedCost) || 0) +
+    (Number(cash.balance) || 0) -
+    totalShipping;
+  const storeShare =
+    totalFund > 0 ? ((Number(metrics.storeCost) || 0) / totalFund) * 100 : 0;
+  const purchasedShare =
+    totalFund > 0 ? ((Number(metrics.purchasedCost) || 0) / totalFund) * 100 : 0;
+  const loading =
+    overviewQuery.isLoading || salesQuery.isLoading || cashQuery.isLoading;
 
   const quickActions = useMemo(
     () => [
@@ -342,13 +381,23 @@ function AdminHome({ onOpen }) {
         <StatCard
           label="En tienda"
           value={loading ? '—' : formatNumber(counts.stock)}
-          hint="productos disponibles"
+          unit={loading ? undefined : 'productos'}
+          hint={
+            loading
+              ? 'Cargando…'
+              : `${formatCup(metrics.storeCost)} · ${formatShare(storeShare)} del fondo`
+          }
         />
         <StatCard
-          label="Encargos pendientes"
-          value={loading ? '—' : formatNumber(counts.pending)}
-          hint={`${formatNumber(counts.purchased)} productos en camino`}
-          tone="text-amber-600"
+          label="Productos comprados"
+          value={loading ? '—' : formatNumber(counts.purchased)}
+          unit={loading ? undefined : 'productos'}
+          hint={
+            loading
+              ? 'Cargando…'
+              : `${formatCup(metrics.purchasedCost)} · ${formatShare(purchasedShare)} del fondo`
+          }
+          tone="text-store-price"
         />
       </div>
 

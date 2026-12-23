@@ -1202,7 +1202,7 @@ export default function TiendaOnlinePage() {
         </div>
       </header>
 
-      {generalMessage ? (
+      {generalMessage && tab !== 'admin' ? (
         <div className="mx-auto w-full max-w-md px-4 pt-2">
           <GeneralMessageBanner message={generalMessage} variant="store" />
         </div>
