@@ -37,6 +37,11 @@ const schema = z.object({
     .min(1, 'Indica el número de WhatsApp')
     .max(25, 'Máximo 25 caracteres')
     .regex(/^[0-9+\s()-]*$/, 'Solo números, espacios y el signo +'),
+  messengerPhone: z
+    .string()
+    .trim()
+    .max(25, 'Máximo 25 caracteres')
+    .regex(/^[0-9+\s()-]*$/, 'Solo números, espacios y el signo +'),
   generalMessage: z
     .string()
     .trim()
@@ -55,6 +60,7 @@ function toFormValues(configuration) {
     localFarDeliveryTax: configuration?.localFarDeliveryTax ?? 0,
     farDeliveryTax: configuration?.farDeliveryTax ?? 0,
     contactPhone: configuration?.contactPhone ?? '',
+    messengerPhone: configuration?.messengerPhone ?? '',
     generalMessage: configuration?.generalMessage ?? '',
   };
 }
@@ -226,6 +232,17 @@ export default function StoreAdminSettings() {
               prefix="$"
               error={errors.farDeliveryTax?.message}
               {...register('farDeliveryTax', { valueAsNumber: true })}
+            />
+          </div>
+          <div className="col-span-2">
+            <Input
+              label="WhatsApp del mensajero"
+              variant="light"
+              inputMode="tel"
+              placeholder="5354805750"
+              hint="Opcional. Se usa en el botón Enviar al mensajero."
+              error={errors.messengerPhone?.message}
+              {...register('messengerPhone')}
             />
           </div>
         </div>

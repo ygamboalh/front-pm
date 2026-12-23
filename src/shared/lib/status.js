@@ -9,6 +9,7 @@ const DELIVERED_STATUS_VARIANTS = {
   entregado: 'success',
   entregada: 'success',
   confirmada: 'brand',
+  'en camino': 'warning',
   cancelada: 'danger',
   'cancelada por el usuario': 'danger',
   expirada: 'neutral',

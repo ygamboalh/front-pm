@@ -123,7 +123,9 @@ function OrderItem({ order }) {
               ? 'Pedido cancelado'
               : order.status === 'Reservado'
                 ? 'Reserva pendiente de llegada'
-                : 'Entrega pendiente'}
+                : order.status === 'En camino'
+                  ? 'En camino con el mensajero'
+                  : 'Entrega pendiente'}
         </p>
 
         {order.deliveryAddress ? (

@@ -4,14 +4,23 @@ export const ORDER_STATUS_OPTIONS = [
   'Pendiente',
   'Reservado',
   'Confirmada',
+  'En camino',
   'Entregada',
   'Cancelada',
 ];
 
+export const ORDER_DELIVERY_STEPS = [
+  'Pendiente',
+  'Confirmada',
+  'En camino',
+  'Entregada',
+];
+
 export const ORDER_ACTIONS = {
-  Pendiente: ['Confirmada', 'Entregada', 'Cancelada'],
+  Pendiente: ['Confirmada', 'Cancelada'],
   Reservado: ['Cancelada'],
-  Confirmada: ['Entregada', 'Cancelada'],
+  Confirmada: ['En camino', 'Cancelada'],
+  'En camino': ['Entregada', 'Cancelada'],
   Entregada: [],
   Cancelada: [],
 };

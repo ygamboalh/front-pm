@@ -40,7 +40,7 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
   const image = resolveStoreImage(product.image || product.imageThumb);
   const activeDiscountedOrder = (myOrdersQuery.data ?? []).some(
     (order) =>
-      ['Pendiente', 'Confirmada'].includes(order.status) &&
+      ['Pendiente', 'Confirmada', 'En camino'].includes(order.status) &&
       Number(order.discountPercent) > 0,
   );
   const clientDiscount = [

@@ -32,7 +32,7 @@ export function computeCartTotals({
 }) {
   const activeDiscountedOrder = (myOrders ?? []).some(
     (order) =>
-      ['Pendiente', 'Confirmada'].includes(order.status) &&
+      ['Pendiente', 'Confirmada', 'En camino'].includes(order.status) &&
       Number(order.discountPercent) > 0,
   );
 

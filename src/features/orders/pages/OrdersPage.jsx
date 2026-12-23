@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   TbBrandWhatsapp,
   TbCheck,
+  TbCircleCheck,
   TbEye,
   TbPackage,
   TbTruckDelivery,
@@ -33,8 +34,10 @@ import {
 } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { resolveStoreImage } from '@/features/tienda-online/api';
+import { useConfiguration } from '@/features/configuracion/hooks';
 import { useOrders, useUpdateOrderStatus } from '../hooks';
 import { buildOrderItemRows } from '../itemRows';
+import { buildMessengerWhatsAppLink } from '../messenger';
 
 const COLUMNS = 7;
 const DELIVERY_ZONE_LABELS = {
@@ -46,6 +49,7 @@ const FILTERS = [
   'Pendiente',
   'Reservado',
   'Confirmada',
+  'En camino',
   'Entregada',
   'Cancelada',
   'Cancelada por el usuario',
@@ -359,6 +363,8 @@ export default function OrdersPage() {
   const [detailOrder, setDetailOrder] = useState(null);
   const ordersQuery = useOrders({ status });
   const updateStatus = useUpdateOrderStatus();
+  const configurationQuery = useConfiguration();
+  const messengerPhone = configurationQuery.data?.messengerPhone || '';
 
   const orders = ordersQuery.data ?? [];
   const actionDialogOpen = Boolean(pendingAction);
@@ -382,17 +388,23 @@ export default function OrdersPage() {
     }
   };
 
-  const confirmOrder = async (order) => {
+  const updateOrder = async (order, status, successMessage) => {
     try {
       await updateStatus.mutateAsync({
         documentId: order.id,
-        status: 'Confirmada',
+        status,
       });
-      toast.success('Pedido confirmado');
+      toast.success(successMessage);
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'No se pudo confirmar el pedido'));
+      toast.error(getApiErrorMessage(error, 'No se pudo actualizar el pedido'));
     }
   };
+
+  const confirmOrder = (order) =>
+    updateOrder(order, 'Confirmada', 'Pedido confirmado');
+
+  const sendOnTheWay = (order) =>
+    updateOrder(order, 'En camino', 'Pedido en camino');
 
   return (
     <div className="space-y-5">
@@ -457,6 +469,11 @@ export default function OrdersPage() {
                 orders.map((order) => {
                   const image = resolveStoreImage(order.image);
                   const wa = whatsappHref(order);
+                  const messengerHref = ['Confirmada', 'En camino'].includes(
+                    order.status,
+                  )
+                    ? buildMessengerWhatsAppLink(order, messengerPhone)
+                    : null;
                   const closed = [
                     'Entregada',
                     'Cancelada',
@@ -606,6 +623,19 @@ export default function OrdersPage() {
                             </a>
                           ) : null}
 
+                          {messengerHref ? (
+                            <a
+                              href={messengerHref}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label="Enviar datos del pedido al mensajero por WhatsApp"
+                              title="Enviar al mensajero por WhatsApp"
+                              className="rounded-md p-1.5 text-brand-300 transition hover:bg-brand-500/10"
+                            >
+                              <TbBrandWhatsapp size={17} />
+                            </a>
+                          ) : null}
+
                           {order.status === 'Pendiente' ||
                           (order.status === 'Reservado' &&
                             Number(order.productPrice) > 0) ? (
@@ -619,7 +649,18 @@ export default function OrdersPage() {
                             </ActionIcon>
                           ) : null}
 
-                          {!closed && order.status !== 'Reservado' ? (
+                          {order.status === 'Confirmada' ? (
+                            <ActionIcon
+                              label="Marcar en camino"
+                              onClick={() => sendOnTheWay(order)}
+                              tone="success"
+                              disabled={updating}
+                            >
+                              <TbTruckDelivery size={17} />
+                            </ActionIcon>
+                          ) : null}
+
+                          {order.status === 'En camino' ? (
                             <ActionIcon
                               label="Marcar entregado"
                               onClick={() =>
@@ -628,7 +669,7 @@ export default function OrdersPage() {
                               tone="success"
                               disabled={updating}
                             >
-                              <TbTruckDelivery size={17} />
+                              <TbCircleCheck size={17} />
                             </ActionIcon>
                           ) : null}
 

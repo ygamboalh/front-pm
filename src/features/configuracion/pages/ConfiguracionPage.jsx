@@ -54,6 +54,11 @@ const schema = z.object({
     .min(1, 'Indica el número de WhatsApp')
     .max(25, 'Máximo 25 caracteres')
     .regex(/^[0-9+\s()-]*$/, 'Solo números, espacios y el signo +'),
+  messengerPhone: z
+    .string()
+    .trim()
+    .max(25, 'Máximo 25 caracteres')
+    .regex(/^[0-9+\s()-]*$/, 'Solo números, espacios y el signo +'),
   generalMessage: z
     .string()
     .trim()
@@ -71,6 +76,7 @@ const DEFAULT_VALUES = {
   localFarDeliveryTax: 0,
   farDeliveryTax: 0,
   contactPhone: '',
+  messengerPhone: '',
   generalMessage: '',
 };
 
@@ -85,6 +91,7 @@ function toFormValues(configuration) {
     localFarDeliveryTax: configuration?.localFarDeliveryTax ?? 0,
     farDeliveryTax: configuration?.farDeliveryTax ?? 0,
     contactPhone: configuration?.contactPhone ?? '',
+    messengerPhone: configuration?.messengerPhone ?? '',
     generalMessage: configuration?.generalMessage ?? '',
   };
 }
@@ -298,7 +305,7 @@ export default function ConfiguracionPage() {
                   <FormSection
                     icon={TbTruckDelivery}
                     title="Mensajería a domicilio"
-                    description="Importes que se cobran según la zona de entrega."
+                    description="Importes que se cobran según la zona de entrega y contacto del mensajero."
                   >
                     <div className="grid gap-3 sm:grid-cols-3">
                       <Input
@@ -337,6 +344,16 @@ export default function ConfiguracionPage() {
                         error={errors.farDeliveryTax?.message}
                         {...register('farDeliveryTax', { valueAsNumber: true })}
                       />
+                      <div className="sm:col-span-3">
+                        <Input
+                          label="WhatsApp del mensajero"
+                          inputMode="tel"
+                          placeholder="5354805750"
+                          hint="Opcional. El botón Enviar al mensajero abrirá el chat con este número y los datos del pedido."
+                          error={errors.messengerPhone?.message}
+                          {...register('messengerPhone')}
+                        />
+                      </div>
                     </div>
                   </FormSection>
 

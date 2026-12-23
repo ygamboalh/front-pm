@@ -16,7 +16,7 @@ const INTEGER_FIELDS = [
 ];
 
 const DECIMAL_FIELDS = ['poundPrice', 'totalWeight', 'cardTax'];
-const STRING_FIELDS = ['contactPhone', 'generalMessage'];
+const STRING_FIELDS = ['contactPhone', 'generalMessage', 'messengerPhone'];
 
 export function normalizeConfiguration(entry) {
   if (!entry) return null;
@@ -73,6 +73,9 @@ function buildPayload(values, current) {
     totalWeight: current?.totalWeight ?? 0,
     totalBuySpent: current?.totalBuySpent ?? 0,
     contactPhone: String(values.contactPhone ?? current?.contactPhone ?? '').trim(),
+    messengerPhone: String(
+      values.messengerPhone ?? current?.messengerPhone ?? '',
+    ).trim(),
     generalMessage:
       String(values.generalMessage ?? current?.generalMessage ?? '').trim() || null,
   };

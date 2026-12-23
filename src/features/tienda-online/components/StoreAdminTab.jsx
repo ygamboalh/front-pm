@@ -13,14 +13,18 @@ import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
 import Card from '@/shared/components/ui/Card';
+import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { cn } from '@/shared/lib/cn';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
+import { ORDER_DELIVERY_STEPS } from '@/features/orders/api';
 import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
 import { buildOrderItemRows } from '@/features/orders/itemRows';
+import { buildMessengerWhatsAppLink } from '@/features/orders/messenger';
 import { useSalesSummary } from '@/features/productos/hooks';
 import { resolveStoreImage } from '../api';
 import StoreAdminSell from './StoreAdminSell';
@@ -30,8 +34,61 @@ const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
 
+const ACTIVE_ORDER_STATUSES = ['Pendiente', 'Confirmada', 'En camino'];
+const ORDER_STATUS_VARIANTS = {
+  Pendiente: 'warning-light',
+  Confirmada: 'brand-light',
+  'En camino': 'warning-light',
+};
+
 function formatShare(value) {
   return `${percentFormatter.format(Number(value) || 0)}%`;
+}
+
+function OrderProgress({ status }) {
+  const currentIndex = Math.max(0, ORDER_DELIVERY_STEPS.indexOf(status));
+
+  return (
+    <ol
+      className="mt-2 grid grid-cols-4 gap-1.5"
+      aria-label={`Progreso del pedido: ${status}`}
+    >
+      {ORDER_DELIVERY_STEPS.map((step, index) => {
+        const completed = index < currentIndex;
+        const active = index === currentIndex;
+
+        return (
+          <li key={step} className="min-w-0">
+            <span
+              className={cn(
+                'block h-1 rounded-full',
+                completed || active ? 'bg-store-gain' : 'bg-store-soft',
+              )}
+            />
+            <span
+              className={cn(
+                'mt-1 flex min-w-0 items-center gap-0.5 text-[9px] leading-tight',
+                active
+                  ? 'font-semibold text-store-ink'
+                  : completed
+                    ? 'text-store-ink-soft'
+                    : 'text-store-ink-faint',
+              )}
+            >
+              {completed ? (
+                <TbCheck
+                  size={10}
+                  className="shrink-0 text-store-gain"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="truncate">{step}</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 function StatCard({ label, value, unit, hint, tone = 'text-store-ink' }) {
@@ -70,7 +127,14 @@ function AdminSubheader({ title, onBack }) {
   );
 }
 
-function PendingOrderCard({ order, onApprove, approving }) {
+function ActiveOrderCard({
+  order,
+  onApprove,
+  onSendToMessenger,
+  onRequestDeliver,
+  updating,
+  messengerPhone,
+}) {
   const orderImage = resolveStoreImage(order.image);
   const rows = buildOrderItemRows(order);
   const waDigits = String(order.clientPhoneNumber || '').replace(/\D/g, '');
@@ -79,7 +143,11 @@ function PendingOrderCard({ order, onApprove, approving }) {
         `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.total ?? order.productPrice)}. ¿Confirmamos la compra y coordinamos la entrega?`,
       )}`
     : null;
+  const messengerHref = buildMessengerWhatsAppLink(order, messengerPhone);
   const hasDiscount = Number(order.discountAmount) > 0;
+  const isPending = order.status === 'Pendiente';
+  const isConfirmed = order.status === 'Confirmada';
+  const isOnTheWay = order.status === 'En camino';
 
   return (
     <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
@@ -87,8 +155,12 @@ function PendingOrderCard({ order, onApprove, approving }) {
         <p className="truncate font-mono text-[10px] font-semibold text-store-ink-faint">
           {order.code}
         </p>
-        <Badge variant="warning-light">Pendiente</Badge>
+        <Badge variant={ORDER_STATUS_VARIANTS[order.status] || 'neutral-light'}>
+          {order.status}
+        </Badge>
       </div>
+
+      <OrderProgress status={order.status} />
 
       {rows.length > 0 ? (
         <div className="mt-2 space-y-1.5">
@@ -236,38 +308,87 @@ function PendingOrderCard({ order, onApprove, approving }) {
             {formatDateTime(order.createdAt)}
           </dd>
         </div>
-        <div className="min-w-0">
-          <dt className="text-store-ink-faint">Reserva hasta</dt>
-          <dd className="font-medium text-store-ink">
-            {order.reservationExpiresAt
-              ? formatDateTime(order.reservationExpiresAt)
-              : '—'}
-          </dd>
-        </div>
+        {order.status === 'Pendiente' && order.reservationExpiresAt ? (
+          <div className="min-w-0">
+            <dt className="text-store-ink-faint">Reserva hasta</dt>
+            <dd className="font-medium text-store-ink">
+              {formatDateTime(order.reservationExpiresAt)}
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
-      <div className="mt-2 flex gap-2">
-        <button
-          type="button"
-          onClick={onApprove}
-          disabled={approving}
-          className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
-        >
-          <TbCheck size={15} aria-hidden="true" />
-          {approving ? 'Aprobando…' : 'Aprobar pedido'}
-        </button>
-        {whatsappHref ? (
+      <div className="mt-2 space-y-2">
+        {isPending ? (
+          <button
+            type="button"
+            onClick={onApprove}
+            disabled={updating}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          >
+            <TbCheck size={15} aria-hidden="true" />
+            {updating ? 'Aprobando…' : 'Aprobar pedido'}
+          </button>
+        ) : null}
+
+        {isConfirmed ? (
           <a
-            href={whatsappHref}
+            href={messengerHref}
             target="_blank"
             rel="noreferrer"
-            aria-label={`Contactar a ${order.clientName || 'el cliente'} por WhatsApp`}
-            className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+            onClick={(event) => {
+              if (updating) {
+                event.preventDefault();
+                return;
+              }
+              onSendToMessenger();
+            }}
+            aria-label={`Enviar el pedido ${order.code} al mensajero por WhatsApp`}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain px-3 text-[11px] font-semibold text-white transition active:scale-[0.99]"
           >
             <TbBrandWhatsapp size={16} aria-hidden="true" />
-            WhatsApp
+            {updating ? 'Actualizando…' : 'Enviar al mensajero'}
           </a>
         ) : null}
+
+        {isOnTheWay ? (
+          <button
+            type="button"
+            onClick={onRequestDeliver}
+            disabled={updating}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          >
+            <TbCheck size={15} aria-hidden="true" />
+            {updating ? 'Actualizando…' : 'Marcar entregada'}
+          </button>
+        ) : null}
+
+        <div className="flex gap-2">
+          {isOnTheWay ? (
+            <a
+              href={messengerHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Reenviar el pedido ${order.code} al mensajero por WhatsApp`}
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+            >
+              <TbBrandWhatsapp size={16} aria-hidden="true" />
+              Mensajero
+            </a>
+          ) : null}
+          {whatsappHref ? (
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Contactar a ${order.clientName || 'el cliente'} por WhatsApp`}
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+            >
+              <TbBrandWhatsapp size={16} aria-hidden="true" />
+              WhatsApp cliente
+            </a>
+          ) : null}
+        </div>
       </div>
     </article>
   );
@@ -281,20 +402,50 @@ function AdminHome({ onOpen }) {
   });
   const salesQuery = useSalesSummary();
   const cashQuery = useCashMovements();
-  const ordersQuery = useOrders({ status: 'Pendiente' });
+  const ordersQuery = useOrders();
   const updateStatus = useUpdateOrderStatus();
-  const pendingOrders = ordersQuery.data ?? [];
+  const [confirmDeliverOrder, setConfirmDeliverOrder] = useState(null);
+  const activeOrders = useMemo(
+    () =>
+      (ordersQuery.data ?? []).filter((order) =>
+        ACTIVE_ORDER_STATUSES.includes(order.status),
+      ),
+    [ordersQuery.data],
+  );
+  const messengerPhone =
+    overviewQuery.data?.configuration?.messengerPhone ?? '';
 
-  const approveOrder = async (order) => {
+  const updateOrder = async (order, status, successMessage) => {
     try {
       await updateStatus.mutateAsync({
         documentId: order.id,
-        status: 'Confirmada',
+        status,
       });
-      toast.success('Pedido aprobado');
+      toast.success(successMessage);
+      return true;
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'No se pudo aprobar el pedido'));
+      toast.error(getApiErrorMessage(error, 'No se pudo actualizar el pedido'));
+      return false;
     }
+  };
+
+  const approveOrder = (order) =>
+    updateOrder(order, 'Confirmada', 'Pedido aprobado');
+
+  const sendToMessenger = (order) => {
+    if (order.status !== 'Confirmada') return;
+    updateOrder(order, 'En camino', 'Pedido en camino con el mensajero');
+  };
+
+  const confirmDeliver = async () => {
+    if (!confirmDeliverOrder) return;
+
+    const updated = await updateOrder(
+      confirmDeliverOrder,
+      'Entregada',
+      'Pedido entregado y venta registrada',
+    );
+    if (updated) setConfirmDeliverOrder(null);
   };
 
   const counts = overviewQuery.data?.counts ?? {
@@ -349,160 +500,178 @@ function AdminHome({ onOpen }) {
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-store-ink-faint">
-            Administración
-          </p>
-          <h1 className="mt-0.5 text-xl font-semibold text-store-ink">
-            Panel móvil
-          </h1>
-          <p className="mt-0.5 text-[11px] text-store-ink-muted">
-            Lo esencial del negocio desde el teléfono.
-          </p>
-        </div>
-        <Badge variant="brand-light">Admin</Badge>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <StatCard
-          label="Ventas de hoy"
-          value={loading ? '—' : formatCup(today.amount)}
-          hint={loading ? 'Cargando…' : `${formatNumber(today.count)} ventas`}
-          tone="text-store-price"
-        />
-        <StatCard
-          label="Ganancia del mes"
-          value={loading ? '—' : formatCup(month.gain)}
-          hint={loading ? 'Cargando…' : `${formatNumber(month.count)} ventas`}
-          tone="text-store-gain"
-        />
-        <StatCard
-          label="En tienda"
-          value={loading ? '—' : formatNumber(counts.stock)}
-          unit={loading ? undefined : 'productos'}
-          hint={
-            loading
-              ? 'Cargando…'
-              : `${formatCup(metrics.storeCost)} · ${formatShare(storeShare)} del fondo`
-          }
-        />
-        <StatCard
-          label="Productos comprados"
-          value={loading ? '—' : formatNumber(counts.purchased)}
-          unit={loading ? undefined : 'productos'}
-          hint={
-            loading
-              ? 'Cargando…'
-              : `${formatCup(metrics.purchasedCost)} · ${formatShare(purchasedShare)} del fondo`
-          }
-          tone="text-store-price"
-        />
-      </div>
-
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-store-ink">
-            Pedidos por aprobar
-          </h2>
-          <Badge
-            variant={pendingOrders.length > 0 ? 'warning-light' : 'neutral'}
-          >
-            {formatNumber(pendingOrders.length)}
-          </Badge>
+    <>
+      <div className="space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-store-ink-faint">
+              Administración
+            </p>
+            <h1 className="mt-0.5 text-xl font-semibold text-store-ink">
+              Panel móvil
+            </h1>
+            <p className="mt-0.5 text-[11px] text-store-ink-muted">
+              Lo esencial del negocio desde el teléfono.
+            </p>
+          </div>
+          <Badge variant="brand-light">Admin</Badge>
         </div>
 
-        {ordersQuery.isLoading ? (
-          <div className="rounded-2xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
-            Cargando pedidos…
-          </div>
-        ) : pendingOrders.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-store-line bg-store-surface/60 px-4 py-5 text-center text-[11px] text-store-ink-muted">
-            No hay pedidos pendientes por aprobar.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {pendingOrders.map((order) => (
-              <PendingOrderCard
-                key={order.id}
-                order={order}
-                approving={
-                  updateStatus.isPending &&
-                  updateStatus.variables?.documentId === order.id
-                }
-                onApprove={() => approveOrder(order)}
-              />
-            ))}
-            <a
-              href="/pedidos"
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface py-2.5 text-[11px] font-semibold text-brand-700"
-            >
-              <TbExternalLink size={14} aria-hidden="true" /> Ver todos los pedidos
-            </a>
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-store-ink">Acciones rápidas</h2>
         <div className="grid grid-cols-2 gap-2">
-          {quickActions.map(({ id, label, description, icon: Icon, primary }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onOpen(id)}
-              className={`rounded-2xl border p-3 text-left shadow-store-card transition active:scale-[0.99] ${
-                primary
-                  ? 'border-brand-700 bg-brand-700 text-white'
-                  : 'border-store-line bg-store-surface text-store-ink'
-              }`}
-            >
-              <span
-                className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                  primary ? 'bg-white/15 text-white' : 'bg-store-soft text-brand-700'
-                }`}
-              >
-                <Icon size={20} aria-hidden="true" />
-              </span>
-              <p className="mt-2 text-xs font-semibold leading-tight">{label}</p>
-              <p
-                className={`mt-0.5 text-[10px] leading-tight ${
-                  primary ? 'text-white/75' : 'text-store-ink-faint'
-                }`}
-              >
-                {description}
-              </p>
-            </button>
-          ))}
+          <StatCard
+            label="Ventas de hoy"
+            value={loading ? '—' : formatCup(today.amount)}
+            hint={loading ? 'Cargando…' : `${formatNumber(today.count)} ventas`}
+            tone="text-store-price"
+          />
+          <StatCard
+            label="Ganancia del mes"
+            value={loading ? '—' : formatCup(month.gain)}
+            hint={loading ? 'Cargando…' : `${formatNumber(month.count)} ventas`}
+            tone="text-store-gain"
+          />
+          <StatCard
+            label="En tienda"
+            value={loading ? '—' : formatNumber(counts.stock)}
+            unit={loading ? undefined : 'productos'}
+            hint={
+              loading
+                ? 'Cargando…'
+                : `${formatCup(metrics.storeCost)} · ${formatShare(storeShare)} del fondo`
+            }
+          />
+          <StatCard
+            label="Productos comprados"
+            value={loading ? '—' : formatNumber(counts.purchased)}
+            unit={loading ? undefined : 'productos'}
+            hint={
+              loading
+                ? 'Cargando…'
+                : `${formatCup(metrics.purchasedCost)} · ${formatShare(purchasedShare)} del fondo`
+            }
+            tone="text-store-price"
+          />
         </div>
-      </section>
 
-      <Card className="!border-store-line !bg-store-surface p-4 shadow-store-card">
-        <div className="flex items-start gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-store-soft text-store-ink-muted">
-            <TbUsers size={18} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-store-ink">
-              Encargos, compras, caja e informes
-            </p>
-            <p className="mt-0.5 text-[10px] leading-relaxed text-store-ink-muted">
-              Esas secciones siguen disponibles en el panel de escritorio por el
-              momento.
-            </p>
-            <a
-              href="/"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700"
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-store-ink">
+              Pedidos en curso
+            </h2>
+            <Badge
+              variant={activeOrders.length > 0 ? 'warning-light' : 'neutral'}
             >
-              <TbExternalLink size={13} aria-hidden="true" /> Abrir panel completo
-            </a>
+              {formatNumber(activeOrders.length)}
+            </Badge>
           </div>
-        </div>
-      </Card>
-    </div>
+
+          {ordersQuery.isLoading ? (
+            <div className="rounded-2xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
+              Cargando pedidos…
+            </div>
+          ) : activeOrders.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-store-line bg-store-surface/60 px-4 py-5 text-center text-[11px] text-store-ink-muted">
+              No hay pedidos en curso.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {activeOrders.map((order) => (
+                <ActiveOrderCard
+                  key={order.id}
+                  order={order}
+                  messengerPhone={messengerPhone}
+                  updating={
+                    updateStatus.isPending &&
+                    updateStatus.variables?.documentId === order.id
+                  }
+                  onApprove={() => approveOrder(order)}
+                  onSendToMessenger={() => sendToMessenger(order)}
+                  onRequestDeliver={() => setConfirmDeliverOrder(order)}
+                />
+              ))}
+              <a
+                href="/pedidos"
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface py-2.5 text-[11px] font-semibold text-brand-700"
+              >
+                <TbExternalLink size={14} aria-hidden="true" /> Ver todos los pedidos
+              </a>
+            </div>
+          )}
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-store-ink">Acciones rápidas</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {quickActions.map(({ id, label, description, icon: Icon, primary }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onOpen(id)}
+                className={`rounded-2xl border p-3 text-left shadow-store-card transition active:scale-[0.99] ${
+                  primary
+                    ? 'border-brand-700 bg-brand-700 text-white'
+                    : 'border-store-line bg-store-surface text-store-ink'
+                }`}
+              >
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-full ${
+                    primary ? 'bg-white/15 text-white' : 'bg-store-soft text-brand-700'
+                  }`}
+                >
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <p className="mt-2 text-xs font-semibold leading-tight">{label}</p>
+                <p
+                  className={`mt-0.5 text-[10px] leading-tight ${
+                    primary ? 'text-white/75' : 'text-store-ink-faint'
+                  }`}
+                >
+                  {description}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <Card className="!border-store-line !bg-store-surface p-4 shadow-store-card">
+          <div className="flex items-start gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-store-soft text-store-ink-muted">
+              <TbUsers size={18} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold text-store-ink">
+                Encargos, compras, caja e informes
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-store-ink-muted">
+                Esas secciones siguen disponibles en el panel de escritorio por el
+                momento.
+              </p>
+              <a
+                href="/"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700"
+              >
+                <TbExternalLink size={13} aria-hidden="true" /> Abrir panel completo
+              </a>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeliverOrder)}
+        onClose={() => {
+          if (!updateStatus.isPending) setConfirmDeliverOrder(null);
+        }}
+        onConfirm={confirmDeliver}
+        title="Entregar pedido"
+        description={`Vas a marcar como entregado el pedido ${confirmDeliverOrder?.code || ''}. Se registrará la venta del producto y el ingreso en Caja.`}
+        confirmLabel="Sí, entregar"
+        variant="primary"
+        loading={updateStatus.isPending}
+      />
+    </>
   );
 }
 
