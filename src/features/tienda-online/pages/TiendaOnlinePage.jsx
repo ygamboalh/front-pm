@@ -28,7 +28,6 @@ import Card from '@/shared/components/ui/Card';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import Input from '@/shared/components/ui/Input';
-import Select from '@/shared/components/ui/Select';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { queryKeys } from '@/shared/api/queryKeys';
@@ -64,10 +63,29 @@ import {
 } from '../api';
 
 const INITIAL_VISIBLE = 12;
-const SORT_OPTIONS = [
-  { value: 'featured', label: 'Destacados' },
-  { value: 'price-asc', label: 'Precio: menor a mayor' },
-];
+
+function filterStoreProduct(product, search, category) {
+  if (product.category === 'Conjunto') return false;
+
+  const term = search.trim().toLowerCase();
+  const matchesTerm =
+    !term ||
+    product.description.toLowerCase().includes(term) ||
+    product.category.toLowerCase().includes(term);
+  const matchesCategory = !category || product.category === category;
+  return matchesTerm && matchesCategory;
+}
+
+function sortByFinalPrice(list) {
+  return list
+    .map((product, index) => ({
+      product,
+      index,
+      price: resolveProductPricing(product).finalPrice,
+    }))
+    .sort((left, right) => left.price - right.price || left.index - right.index)
+    .map((entry) => entry.product);
+}
 
 const TABS = [
   { value: 'home', label: 'Inicio', icon: TbHome },
@@ -546,7 +564,6 @@ export default function TiendaOnlinePage() {
   const [tab, setTab] = useState(initialTab);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
-  const [sortBy, setSortBy] = useState('featured');
   const [visibleAvailable, setVisibleAvailable] = useState(INITIAL_VISIBLE);
   const [visibleComing, setVisibleComing] = useState(INITIAL_VISIBLE);
   const [videoProduct, setVideoProduct] = useState(null);
@@ -589,7 +606,7 @@ export default function TiendaOnlinePage() {
   useEffect(() => {
     setVisibleAvailable(INITIAL_VISIBLE);
     setVisibleComing(INITIAL_VISIBLE);
-  }, [search, category, sortBy]);
+  }, [search, category]);
 
   const data = storefrontQuery.data;
   const whatsappNumber = data?.whatsappNumber ?? '';
@@ -669,29 +686,30 @@ export default function TiendaOnlinePage() {
     }
   }, [authUser?.role, tab, isAdmin, searchParams, setSearchParams]);
 
-  const filterProduct = (product) => {
-    if (product.category === 'Conjunto') return false;
-
-    const term = search.trim().toLowerCase();
-    const matchesTerm =
-      !term ||
-      product.description.toLowerCase().includes(term) ||
-      product.category.toLowerCase().includes(term);
-    const matchesCategory = !category || product.category === category;
-    return matchesTerm && matchesCategory;
-  };
-
-  const sortProducts = (list) => {
-    if (sortBy !== 'price-asc') return list;
-
-    return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-  };
-
-  const filteredAvailable = (data?.available ?? []).filter(filterProduct);
+  const filteredAvailable = useMemo(
+    () =>
+      (data?.available ?? []).filter((product) =>
+        filterStoreProduct(product, search, category),
+      ),
+    [data, search, category],
+  );
   const availableUnits = filteredAvailable.length;
-  const available = sortProducts(groupStorefrontProducts(filteredAvailable));
-  const filteredComing = (data?.coming ?? []).filter(filterProduct);
-  const coming = groupStorefrontProducts(filteredComing);
+  const available = useMemo(() => {
+    const grouped = groupStorefrontProducts(filteredAvailable);
+    return category ? sortByFinalPrice(grouped) : grouped;
+  }, [category, filteredAvailable]);
+
+  const filteredComing = useMemo(
+    () =>
+      (data?.coming ?? []).filter((product) =>
+        filterStoreProduct(product, search, category),
+      ),
+    [data, search, category],
+  );
+  const coming = useMemo(
+    () => groupStorefrontProducts(filteredComing),
+    [filteredComing],
+  );
   const comingUnits = filteredComing.length;
   const hasFilters = Boolean(search.trim() || category);
 
@@ -899,26 +917,17 @@ export default function TiendaOnlinePage() {
           onChange={(event) => setSearch(event.target.value)}
           aria-label="Buscar productos en la tienda"
         />
-        <div className="mt-2 flex items-center gap-2">
-          <div className="flex-1">
-            <Select
-              aria-label="Ordenar productos"
-              options={SORT_OPTIONS}
-              variant="light"
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value)}
-            />
-          </div>
-          {hasFilters ? (
+        {hasFilters ? (
+          <div className="mt-2 flex justify-end">
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-lg border border-store-line bg-store-surface px-3 text-[11px] font-medium text-brand-700"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-store-line bg-store-surface px-3 text-[11px] font-medium text-brand-700"
             >
               <TbFilterOff size={17} aria-hidden="true" /> Limpiar
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {categories.length > 0 ? (
