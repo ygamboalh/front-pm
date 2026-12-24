@@ -5,7 +5,7 @@ import {
   createShopping,
   deleteShopping,
   fetchAllShoppingEncargos,
-  fetchAllShoppingOptions,
+  fetchOpenProductShopping,
   fetchOpenShopping,
   fetchShoppingEncargoCounts,
   fetchShoppingEncargos,
@@ -46,10 +46,10 @@ export function useOpenShopping() {
   });
 }
 
-export function useAllShoppingOptions(enabled = true) {
+export function useOpenProductShopping(enabled = true) {
   return useQuery({
-    queryKey: queryKeys.shoppings.options,
-    queryFn: fetchAllShoppingOptions,
+    queryKey: queryKeys.shoppings.openProduct,
+    queryFn: fetchOpenProductShopping,
     enabled,
     staleTime: 30 * 1000,
   });

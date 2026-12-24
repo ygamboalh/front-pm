@@ -20,7 +20,7 @@ import {
   isNonCalculatedCategory,
 } from '@/shared/lib/constants';
 import { getShoppingCode } from '@/features/compras/api';
-import { useAllShoppingOptions } from '@/features/compras/hooks';
+import { useOpenProductShopping } from '@/features/compras/hooks';
 import {
   GAIN_PERCENT_OPTIONS,
   DISCOUNT_OPTIONS,
@@ -81,11 +81,39 @@ export default function ProductFormModal({
   const formId = useId();
   const saveProduct = useSaveProduct();
   const typesQuery = useProductTypes();
-  const shoppingsQuery = useAllShoppingOptions(open);
-  const shoppings = useMemo(
-    () => shoppingsQuery.data ?? [],
-    [shoppingsQuery.data],
-  );
+  const openShoppingQuery = useOpenProductShopping(open);
+  const openShopping = openShoppingQuery.data ?? null;
+  const shoppingOptions = useMemo(() => {
+    const list = [];
+
+    if (openShopping?.documentId) list.push(openShopping);
+
+    const currentShopping = product?.shopping;
+    if (
+      currentShopping?.documentId &&
+      !list.some((item) => item.documentId === currentShopping.documentId)
+    ) {
+      list.push(currentShopping);
+    }
+
+    if (
+      initialShoppingId &&
+      !list.some((item) => item.documentId === initialShoppingId)
+    ) {
+      list.push({
+        documentId: initialShoppingId,
+        purchaseType:
+          initialPurchaseType === 'local' ? 'local' : 'internet',
+      });
+    }
+
+    return list;
+  }, [
+    openShopping,
+    product?.shopping,
+    initialShoppingId,
+    initialPurchaseType,
+  ]);
   const defaultShoppingAppliedRef = useRef(false);
   const shoppingValueAppliedRef = useRef(false);
   const baseCategories = typesQuery.data?.length
@@ -172,7 +200,7 @@ export default function ProductFormModal({
     if (
       !open ||
       shoppingValueAppliedRef.current ||
-      !shoppingsQuery.isSuccess
+      !openShoppingQuery.isSuccess
     ) {
       return;
     }
@@ -183,40 +211,42 @@ export default function ProductFormModal({
       : initialShoppingId || getValues('shoppingDocumentId');
 
     if (!intended) return;
-    if (!shoppings.some((item) => item.documentId === intended)) return;
+    if (!shoppingOptions.some((item) => item.documentId === intended)) return;
 
     setValue('shoppingDocumentId', intended, { shouldDirty: false });
   }, [
     open,
     product,
     initialShoppingId,
-    shoppingsQuery.isSuccess,
-    shoppings,
+    openShoppingQuery.isSuccess,
+    shoppingOptions,
     getValues,
     setValue,
   ]);
 
   useEffect(() => {
     if (!open || product || initialShoppingId) return;
-    if (!shoppingsQuery.isSuccess || defaultShoppingAppliedRef.current) return;
+    if (!openShoppingQuery.isSuccess || defaultShoppingAppliedRef.current) {
+      return;
+    }
 
     defaultShoppingAppliedRef.current = true;
     if (getValues('shoppingDocumentId')) return;
     if (isNonCalculatedCategory(getValues('category'))) return;
+    if (!openShopping?.documentId) return;
 
-    const latest = shoppings[0];
-    if (!latest) return;
-
-    setValue('shoppingDocumentId', latest.documentId, { shouldDirty: false });
-    if (latest.purchaseType === 'local') {
+    setValue('shoppingDocumentId', openShopping.documentId, {
+      shouldDirty: false,
+    });
+    if (openShopping.purchaseType === 'local') {
       setValue('purchaseOrigin', 'local', { shouldDirty: false });
     }
   }, [
     open,
     product,
     initialShoppingId,
-    shoppingsQuery.isSuccess,
-    shoppings,
+    openShoppingQuery.isSuccess,
+    openShopping,
     getValues,
     setValue,
   ]);
@@ -232,7 +262,7 @@ export default function ProductFormModal({
     ? [{ value: '', label: 'No aplica (Conjunto)' }]
     : [
         { value: '', label: 'Sin compra' },
-        ...shoppings.map((shopping) => ({
+        ...shoppingOptions.map((shopping) => ({
           value: shopping.documentId,
           label: `${getShoppingCode(shopping)} · ${
             PURCHASE_TYPE_LABELS[
@@ -479,7 +509,7 @@ export default function ProductFormModal({
                 error={errors.shoppingDocumentId?.message}
                 {...register('shoppingDocumentId', {
                   onChange: (event) => {
-                    const selected = shoppings.find(
+                    const selected = shoppingOptions.find(
                       (item) => item.documentId === event.target.value,
                     );
 

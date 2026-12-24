@@ -71,28 +71,17 @@ export async function fetchOpenShopping() {
   return data.data?.[0] ?? null;
 }
 
-export async function fetchAllShoppingOptions() {
-  const pageSize = 100;
-  let page = 1;
-  let pageCount = 1;
-  const items = [];
+export async function fetchOpenProductShopping() {
+  const { data } = await strapiClient.get('/api/shoppings', {
+    params: {
+      'filters[isClosed][$eq]': false,
+      'filters[isProductPurchase][$eq]': true,
+      'pagination[pageSize]': 1,
+      sort: 'shoppingCreatedAt:desc',
+    },
+  });
 
-  do {
-    const { data } = await strapiClient.get('/api/shoppings', {
-      params: {
-        'filters[isProductPurchase][$eq]': true,
-        'pagination[page]': page,
-        'pagination[pageSize]': pageSize,
-        sort: 'shoppingCreatedAt:desc',
-      },
-    });
-
-    items.push(...(data.data ?? []));
-    pageCount = data.meta?.pagination?.pageCount ?? 1;
-    page += 1;
-  } while (page <= pageCount);
-
-  return items;
+  return data.data?.[0] ?? null;
 }
 
 export async function fetchShoppingProducts(shoppingDocumentId) {
