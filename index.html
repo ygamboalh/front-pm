@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/pm.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Tienda en línea" />
     <meta name="color-scheme" content="only light" />
@@ -35,6 +36,71 @@
     <meta name="twitter:image" content="https://pm-backend-strapi-production.up.railway.app/uploads/og_image_4585d28e96.png" />
 
     <style>
+      html,
+      body {
+        margin: 0;
+        background: #f5f7fb;
+      }
+
+      #boot-spinner {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5f7fb;
+      }
+
+      #boot-spinner .boot-spinner-box {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: min(72vw, 18rem);
+        height: min(72vw, 18rem);
+      }
+
+      #boot-spinner img {
+        position: relative;
+        z-index: 2;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+
+      #boot-spinner .boot-spinner-ping,
+      #boot-spinner .boot-spinner-pulse {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+      }
+
+      #boot-spinner .boot-spinner-ping {
+        background: #ec4899;
+        animation: boot-spinner-ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+      }
+
+      #boot-spinner .boot-spinner-pulse {
+        background: rgb(236 72 153 / 0.25);
+        animation: boot-spinner-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+
+      @keyframes boot-spinner-ping {
+        75%,
+        100% {
+          transform: scale(2);
+          opacity: 0;
+        }
+      }
+
+      @keyframes boot-spinner-pulse {
+        50% {
+          opacity: 0.45;
+        }
+      }
+
       #boot-fallback {
         position: fixed;
         inset: 0;
@@ -78,7 +144,15 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-spinner" role="status" aria-label="Cargando aplicación">
+        <div class="boot-spinner-box">
+          <span class="boot-spinner-ping" aria-hidden="true"></span>
+          <span class="boot-spinner-pulse" aria-hidden="true"></span>
+          <img src="/pm.png" alt="" width="288" height="288" />
+        </div>
+      </div>
+    </div>
     <div id="boot-fallback" hidden>
       <p>No se pudo cargar la aplicación</p>
       <span>Comprueba tu conexión e inténtalo de nuevo.</span>
@@ -89,8 +163,16 @@
         var fallback = document.getElementById('boot-fallback');
         var root = document.getElementById('root');
 
+        function appMounted() {
+          return (
+            !!root &&
+            root.childElementCount > 0 &&
+            !root.querySelector('#boot-spinner')
+          );
+        }
+
         function hideIfMounted() {
-          if (root && root.childElementCount > 0) {
+          if (appMounted()) {
             fallback.hidden = true;
           }
         }
@@ -100,7 +182,7 @@
         }
 
         window.setTimeout(function () {
-          if (root && root.childElementCount === 0) {
+          if (!appMounted()) {
             fallback.hidden = false;
           }
         }, 7000);
