@@ -4,7 +4,6 @@ import {
   TbBrandWhatsapp,
   TbClock,
   TbDownload,
-  TbFilterOff,
   TbHome,
   TbLayoutGrid,
   TbLogin,
@@ -907,7 +906,7 @@ export default function TiendaOnlinePage() {
         <Badge variant="success-light">{formatNumber(availableUnits)}</Badge>
       </div>
 
-      <div className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
+      <div className="relative w-full">
         <Input
           icon={TbSearch}
           iconSize={18}
@@ -916,17 +915,17 @@ export default function TiendaOnlinePage() {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           aria-label="Buscar productos en la tienda"
+          className={hasFilters ? '!pr-24' : undefined}
         />
         {hasFilters ? (
-          <div className="mt-2 flex justify-end">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-store-line bg-store-surface px-3 text-[11px] font-medium text-brand-700"
-            >
-              <TbFilterOff size={17} aria-hidden="true" /> Limpiar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={clearFilters}
+            aria-label="Limpiar búsqueda y filtros"
+            className="absolute right-1.5 top-1/2 inline-flex h-9 -translate-y-1/2 items-center rounded-lg px-2.5 text-[11px] font-semibold text-brand-700 transition hover:bg-brand-500/10"
+          >
+            Limpiar
+          </button>
         ) : null}
       </div>
 
