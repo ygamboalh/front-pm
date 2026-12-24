@@ -50,7 +50,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pm.png', 'icons/*.png'],
+      includeAssets: ['favicon.svg', 'pm.png', 'splash.png', 'icons/*.png'],
       manifest: {
         name: 'Primera Mano',
         short_name: 'Primera Mano',
@@ -60,7 +60,7 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#F5F7FB',
+        background_color: '#FFD400',
         theme_color: '#FFD400',
         icons: [
           {

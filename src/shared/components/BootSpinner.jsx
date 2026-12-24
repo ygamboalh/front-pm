@@ -9,7 +9,7 @@ export default function BootSpinner({
       role="status"
       aria-label={label}
       className={cn(
-        'fixed inset-0 z-[9998] flex items-center justify-center bg-[#F5F7FB]',
+        'fixed inset-0 z-[9998] flex items-center justify-center bg-[#FFD400]',
         className,
       )}
     >
@@ -23,7 +23,7 @@ export default function BootSpinner({
           className="absolute inset-0 animate-pulse rounded-full bg-pink-500/25 [animation-duration:2s] [animation-timing-function:cubic-bezier(0.4,0,0.6,1)]"
         />
         <img
-          src="/pm.png"
+          src="/splash.png"
           alt=""
           width="288"
           height="288"
