@@ -40,6 +40,7 @@ import { useAuthStore } from '@/features/auth/store/authStore';
 import { isAdminUser } from '@/features/auth/utils';
 import { useMyNotifications } from '@/features/notifications/hooks';
 import StoreInstallBanner from '../components/StoreInstallBanner';
+import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
 import StoreNotificationsModal from '../components/StoreNotificationsModal';
@@ -370,11 +371,9 @@ function HomeScreen({
               >
                 <div className="relative aspect-[4/5] bg-store-soft">
                   {image ? (
-                    <img
+                    <StoreCardImage
                       src={image}
                       alt={product.description}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
                     />
                   ) : (
                     <span className="flex h-full items-center justify-center text-store-ink-faint">

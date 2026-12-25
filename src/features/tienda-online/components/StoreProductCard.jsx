@@ -18,6 +18,7 @@ import {
   storeProductPath,
 } from '../api';
 import { resolveProductPricing } from '../pricing';
+import StoreCardImage from './StoreCardImage';
 
 export default function StoreProductCard({
   product,
@@ -62,14 +63,10 @@ export default function StoreProductCard({
             className="block h-full w-full cursor-pointer"
             aria-label={`Ver detalles de ${product.description}`}
           >
-            <img
+            <StoreCardImage
               src={image}
               alt={product.description}
-              loading="lazy"
-              className={cn(
-                'h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]',
-                coming && 'opacity-70 grayscale-[35%]',
-              )}
+              coming={coming}
             />
           </Link>
         ) : (
