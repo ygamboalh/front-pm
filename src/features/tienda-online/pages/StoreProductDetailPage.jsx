@@ -21,6 +21,7 @@ import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { APP_NAME } from '@/shared/lib/constants';
 import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
+import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreReserveModal from '../components/StoreReserveModal';
 import { useStorefront } from '../hooks';
@@ -504,10 +505,10 @@ export default function StoreProductDetailPage() {
         <section className="relative overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
           <div className="relative aspect-[4/5] bg-store-soft">
             {image ? (
-              <img
+              <StoreCardImage
                 src={image}
                 alt={product.description}
-                className="h-full w-full object-cover"
+                loading="eager"
               />
             ) : (
               <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
