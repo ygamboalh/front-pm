@@ -17,7 +17,7 @@ export function storeProductPath(id) {
 }
 
 const STORE_PUBLIC_URL = (
-  import.meta.env.VITE_STORE_PUBLIC_URL || 'https://pm-niquero.vercel.app'
+  import.meta.env.VITE_STORE_PUBLIC_URL || 'https://www.pm-niquero.com'
 ).replace(/\/+$/, '');
 
 export function storeSharePath(publicCode) {
