@@ -391,7 +391,6 @@ export default function MonthlyReportsSection() {
                       <TableHeaderCell align="right">Meta</TableHeaderCell>
                       <TableHeaderCell align="right">% meta</TableHeaderCell>
                       <TableHeaderCell align="right">Ganancia real</TableHeaderCell>
-                      <TableHeaderCell align="right">Inv. recuperada</TableHeaderCell>
                       <TableHeaderCell align="right">Fondo total</TableHeaderCell>
                       <TableHeaderCell align="right">Clientes registrados</TableHeaderCell>
                       <TableHeaderCell align="right">Pedidos entregados</TableHeaderCell>
@@ -401,7 +400,7 @@ export default function MonthlyReportsSection() {
                   <TableBody>
                     {comparisonRows.length === 0 ? (
                       <TableEmpty
-                        colSpan={10}
+                        colSpan={9}
                         icon={TbChartBar}
                         title="Todavía no hay cierres"
                         description="Cuando cierres el mes actual, aparecerá aquí junto a los próximos meses cerrados."
@@ -452,12 +451,6 @@ export default function MonthlyReportsSection() {
                               )}
                             >
                               {formatCup(row.realGain)}
-                            </TableCell>
-                            <TableCell
-                              align="right"
-                              className="whitespace-nowrap font-semibold tabular-nums text-gain"
-                            >
-                              {formatCup(row.recoveredInvestment)}
                             </TableCell>
                             <TableCell
                               align="right"
