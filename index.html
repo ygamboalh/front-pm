@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/splash.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Tienda en línea" />
     <meta name="color-scheme" content="only light" />
@@ -36,8 +35,8 @@
     <meta name="twitter:image" content="https://pm-backend-strapi-production.up.railway.app/uploads/og_image_4585d28e96.png" />
 
     <style>
-      html,
-      body {
+      html.pm-store-boot,
+      html.pm-store-boot body {
         margin: 0;
         background: #ffd400;
       }
@@ -144,15 +143,7 @@
     </style>
   </head>
   <body>
-    <div id="root">
-      <div id="boot-spinner" role="status" aria-label="Cargando aplicación">
-        <div class="boot-spinner-box">
-          <span class="boot-spinner-ping" aria-hidden="true"></span>
-          <span class="boot-spinner-pulse" aria-hidden="true"></span>
-          <img src="/splash.png" alt="" width="288" height="288" />
-        </div>
-      </div>
-    </div>
+    <div id="root"></div>
     <div id="boot-fallback" hidden>
       <p>No se pudo cargar la aplicación</p>
       <span>Comprueba tu conexión e inténtalo de nuevo.</span>
@@ -162,6 +153,28 @@
       (function () {
         var fallback = document.getElementById('boot-fallback');
         var root = document.getElementById('root');
+        var path = window.location.pathname;
+        var isStoreBoot =
+          path === '/tienda-online' || path === '/tienda-online/';
+
+        if (isStoreBoot && root) {
+          document.documentElement.classList.add('pm-store-boot');
+          window.__PM_STORE_BOOT__ = true;
+
+          var preload = document.createElement('link');
+          preload.rel = 'preload';
+          preload.as = 'image';
+          preload.href = '/splash.png';
+          document.head.appendChild(preload);
+
+          root.innerHTML =
+            '<div id="boot-spinner" role="status" aria-label="Cargando aplicación">' +
+            '<div class="boot-spinner-box">' +
+            '<span class="boot-spinner-ping" aria-hidden="true"></span>' +
+            '<span class="boot-spinner-pulse" aria-hidden="true"></span>' +
+            '<img src="/splash.png" alt="" width="288" height="288" />' +
+            '</div></div>';
+        }
 
         function appMounted() {
           return (

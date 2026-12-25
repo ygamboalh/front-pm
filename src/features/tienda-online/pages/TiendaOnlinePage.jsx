@@ -22,12 +22,12 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
-import BootSpinner from '@/shared/components/BootSpinner';
 import Button from '@/shared/components/ui/Button';
 import Card from '@/shared/components/ui/Card';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import Input from '@/shared/components/ui/Input';
+import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { resolveMediaThumbnail } from '@/shared/api/media';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { useAppInfo } from '@/shared/hooks/useAppInfo';
@@ -489,6 +489,27 @@ function HomeScreen({
   );
 }
 
+function StoreSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div
+          key={index}
+          className="overflow-hidden rounded-2xl border border-store-line bg-store-surface"
+        >
+          <Skeleton light className="aspect-[4/5] w-full rounded-none" />
+          <div className="space-y-2 p-3">
+            <Skeleton light className="h-2.5 w-20" />
+            <Skeleton light className="h-4 w-full" />
+            <Skeleton light className="h-4 w-2/3" />
+            <Skeleton light className="mt-3 h-8 w-24" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function resolveGreetingName(user) {
   const fullName = String(user?.clientName || '').trim();
   const fallback = String(user?.username || '')
@@ -553,6 +574,8 @@ export default function TiendaOnlinePage() {
   const syncCart = useCartStore((state) => state.syncItems);
 
   useEffect(() => {
+    window.__PM_STORE_BOOT__ = false;
+    document.documentElement.classList.remove('pm-store-boot');
     document.title = `Tienda online · ${APP_NAME}`;
     document.documentElement.classList.add('store-light');
     document.body.classList.add('store-light');
@@ -1015,10 +1038,6 @@ export default function TiendaOnlinePage() {
     </div>
   );
 
-  if (storefrontQuery.isLoading) {
-    return <BootSpinner />;
-  }
-
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
       <header className="sticky top-0 z-30 border-b border-slate-900/10 bg-[#FFD400] pt-[env(safe-area-inset-top)]">
@@ -1191,7 +1210,9 @@ export default function TiendaOnlinePage() {
       ) : null}
 
       <main className="mx-auto w-full max-w-md px-4 pb-28 pt-2">
-        {storefrontQuery.isError ? (
+        {storefrontQuery.isLoading ? (
+          <StoreSkeleton />
+        ) : storefrontQuery.isError ? (
           <Card className="!border-store-line !bg-store-surface px-6 py-12 text-center shadow-store-card">
             <TbPackage size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium text-store-ink">No se pudo cargar la tienda</p>

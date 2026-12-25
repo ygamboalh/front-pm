@@ -1,9 +1,18 @@
+import { useEffect } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 export default function BootSpinner({
   className,
   label = 'Cargando aplicación',
 }) {
+  useEffect(
+    () => () => {
+      window.__PM_STORE_BOOT__ = false;
+      document.documentElement.classList.remove('pm-store-boot');
+    },
+    [],
+  );
+
   return (
     <div
       role="status"
