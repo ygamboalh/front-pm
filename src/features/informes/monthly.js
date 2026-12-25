@@ -40,6 +40,8 @@ export function buildMonthlyMetrics({
   products = [],
   cashMovements = [],
   encargos = [],
+  clients = [],
+  orders = [],
   year,
   month,
 }) {
@@ -99,6 +101,18 @@ export function buildMonthlyMetrics({
   const cashBalance = round(Number(cashMovements[0]?.resto) || 0);
   const totalFund =
     storeInventory + purchasedInventory + cashBalance - pendingShipping;
+  const registeredClients = clients.filter((client) => {
+    const role = String(client?.role || '').trim().toLowerCase();
+    return (
+      role === 'client' &&
+      isInMonth(client?.registerDate || client?.createdAt, year, month)
+    );
+  }).length;
+  const deliveredOrders = orders.filter(
+    (order) =>
+      String(order?.status || '').trim() === 'Entregada' &&
+      isInMonth(order?.deliveredAt || order?.updatedAt, year, month),
+  ).length;
 
   return {
     salesCount: soldThisMonth.length,
@@ -114,5 +128,7 @@ export function buildMonthlyMetrics({
     purchasedInventory,
     pendingShipping,
     totalFund: round(totalFund),
+    registeredClients,
+    deliveredOrders,
   };
 }

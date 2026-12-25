@@ -1,6 +1,8 @@
 import { strapiClient } from '@/shared/api/strapiClient';
 import { fetchCashMovements } from '@/features/caja/api';
+import { fetchClients } from '@/features/clientes/api';
 import { normalizeConfiguration } from '@/features/configuracion/api';
+import { fetchOrders } from '@/features/orders/api';
 import { isNonCalculatedCategory } from '@/shared/lib/constants';
 import { marginPercent } from '@/shared/lib/margins';
 import { buildMonthlyMetrics } from './monthly';
@@ -299,31 +301,36 @@ export async function fetchMonthlyReports() {
 }
 
 export async function fetchMonthlyReportPreview({ year, month }) {
-  const [products, cashMovements, encargos] = await Promise.all([
-    fetchAllCollection('/api/products', [
-      'category',
-      'deliveredStatus',
-      'totalCost',
-      'soldPrice',
-      'soldDate',
-      'buyDate',
-      'weight',
-      'poundPrice',
-      'usdPrice',
-      'takenByVendor',
-    ]),
-    fetchCashMovements(),
-    fetchAllCollection(
-      '/api/encargos',
-      ['productWeight', 'poundPrice', 'deliveredStatus'],
-      { populate: 'shopping' },
-    ),
-  ]);
+  const [products, cashMovements, encargos, clients, orders] =
+    await Promise.all([
+      fetchAllCollection('/api/products', [
+        'category',
+        'deliveredStatus',
+        'totalCost',
+        'soldPrice',
+        'soldDate',
+        'buyDate',
+        'weight',
+        'poundPrice',
+        'usdPrice',
+        'takenByVendor',
+      ]),
+      fetchCashMovements(),
+      fetchAllCollection(
+        '/api/encargos',
+        ['productWeight', 'poundPrice', 'deliveredStatus'],
+        { populate: 'shopping' },
+      ),
+      fetchClients(),
+      fetchOrders(),
+    ]);
 
   return buildMonthlyMetrics({
     products,
     cashMovements,
     encargos,
+    clients,
+    orders,
     year,
     month,
   });

@@ -392,15 +392,16 @@ export default function MonthlyReportsSection() {
                       <TableHeaderCell align="right">% meta</TableHeaderCell>
                       <TableHeaderCell align="right">Ganancia real</TableHeaderCell>
                       <TableHeaderCell align="right">Inv. recuperada</TableHeaderCell>
-                      <TableHeaderCell align="right">Inv. compras</TableHeaderCell>
                       <TableHeaderCell align="right">Fondo total</TableHeaderCell>
+                      <TableHeaderCell align="right">Clientes registrados</TableHeaderCell>
+                      <TableHeaderCell align="right">Pedidos entregados</TableHeaderCell>
                       <TableHeaderCell>Estado</TableHeaderCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {comparisonRows.length === 0 ? (
                       <TableEmpty
-                        colSpan={9}
+                        colSpan={10}
                         icon={TbChartBar}
                         title="Todavía no hay cierres"
                         description="Cuando cierres el mes actual, aparecerá aquí junto a los próximos meses cerrados."
@@ -458,9 +459,6 @@ export default function MonthlyReportsSection() {
                             >
                               {formatCup(row.recoveredInvestment)}
                             </TableCell>
-                            <TableCell align="right" className="tabular-nums">
-                              {formatCup(row.purchaseInvestment)}
-                            </TableCell>
                             <TableCell
                               align="right"
                               className={cn(
@@ -469,6 +467,12 @@ export default function MonthlyReportsSection() {
                               )}
                             >
                               {formatCup(row.totalFund)}
+                            </TableCell>
+                            <TableCell align="right" className="tabular-nums">
+                              {formatNumber(row.registeredClients ?? 0)}
+                            </TableCell>
+                            <TableCell align="right" className="tabular-nums">
+                              {formatNumber(row.deliveredOrders ?? 0)}
                             </TableCell>
                             <TableCell>
                               <Badge variant={row.isClosed ? 'neutral' : 'brand'}>
