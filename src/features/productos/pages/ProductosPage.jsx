@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   TbBox,
   TbCalendarMonth,
+  TbCopy,
   TbEye,
   TbFilterOff,
   TbHome,
@@ -294,6 +295,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [duplicating, setDuplicating] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [vendorTarget, setVendorTarget] = useState(null);
   const [returnTarget, setReturnTarget] = useState(null);
@@ -400,7 +402,22 @@ export default function ProductosPage({ mode = 'tienda' }) {
 
   const openCreate = () => {
     setEditing(null);
+    setDuplicating(null);
     formModal.open();
+  };
+
+  const openDuplicate = (product) => {
+    detailModal.close();
+    setEditing(null);
+    setDuplicating(product);
+    setNavDirection('next');
+    formModal.open();
+  };
+
+  const closeFormModal = () => {
+    setDuplicating(null);
+    setEditing(null);
+    formModal.close();
   };
 
   const openDetail = (product) => {
@@ -412,6 +429,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const openEdit = (product) => {
     detailModal.close();
     setNavDirection('next');
+    setDuplicating(null);
     setEditing(product);
     formModal.open();
   };
@@ -921,25 +939,38 @@ export default function ProductosPage({ mode = 'tienda' }) {
                       <TableRow key={product.documentId || product.id}>
                         <TableCell>
                           <div className="flex items-center gap-3">
-                            {thumbnail ? (
-                              <img
-                                src={thumbnail}
-                                alt={product.productDescription || 'Producto'}
-                                className={cn(
-                                  'shrink-0 rounded-lg object-cover ring-1 ring-line',
-                                  config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
-                                )}
-                              />
-                            ) : (
-                              <span
-                                className={cn(
-                                  'flex shrink-0 items-center justify-center rounded-lg bg-surface-raised text-ink-faint',
-                                  config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
-                                )}
-                              >
-                                <TbPhoto size={27} aria-hidden="true" />
-                              </span>
-                            )}
+                            <div className="relative shrink-0">
+                              {thumbnail ? (
+                                <img
+                                  src={thumbnail}
+                                  alt={product.productDescription || 'Producto'}
+                                  className={cn(
+                                    'rounded-lg object-cover ring-1 ring-line',
+                                    config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
+                                  )}
+                                />
+                              ) : (
+                                <span
+                                  className={cn(
+                                    'flex items-center justify-center rounded-lg bg-surface-raised text-ink-faint',
+                                    config.stockFilter ? 'h-14 w-14' : 'h-11 w-11',
+                                  )}
+                                >
+                                  <TbPhoto size={27} aria-hidden="true" />
+                                </span>
+                              )}
+                              {mode === 'tienda' || mode === 'comprados' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openDuplicate(product)}
+                                  aria-label={`Duplicar ${product.productDescription || 'producto'}`}
+                                  title="Duplicar producto"
+                                  className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white shadow-md ring-2 ring-surface transition hover:bg-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                                >
+                                  <TbCopy size={11} aria-hidden="true" />
+                                </button>
+                              ) : null}
+                            </div>
                             <div className="min-w-0">
                               <div className="flex min-w-0 items-center gap-1.5">
                                 {product.productLink ? (
@@ -1377,8 +1408,9 @@ export default function ProductosPage({ mode = 'tienda' }) {
 
       <ProductFormModal
         open={formModal.isOpen}
-        onClose={formModal.close}
+        onClose={closeFormModal}
         product={editing}
+        duplicateProduct={duplicating}
         configuration={configurationQuery.data}
         reservedBy={editingReservedBy}
         onPrev={() => navigateProduct(-1)}

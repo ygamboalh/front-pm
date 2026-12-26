@@ -65,6 +65,7 @@ export default function ProductFormModal({
   open,
   onClose,
   product,
+  duplicateProduct = null,
   configuration,
   reservedBy = '',
   onPrev,
@@ -78,6 +79,8 @@ export default function ProductFormModal({
   initialPurchaseType = '',
 }) {
   const isEditing = Boolean(product);
+  const isDuplicating = Boolean(duplicateProduct) && !product;
+  const sourceProduct = product || duplicateProduct;
   const formId = useId();
   const saveProduct = useSaveProduct();
   const typesQuery = useProductTypes();
@@ -120,8 +123,8 @@ export default function ProductFormModal({
     ? typesQuery.data
     : PRODUCT_CATEGORY_OPTIONS;
   const categoryValues =
-    product?.category && !baseCategories.includes(product.category)
-      ? [product.category, ...baseCategories]
+    sourceProduct?.category && !baseCategories.includes(sourceProduct.category)
+      ? [sourceProduct.category, ...baseCategories]
       : baseCategories;
   const categoryOptions = toSelectOptions(categoryValues);
 
@@ -141,7 +144,7 @@ export default function ProductFormModal({
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(productSchema),
-    defaultValues: getProductDefaults(product, configuration),
+    defaultValues: getProductDefaults(sourceProduct, configuration),
   });
 
   const watchedValues = watch();
@@ -152,7 +155,7 @@ export default function ProductFormModal({
   const received = Boolean(watchedValues.received);
   const inDiscount = Boolean(watchedValues.isInDiscount);
   const canMarkReceived = ['Comprado', 'Enviado'].includes(
-    product?.deliveredStatus || 'Comprado',
+    sourceProduct?.deliveredStatus || 'Comprado',
   );
   const showArrivalDate = (canMarkReceived && received) || Boolean(watchedValues.arrivedAt);
   const { totalCost, gainPlanned, gainPercent } = computeProductCosts(watchedValues);
@@ -165,8 +168,15 @@ export default function ProductFormModal({
 
   useEffect(() => {
     if (open) {
-      const defaults = getProductDefaults(product, configuration);
-      if (!product) {
+      const defaults = getProductDefaults(sourceProduct, configuration);
+      if (isDuplicating) {
+        defaults.shoppingDocumentId = '';
+        defaults.preAsignedTo = '';
+        defaults.received = false;
+        defaults.arrivedAt = '';
+        defaults.isInDiscount = false;
+        defaults.quantity = 1;
+      } else if (!product) {
         if (initialShoppingId) {
           defaults.shoppingDocumentId = initialShoppingId;
         }
@@ -177,10 +187,10 @@ export default function ProductFormModal({
       reset(defaults);
       defaultShoppingAppliedRef.current = false;
       shoppingValueAppliedRef.current = false;
-      const images = Array.isArray(product?.productImage)
-        ? product.productImage
-        : product?.productImage
-          ? [product.productImage]
+      const images = Array.isArray(sourceProduct?.productImage)
+        ? sourceProduct.productImage
+        : sourceProduct?.productImage
+          ? [sourceProduct.productImage]
           : [];
       setExistingImages(images);
       setNewFiles([]);
@@ -190,6 +200,9 @@ export default function ProductFormModal({
   }, [
     open,
     product,
+    duplicateProduct,
+    isDuplicating,
+    sourceProduct,
     configuration,
     initialShoppingId,
     initialPurchaseType,
@@ -358,9 +371,13 @@ export default function ProductFormModal({
       toast.success(
         isEditing
           ? 'Producto actualizado'
-          : quantity > 1
-            ? `${quantity} productos creados`
-            : 'Producto creado',
+          : isDuplicating
+            ? quantity > 1
+              ? `${quantity} copias creadas`
+              : 'Producto duplicado'
+            : quantity > 1
+              ? `${quantity} productos creados`
+              : 'Producto creado',
       );
       onClose();
     } catch (error) {
@@ -384,6 +401,8 @@ export default function ProductFormModal({
               </span>
             ) : null}
           </span>
+        ) : isDuplicating ? (
+          'Duplicar producto'
         ) : (
           'Nuevo producto'
         )
@@ -391,7 +410,9 @@ export default function ProductFormModal({
       description={
         isEditing
           ? product?.productDescription
-          : 'Registra un artículo del inventario y sus imágenes.'
+          : isDuplicating
+            ? `Copia de ${duplicateProduct?.productDescription || 'producto'}`
+            : 'Registra un artículo del inventario y sus imágenes.'
       }
       size="2xl"
       closeOnBackdrop={!saving}
@@ -416,9 +437,13 @@ export default function ProductFormModal({
           <Button type="submit" form={formId} loading={saving}>
             {isEditing
               ? 'Guardar cambios'
-              : quantity > 1
-                ? `Crear ${quantity} productos`
-                : 'Crear producto'}
+              : isDuplicating
+                ? quantity > 1
+                  ? `Crear ${quantity} copias`
+                  : 'Guardar copia'
+                : quantity > 1
+                  ? `Crear ${quantity} productos`
+                  : 'Crear producto'}
           </Button>
         </>
       }
@@ -426,7 +451,13 @@ export default function ProductFormModal({
       <div className="space-y-2.5">
         <form
           id={formId}
-          key={product?.documentId || product?.id || 'new'}
+          key={
+            product?.documentId ||
+            product?.id ||
+            (duplicateProduct
+              ? `duplicate-${duplicateProduct.documentId || duplicateProduct.id}`
+              : 'new')
+          }
           onSubmit={onSubmit}
           className={cn(
             'space-y-2.5',
