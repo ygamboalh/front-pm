@@ -98,6 +98,12 @@ const SHIPPING_STATUS_OPTIONS = [
   { value: 'Enviado', label: 'Enviados' },
 ];
 
+const PURCHASE_ORIGIN_OPTIONS = [
+  { value: '', label: 'Todos los orígenes' },
+  { value: 'internet', label: 'Comprados en internet' },
+  { value: 'local', label: 'Comprados locales' },
+];
+
 const MODES = {
   tienda: {
     status: 'Recibido',
@@ -288,6 +294,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
   const [category, setCategory] = useState('');
+  const [purchaseOrigin, setPurchaseOrigin] = useState('');
   const [stock, setStock] = useState('');
   const [reservedOnly, setReservedOnly] = useState('');
   const [shippingStatus, setShippingStatus] = useState('');
@@ -317,6 +324,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
         ? shippingStatus || config.statuses
         : config.status,
       category,
+      purchaseOrigin: config.stockFilter ? purchaseOrigin : '',
       stock: config.dateFilter ? '' : stock,
       reserved: config.reservedFilter ? reservedOnly : '',
       soldDate: config.dateFilter ? saleDate : '',
@@ -330,7 +338,9 @@ export default function ProductosPage({ mode = 'tienda' }) {
       config.dateFilter,
       config.sort,
       config.reservedFilter,
+      config.stockFilter,
       category,
+      purchaseOrigin,
       stock,
       reservedOnly,
       shippingStatus,
@@ -394,11 +404,26 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const currentUsdPrice = Number(configurationQuery.data?.usdPrice) || 0;
   const hasFilters = config.dateFilter
     ? Boolean(debouncedSearch || category || saleDate)
-    : Boolean(debouncedSearch || category || stock || reservedOnly || shippingStatus);
+    : Boolean(
+        debouncedSearch ||
+          category ||
+          purchaseOrigin ||
+          stock ||
+          reservedOnly ||
+          shippingStatus,
+      );
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearch, category, stock, reservedOnly, shippingStatus, saleDate]);
+  }, [
+    debouncedSearch,
+    category,
+    purchaseOrigin,
+    stock,
+    reservedOnly,
+    shippingStatus,
+    saleDate,
+  ]);
 
   const openCreate = () => {
     setEditing(null);
@@ -473,6 +498,7 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const clearFilters = () => {
     setSearch('');
     setCategory('');
+    setPurchaseOrigin('');
     setStock('');
     setReservedOnly('');
     setShippingStatus('');
@@ -712,6 +738,14 @@ export default function ProductosPage({ mode = 'tienda' }) {
                       options={categoryOptions}
                       value={category}
                       onChange={(event) => setCategory(event.target.value)}
+                    />
+                  </div>
+                  <div className="w-52 max-w-full">
+                    <Select
+                      aria-label="Filtrar por origen de compra"
+                      options={PURCHASE_ORIGIN_OPTIONS}
+                      value={purchaseOrigin}
+                      onChange={(event) => setPurchaseOrigin(event.target.value)}
                     />
                   </div>
                   <div className="w-44 max-w-full">

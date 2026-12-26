@@ -93,6 +93,7 @@ export async function fetchProducts({
   search = '',
   status = '',
   category = '',
+  purchaseOrigin = '',
   stock = '',
   reserved = '',
   soldDate = '',
@@ -126,6 +127,10 @@ export async function fetchProducts({
 
   if (category) {
     params['filters[category][$eq]'] = category;
+  }
+
+  if (purchaseOrigin === 'internet' || purchaseOrigin === 'local') {
+    params['filters[purchaseOrigin][$eq]'] = purchaseOrigin;
   }
 
   if (stock === 'stock') {
