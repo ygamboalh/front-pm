@@ -16,12 +16,11 @@ import Card from '@/shared/components/ui/Card';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
-import { cn } from '@/shared/lib/cn';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
-import { ORDER_DELIVERY_STEPS } from '@/features/orders/api';
+import OrderProgress from '@/features/orders/components/OrderProgress';
 import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
 import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { buildMessengerWhatsAppLink } from '@/features/orders/messenger';
@@ -43,52 +42,6 @@ const ORDER_STATUS_VARIANTS = {
 
 function formatShare(value) {
   return `${percentFormatter.format(Number(value) || 0)}%`;
-}
-
-function OrderProgress({ status }) {
-  const currentIndex = Math.max(0, ORDER_DELIVERY_STEPS.indexOf(status));
-
-  return (
-    <ol
-      className="mt-2 grid grid-cols-4 gap-1.5"
-      aria-label={`Progreso del pedido: ${status}`}
-    >
-      {ORDER_DELIVERY_STEPS.map((step, index) => {
-        const completed = index < currentIndex;
-        const active = index === currentIndex;
-
-        return (
-          <li key={step} className="min-w-0">
-            <span
-              className={cn(
-                'block h-1 rounded-full',
-                completed || active ? 'bg-store-gain' : 'bg-store-soft',
-              )}
-            />
-            <span
-              className={cn(
-                'mt-1 flex min-w-0 items-center gap-0.5 text-[9px] leading-tight',
-                active
-                  ? 'font-semibold text-store-ink'
-                  : completed
-                    ? 'text-store-ink-soft'
-                    : 'text-store-ink-faint',
-              )}
-            >
-              {completed ? (
-                <TbCheck
-                  size={10}
-                  className="shrink-0 text-store-gain"
-                  aria-hidden="true"
-                />
-              ) : null}
-              <span className="truncate">{step}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
 function StatCard({ label, value, unit, hint, tone = 'text-store-ink' }) {

@@ -17,6 +17,7 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDate, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { useMyOrders } from '@/features/orders/hooks';
+import OrderProgress from '@/features/orders/components/OrderProgress';
 import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { resolveStoreImage } from '../api';
 import {
@@ -152,6 +153,8 @@ function OrderRequestCard({
         <TbCalendar size={11} aria-hidden="true" />
         {formatDateTime(order.createdAt)}
       </p>
+
+      <OrderProgress status={order.status} className="mt-2" />
 
       <div className="mt-2 space-y-1.5">
         {rows.map((row, index) => {

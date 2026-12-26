@@ -11,6 +11,7 @@ import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { useMyOrders } from '@/features/orders/hooks';
+import OrderProgress from '@/features/orders/components/OrderProgress';
 import { resolveStoreImage } from '../api';
 
 function OrderItem({ order }) {
@@ -93,6 +94,8 @@ function OrderItem({ order }) {
             {order.createdAt ? formatDate(order.createdAt) : 'Sin fecha'}
           </span>
         </div>
+
+        <OrderProgress status={order.status} className="mt-2" />
 
         {Number(order.discountPercent) > 0 &&
         !(Array.isArray(order.items) && order.items.length > 0) ? (
