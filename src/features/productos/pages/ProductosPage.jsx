@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  TbArrowDown,
+  TbArrowUp,
   TbBox,
   TbCalendarMonth,
   TbCopy,
@@ -102,6 +104,20 @@ const PURCHASE_ORIGIN_OPTIONS = [
   { value: '', label: 'Todos los orígenes' },
   { value: 'internet', label: 'Comprados en internet' },
   { value: 'local', label: 'Comprados locales' },
+];
+
+const TIENDA_SORT_FIELDS = [
+  { value: 'productCreatedAt', label: 'Fecha de alta' },
+  { value: 'arrivedAt', label: 'Fecha de llegada' },
+  { value: 'buyDate', label: 'Fecha de compra' },
+  { value: 'sellPrice', label: 'Precio' },
+  { value: 'outPrice', label: 'P. local' },
+  { value: 'totalCost', label: 'Coste' },
+  { value: 'gainPlanned', label: 'Ganancia' },
+  { value: 'gainPercent', label: '% de ganancia' },
+  { value: 'productDescription', label: 'Nombre' },
+  { value: 'category', label: 'Categoría' },
+  { value: 'weight', label: 'Peso' },
 ];
 
 const MODES = {
@@ -295,6 +311,8 @@ export default function ProductosPage({ mode = 'tienda' }) {
   const debouncedSearch = useDebounce(search, 350);
   const [category, setCategory] = useState('');
   const [purchaseOrigin, setPurchaseOrigin] = useState('');
+  const [sortField, setSortField] = useState('productCreatedAt');
+  const [sortDir, setSortDir] = useState('desc');
   const [stock, setStock] = useState('');
   const [reservedOnly, setReservedOnly] = useState('');
   const [shippingStatus, setShippingStatus] = useState('');
@@ -328,7 +346,9 @@ export default function ProductosPage({ mode = 'tienda' }) {
       stock: config.dateFilter ? '' : stock,
       reserved: config.reservedFilter ? reservedOnly : '',
       soldDate: config.dateFilter ? saleDate : '',
-      sort: config.sort,
+      sort: config.stockFilter
+        ? `${sortField}:${sortDir}`
+        : config.sort,
     }),
     [
       page,
@@ -341,6 +361,8 @@ export default function ProductosPage({ mode = 'tienda' }) {
       config.stockFilter,
       category,
       purchaseOrigin,
+      sortField,
+      sortDir,
       stock,
       reservedOnly,
       shippingStatus,
@@ -419,6 +441,8 @@ export default function ProductosPage({ mode = 'tienda' }) {
     debouncedSearch,
     category,
     purchaseOrigin,
+    sortField,
+    sortDir,
     stock,
     reservedOnly,
     shippingStatus,
@@ -755,6 +779,36 @@ export default function ProductosPage({ mode = 'tienda' }) {
                       value={stock}
                       onChange={(event) => setStock(event.target.value)}
                     />
+                  </div>
+                  <div className="flex max-w-full items-center gap-1.5">
+                    <div className="w-48 max-w-full">
+                      <Select
+                        aria-label="Ordenar productos"
+                        options={TIENDA_SORT_FIELDS}
+                        value={sortField}
+                        onChange={(event) => setSortField(event.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))
+                      }
+                      aria-label={
+                        sortDir === 'asc'
+                          ? 'Orden ascendente, cambiar a descendente'
+                          : 'Orden descendente, cambiar a ascendente'
+                      }
+                      title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
+                      className="inline-flex h-[42px] shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-raised px-3 text-[11px] font-semibold text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+                    >
+                      {sortDir === 'asc' ? (
+                        <TbArrowUp size={16} aria-hidden="true" />
+                      ) : (
+                        <TbArrowDown size={16} aria-hidden="true" />
+                      )}
+                      {sortDir === 'asc' ? 'Asc' : 'Desc'}
+                    </button>
                   </div>
                   <Button
                     variant="secondary"
