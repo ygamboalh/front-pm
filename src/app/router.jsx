@@ -13,6 +13,9 @@ const DashboardPage = lazyWithReload(
 const InformesPage = lazyWithReload(
   () => import('@/features/informes/pages/InformesPage'),
 );
+const InformesMensualesPage = lazyWithReload(
+  () => import('@/features/informes/pages/InformesMensualesPage'),
+);
 const EncargosPage = lazyWithReload(
   () => import('@/features/encargos/pages/EncargosPage'),
 );
@@ -87,6 +90,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'informes', element: <InformesPage /> },
+          { path: 'informes-mensuales', element: <InformesMensualesPage /> },
           { path: 'encargos', element: <EncargosPage /> },
           { path: 'pedidos', element: <OrdersPage /> },
           { path: 'compras', element: <ComprasPage /> },

@@ -2,6 +2,7 @@ import {
   TbAdjustmentsHorizontal,
   TbBasket,
   TbBuildingStore,
+  TbCalendarMonth,
   TbCash,
   TbLayoutDashboard,
   TbPackage,
@@ -20,6 +21,11 @@ const BASE_NAV_GROUPS = [
     items: [
       { to: '/', label: 'Dashboard', icon: TbLayoutDashboard, end: true },
       { to: '/informes', label: 'Informes', icon: TbReportAnalytics },
+      {
+        to: '/informes-mensuales',
+        label: 'Informes mensuales',
+        icon: TbCalendarMonth,
+      },
       {
         to: '/tienda-online',
         label: 'Tienda online',
