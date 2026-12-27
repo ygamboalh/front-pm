@@ -30,6 +30,7 @@ import {
 } from '@/shared/components/ui/Table';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDate, formatNumber } from '@/shared/lib/formatters';
+import { cn } from '@/shared/lib/cn';
 import { PURCHASE_TYPE_LABELS } from '@/shared/lib/constants';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { useConfiguration } from '@/features/configuracion/hooks';
@@ -267,7 +268,13 @@ export default function MisComprasPage() {
                       shopping.isClosed || productCount > 0;
 
                     return (
-                      <TableRow key={shopping.documentId || shopping.id}>
+                      <TableRow
+                        key={shopping.documentId || shopping.id}
+                        className={cn(
+                          !shopping.isClosed &&
+                            'bg-danger/10 hover:bg-danger/15',
+                        )}
+                      >
                         <TableCell className="font-medium text-ink">
                           {getShoppingCode(shopping)}
                         </TableCell>
@@ -305,7 +312,7 @@ export default function MisComprasPage() {
                           {formatCup(missing)}
                         </TableCell>
                         <TableCell>
-                          <Badge variant={shopping.isClosed ? 'neutral' : 'brand'}>
+                          <Badge variant={shopping.isClosed ? 'neutral' : 'danger'}>
                             {shopping.isClosed ? 'Cerrada' : 'Abierta'}
                           </Badge>
                         </TableCell>

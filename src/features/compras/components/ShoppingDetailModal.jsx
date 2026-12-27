@@ -211,7 +211,7 @@ export default function ShoppingDetailModal({
       >
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={isClosed ? 'neutral' : 'brand'}>
+            <Badge variant={isClosed ? 'neutral' : 'danger'}>
               {isClosed ? 'Cerrada' : 'Abierta'}
             </Badge>
             {productMode ? (

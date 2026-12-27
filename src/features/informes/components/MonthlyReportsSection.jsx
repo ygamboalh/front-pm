@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  TbArrowDownRight,
+  TbArrowUpRight,
   TbCalendarMonth,
   TbCash,
   TbChartBar,
@@ -63,7 +65,73 @@ function toneForNumber(value) {
   return (Number(value) || 0) >= 0 ? 'text-gain' : 'text-danger';
 }
 
-function MetricCard({ label, value, hint, tone = 'text-ink' }) {
+function previousMonthKey(monthKey) {
+  const [year, month] = String(monthKey || '').split('-').map(Number);
+  if (!year || !month) return null;
+  const date = new Date(year, month - 2, 1);
+  return monthKeyOf(date.getFullYear(), date.getMonth() + 1);
+}
+
+function buildTrend(current, previous, formatValue) {
+  if (previous === null || previous === undefined) return null;
+
+  const currentValue = Number(current) || 0;
+  const previousValue = Number(previous) || 0;
+  const diff = currentValue - previousValue;
+
+  if (Math.abs(diff) < 0.00001) return { direction: 'flat' };
+
+  return {
+    direction: diff > 0 ? 'up' : 'down',
+    valueLabel: formatValue(Math.abs(diff)),
+    percent:
+      previousValue !== 0
+        ? Math.abs((diff / previousValue) * 100)
+        : null,
+  };
+}
+
+function TrendIndicator({ trend, compact = false, className }) {
+  if (!trend) return null;
+
+  if (trend.direction === 'flat') {
+    return (
+      <span
+        className={cn(
+          'inline-flex items-center gap-1 text-[10px] font-medium text-ink-muted',
+          className,
+        )}
+      >
+        Sin cambios{compact ? '' : ' vs mes anterior'}
+      </span>
+    );
+  }
+
+  const up = trend.direction === 'up';
+  const Icon = up ? TbArrowUpRight : TbArrowDownRight;
+  const percent =
+    trend.percent === null || trend.percent === undefined
+      ? ''
+      : ` (${percentFormatter.format(trend.percent)}%)`;
+
+  return (
+    <span
+      title={`vs mes anterior${percent}`}
+      className={cn(
+        'inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-medium tabular-nums',
+        up ? 'text-gain' : 'text-danger',
+        className,
+      )}
+    >
+      <Icon size={12} aria-hidden="true" />
+      {up ? '+' : '-'}
+      {trend.valueLabel}
+      {compact ? '' : ` vs mes anterior${percent}`}
+    </span>
+  );
+}
+
+function MetricCard({ label, value, hint, trend, tone = 'text-ink' }) {
   return (
     <div className="rounded-xl border border-line bg-canvas/40 px-3 py-2.5">
       <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
@@ -75,6 +143,7 @@ function MetricCard({ label, value, hint, tone = 'text-ink' }) {
       {hint ? (
         <p className="mt-0.5 text-[10px] leading-snug text-ink-muted">{hint}</p>
       ) : null}
+      <TrendIndicator trend={trend} className="mt-1" />
     </div>
   );
 }
@@ -147,6 +216,13 @@ export default function MonthlyReportsSection() {
 
     return rows;
   }, [closedReports, currentKey, goalValue, isClosed, month, preview, year]);
+
+  const rowsByMonth = useMemo(
+    () => new Map(comparisonRows.map((row) => [row.monthKey, row])),
+    [comparisonRows],
+  );
+  const previousCurrent =
+    rowsByMonth.get(previousMonthKey(currentKey)) || null;
 
   const handleSaveGoal = async () => {
     if (Number(goalInput) <= 0) {
@@ -301,6 +377,11 @@ export default function MonthlyReportsSection() {
                       label="Ventas del mes"
                       value={formatCup(metrics.totalSales)}
                       hint={`${formatNumber(metrics.salesCount)} ventas`}
+                      trend={buildTrend(
+                        metrics.totalSales,
+                        previousCurrent?.totalSales,
+                        formatCup,
+                      )}
                       tone="text-price"
                     />
                     <MetricCard
@@ -313,24 +394,44 @@ export default function MonthlyReportsSection() {
                       label="Ganancia real"
                       value={formatCup(metrics.realGain)}
                       hint={`Margen ${formatPercent(metrics.marginPercent)}`}
+                      trend={buildTrend(
+                        metrics.realGain,
+                        previousCurrent?.realGain,
+                        formatCup,
+                      )}
                       tone={toneForNumber(metrics.realGain)}
                     />
                     <MetricCard
                       label="Inversión recuperada"
                       value={formatCup(metrics.recoveredInvestment)}
                       hint="Dinero recuperado por ventas del mes"
+                      trend={buildTrend(
+                        metrics.recoveredInvestment,
+                        previousCurrent?.recoveredInvestment,
+                        formatCup,
+                      )}
                       tone="text-gain"
                     />
                     <MetricCard
                       label="Inversión en compras"
                       value={formatCup(metrics.purchaseInvestment)}
                       hint={`${formatNumber(metrics.purchaseCount)} productos comprados`}
+                      trend={buildTrend(
+                        metrics.purchaseInvestment,
+                        previousCurrent?.purchaseInvestment,
+                        formatCup,
+                      )}
                       tone="text-price"
                     />
                     <MetricCard
                       label="Fondo total al cierre"
                       value={formatCup(metrics.totalFund)}
                       hint={`Caja ${formatCup(metrics.cashBalance)} · Tienda ${formatCup(metrics.storeInventory)} · En camino ${formatCup(metrics.purchasedInventory)} · Envíos ${formatCup(metrics.pendingShipping)}`}
+                      trend={buildTrend(
+                        metrics.totalFund,
+                        previousCurrent?.totalFund,
+                        formatCup,
+                      )}
                       tone={toneForNumber(metrics.totalFund)}
                     />
                   </div>
@@ -411,6 +512,34 @@ export default function MonthlyReportsSection() {
                           row.totalSales,
                           row.salesGoal,
                         );
+                        const previousRow =
+                          rowsByMonth.get(previousMonthKey(row.monthKey)) ||
+                          null;
+                        const salesTrend = buildTrend(
+                          row.totalSales,
+                          previousRow?.totalSales,
+                          formatCup,
+                        );
+                        const gainTrend = buildTrend(
+                          row.realGain,
+                          previousRow?.realGain,
+                          formatCup,
+                        );
+                        const fundTrend = buildTrend(
+                          row.totalFund,
+                          previousRow?.totalFund,
+                          formatCup,
+                        );
+                        const clientsTrend = buildTrend(
+                          row.registeredClients ?? 0,
+                          previousRow?.registeredClients,
+                          formatNumber,
+                        );
+                        const ordersTrend = buildTrend(
+                          row.deliveredOrders ?? 0,
+                          previousRow?.deliveredOrders,
+                          formatNumber,
+                        );
                         return (
                           <TableRow key={row.monthKey}>
                             <TableCell className="font-medium text-ink">
@@ -428,6 +557,11 @@ export default function MonthlyReportsSection() {
                               <p className="text-[10px] text-ink-faint">
                                 {formatNumber(row.salesCount)} ventas
                               </p>
+                              <TrendIndicator
+                                trend={salesTrend}
+                                compact
+                                className="mt-0.5"
+                              />
                             </TableCell>
                             <TableCell align="right" className="tabular-nums">
                               {formatCup(row.salesGoal)}
@@ -450,7 +584,12 @@ export default function MonthlyReportsSection() {
                                 toneForNumber(row.realGain),
                               )}
                             >
-                              {formatCup(row.realGain)}
+                              <p>{formatCup(row.realGain)}</p>
+                              <TrendIndicator
+                                trend={gainTrend}
+                                compact
+                                className="mt-0.5"
+                              />
                             </TableCell>
                             <TableCell
                               align="right"
@@ -459,13 +598,28 @@ export default function MonthlyReportsSection() {
                                 toneForNumber(row.totalFund),
                               )}
                             >
-                              {formatCup(row.totalFund)}
+                              <p>{formatCup(row.totalFund)}</p>
+                              <TrendIndicator
+                                trend={fundTrend}
+                                compact
+                                className="mt-0.5"
+                              />
                             </TableCell>
                             <TableCell align="right" className="tabular-nums">
-                              {formatNumber(row.registeredClients ?? 0)}
+                              <p>{formatNumber(row.registeredClients ?? 0)}</p>
+                              <TrendIndicator
+                                trend={clientsTrend}
+                                compact
+                                className="mt-0.5"
+                              />
                             </TableCell>
                             <TableCell align="right" className="tabular-nums">
-                              {formatNumber(row.deliveredOrders ?? 0)}
+                              <p>{formatNumber(row.deliveredOrders ?? 0)}</p>
+                              <TrendIndicator
+                                trend={ordersTrend}
+                                compact
+                                className="mt-0.5"
+                              />
                             </TableCell>
                             <TableCell>
                               <Badge variant={row.isClosed ? 'neutral' : 'brand'}>
