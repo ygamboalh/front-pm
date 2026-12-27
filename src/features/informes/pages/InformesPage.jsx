@@ -89,9 +89,23 @@ function TotalRow({ children }) {
   );
 }
 
+function CountCostCell({ count, cost }) {
+  return (
+    <>
+      <p className="font-semibold tabular-nums text-ink">
+        {formatCup(cost)}
+      </p>
+      <p className="text-[10px] text-ink-faint">
+        {formatNumber(count)} {count === 1 ? 'producto' : 'productos'}
+      </p>
+    </>
+  );
+}
+
 export default function InformesPage() {
   const reportQuery = useReports();
   const data = reportQuery.data;
+  const purchaseOrigins = data?.purchaseOrigins ?? null;
 
   const monthLabel = capitalize(
     new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date()),
@@ -255,6 +269,218 @@ export default function InformesPage() {
               />
             </div>
           </Card>
+
+          {purchaseOrigins ? (
+            <Card>
+              <CardHeader
+                title="Costos y ganancias por origen de compra"
+                description="Comparativa entre productos comprados por internet y comprados localmente. Local incluye productos con tienda Local."
+              />
+              <div className="grid gap-3 p-5 pb-0 sm:grid-cols-2">
+                {purchaseOrigins.rows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="rounded-xl border border-line bg-canvas/40 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-ink">
+                        {row.label}
+                      </p>
+                      <Badge variant={row.key === 'local' ? 'percent' : 'brand'}>
+                        {formatNumber(row.count)} productos
+                      </Badge>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                      <div>
+                        <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
+                          Costo total
+                        </dt>
+                        <dd className="mt-0.5 font-semibold tabular-nums text-price">
+                          {formatCup(row.totalCost)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
+                          Ventas
+                        </dt>
+                        <dd className="mt-0.5 font-semibold tabular-nums text-ink">
+                          {formatCup(row.soldRevenue)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
+                          Ganancia real
+                        </dt>
+                        <dd
+                          className={cn(
+                            'mt-0.5 font-semibold tabular-nums',
+                            valueTone(row.realGain),
+                          )}
+                        >
+                          {formatCup(row.realGain)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
+                          Ganancia virtual
+                        </dt>
+                        <dd
+                          className={cn(
+                            'mt-0.5 font-semibold tabular-nums',
+                            valueTone(row.virtualGain),
+                          )}
+                        >
+                          {formatCup(row.virtualGain)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                ))}
+              </div>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableHeaderCell>Origen</TableHeaderCell>
+                    <TableHeaderCell align="right">Productos</TableHeaderCell>
+                    <TableHeaderCell align="right">Costo total</TableHeaderCell>
+                    <TableHeaderCell align="right">En tienda</TableHeaderCell>
+                    <TableHeaderCell align="right">En gestor</TableHeaderCell>
+                    <TableHeaderCell align="right">En camino</TableHeaderCell>
+                    <TableHeaderCell align="right">Vendidos</TableHeaderCell>
+                    <TableHeaderCell align="right">Ventas</TableHeaderCell>
+                    <TableHeaderCell align="right">Ganancia real</TableHeaderCell>
+                    <TableHeaderCell align="right">Ganancia virtual</TableHeaderCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {purchaseOrigins.rows.map((row) => (
+                    <TableRow key={row.key}>
+                      <TableCell className="font-medium text-ink">
+                        {row.label}
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        {formatNumber(row.count)}
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        {formatCup(row.totalCost)}
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <CountCostCell count={row.stockCount} cost={row.stockCost} />
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <CountCostCell
+                          count={row.vendorCount}
+                          cost={row.vendorCost}
+                        />
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <CountCostCell
+                          count={row.purchasedCount}
+                          cost={row.purchasedCost}
+                        />
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <CountCostCell count={row.soldCount} cost={row.soldCost} />
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                      >
+                        {formatCup(row.soldRevenue)}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className={cn(
+                          'whitespace-nowrap font-semibold tabular-nums',
+                          valueTone(row.realGain),
+                        )}
+                      >
+                        <p>{formatCup(row.realGain)}</p>
+                        <p className="text-[10px] font-medium text-percent">
+                          {formatPercent(row.realMargin)}
+                        </p>
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className={cn(
+                          'whitespace-nowrap font-semibold tabular-nums',
+                          valueTone(row.virtualGain),
+                        )}
+                      >
+                        <p>{formatCup(row.virtualGain)}</p>
+                        <p className="text-[10px] font-medium text-percent">
+                          {formatPercent(row.virtualMargin)}
+                        </p>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TotalRow>
+                  <TableCell className="font-semibold text-ink">Total</TableCell>
+                  <TableCell align="right" className="font-semibold tabular-nums text-ink">
+                    {formatNumber(purchaseOrigins.totals.count)}
+                  </TableCell>
+                  <TableCell align="right" className="font-semibold tabular-nums text-ink">
+                    {formatCup(purchaseOrigins.totals.totalCost)}
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    <CountCostCell
+                      count={purchaseOrigins.totals.stockCount}
+                      cost={purchaseOrigins.totals.stockCost}
+                    />
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    <CountCostCell
+                      count={purchaseOrigins.totals.vendorCount}
+                      cost={purchaseOrigins.totals.vendorCost}
+                    />
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    <CountCostCell
+                      count={purchaseOrigins.totals.purchasedCount}
+                      cost={purchaseOrigins.totals.purchasedCost}
+                    />
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    <CountCostCell
+                      count={purchaseOrigins.totals.soldCount}
+                      cost={purchaseOrigins.totals.soldCost}
+                    />
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                  >
+                    {formatCup(purchaseOrigins.totals.soldRevenue)}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className={cn(
+                      'whitespace-nowrap font-semibold tabular-nums',
+                      valueTone(purchaseOrigins.totals.realGain),
+                    )}
+                  >
+                    <p>{formatCup(purchaseOrigins.totals.realGain)}</p>
+                    <p className="text-[10px] font-medium text-percent">
+                      {formatPercent(purchaseOrigins.totals.realMargin)}
+                    </p>
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className={cn(
+                      'whitespace-nowrap font-semibold tabular-nums',
+                      valueTone(purchaseOrigins.totals.virtualGain),
+                    )}
+                  >
+                    <p>{formatCup(purchaseOrigins.totals.virtualGain)}</p>
+                    <p className="text-[10px] font-medium text-percent">
+                      {formatPercent(purchaseOrigins.totals.virtualMargin)}
+                    </p>
+                  </TableCell>
+                </TotalRow>
+              </Table>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader

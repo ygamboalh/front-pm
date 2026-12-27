@@ -78,6 +78,76 @@ function soldCategoryRows(products, categories) {
     .sort((a, b) => b.amount - a.amount);
 }
 
+function isLocalPurchase(product) {
+  const shop = String(product?.shopName || '').trim().toLowerCase();
+  const origin = String(product?.purchaseOrigin || '').trim().toLowerCase();
+  return shop === 'local' || shop === 'compra local' || origin === 'local';
+}
+
+function summarizePurchaseProducts(products) {
+  const sold = products.filter(
+    (product) => product.deliveredStatus === 'Vendido',
+  );
+  const active = products.filter((product) =>
+    ACTIVE_STATUSES.includes(product.deliveredStatus),
+  );
+  const stock = active.filter((product) => isInStock(product));
+  const vendor = active.filter((product) => !isInStock(product));
+  const inTransit = products.filter((product) =>
+    ['Comprado', 'Enviado'].includes(product.deliveredStatus),
+  );
+  const inventory = [...stock, ...inTransit];
+
+  const soldCost = sumField(sold, 'totalCost');
+  const soldRevenue = sumField(sold, 'soldPrice');
+  const realGain = sumField(sold, 'gainReal');
+  const inventoryCost = sumField(inventory, 'totalCost');
+  const inventorySaleValue = sumField(inventory, 'sellPrice');
+  const virtualGain = inventorySaleValue - inventoryCost;
+
+  return {
+    count: products.length,
+    totalCost: sumField(products, 'totalCost'),
+    stockCount: stock.length,
+    stockCost: sumField(stock, 'totalCost'),
+    vendorCount: vendor.length,
+    vendorCost: sumField(vendor, 'totalCost'),
+    purchasedCount: inTransit.length,
+    purchasedCost: sumField(inTransit, 'totalCost'),
+    soldCount: sold.length,
+    soldCost,
+    soldRevenue,
+    realGain,
+    realMargin: marginPercent(realGain, soldRevenue),
+    inventoryCount: inventory.length,
+    inventoryCost,
+    inventorySaleValue,
+    virtualGain,
+    virtualMargin: marginPercent(virtualGain, inventorySaleValue),
+  };
+}
+
+function buildPurchaseOriginReport(products) {
+  const localProducts = products.filter(isLocalPurchase);
+  const internetProducts = products.filter((product) => !isLocalPurchase(product));
+
+  return {
+    rows: [
+      {
+        key: 'internet',
+        label: 'Internet',
+        ...summarizePurchaseProducts(internetProducts),
+      },
+      {
+        key: 'local',
+        label: 'Local',
+        ...summarizePurchaseProducts(localProducts),
+      },
+    ],
+    totals: summarizePurchaseProducts(products),
+  };
+}
+
 function inventoryCategoryRows(products, totalInvestment, categories) {
   const map = new Map();
 
@@ -253,6 +323,7 @@ export function buildReportData({
         percent: marginPercent(inventoryTotals.gain, inventoryTotals.sale),
       },
     },
+    purchaseOrigins: buildPurchaseOriginReport(reportableProducts),
   };
 }
 
@@ -272,6 +343,8 @@ export async function fetchReportData() {
       'soldDate',
       'weight',
       'takenByVendor',
+      'purchaseOrigin',
+      'shopName',
     ]),
     fetchAllCollection('/api/shoppings', [
       'isClosed',
