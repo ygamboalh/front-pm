@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
 import {
   assignProductToVendor,
@@ -33,6 +33,21 @@ export function useProducts(filters) {
     queryKey: queryKeys.products.list(filters),
     queryFn: () => fetchProducts(filters),
     placeholderData: (previous) => previous,
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useInfiniteProducts(filters = {}) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.products.list({ ...filters, infinite: true }),
+    queryFn: ({ pageParam = 1 }) =>
+      fetchProducts({ ...filters, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => {
+      const page = Number(lastPage?.meta?.page) || 1;
+      const pageCount = Number(lastPage?.meta?.pageCount) || 1;
+      return page < pageCount ? page + 1 : undefined;
+    },
     staleTime: 30 * 1000,
   });
 }

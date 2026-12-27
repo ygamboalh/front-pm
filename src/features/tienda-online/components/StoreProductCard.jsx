@@ -170,22 +170,15 @@ export default function StoreProductCard({
             </p>
           ) : (
             <div>
+              <p className="text-[9px] font-medium uppercase tracking-wide text-store-ink-faint">
+                Precio local
+              </p>
               {hasDiscount ? (
                 <>
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span
-                      className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
-                      title="P. local"
-                    >
-                      ${formatNumber(pricing.localPrice)}
-                    </span>
-                    <p className="text-base font-semibold leading-none tabular-nums text-orange-700">
-                      <span className="mr-0.5 text-[10px] font-medium">
-                        $
-                      </span>
-                      {formatNumber(pricing.finalPrice)}
-                    </p>
-                  </div>
+                  <p className="text-base font-semibold leading-none tabular-nums text-orange-700">
+                    <span className="mr-0.5 text-[10px] font-medium">$</span>
+                    {formatNumber(pricing.localPrice)}
+                  </p>
                   <p className="mt-0.5 text-[9px] font-semibold leading-tight text-orange-700">
                     Ahorras {formatCup(pricing.discountAmount)} ({pricing.percent}%)
                   </p>
@@ -195,7 +188,7 @@ export default function StoreProductCard({
                   <span className="mr-0.5 text-[10px] font-medium text-store-ink-muted">
                     $
                   </span>
-                  {formatNumber(pricing.finalPrice)}
+                  {formatNumber(pricing.localPrice)}
                 </p>
               )}
             </div>

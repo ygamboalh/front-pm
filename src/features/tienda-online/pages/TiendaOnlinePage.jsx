@@ -404,24 +404,17 @@ function HomeScreen({
                       <TbTruckDelivery size={11} aria-hidden="true" /> Mensajería
                     </p>
                   )}
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-                    {pricing.hasDiscount ? (
-                      <span
-                        className="text-[10px] font-medium tabular-nums text-store-ink-faint line-through"
-                        title="P. local"
-                      >
-                        ${formatNumber(pricing.localPrice)}
-                      </span>
-                    ) : null}
-                    <span
-                      className={cn(
-                        'text-sm font-semibold tabular-nums',
-                        pricing.hasDiscount ? 'text-orange-700' : 'text-store-price',
-                      )}
-                    >
-                      {formatCup(pricing.finalPrice)}
-                    </span>
-                  </div>
+                  <p className="mt-1 text-[9px] font-medium uppercase tracking-wide text-store-ink-faint">
+                    Precio local
+                  </p>
+                  <span
+                    className={cn(
+                      'text-sm font-semibold tabular-nums',
+                      pricing.hasDiscount ? 'text-orange-700' : 'text-store-price',
+                    )}
+                  >
+                    {formatCup(pricing.localPrice)}
+                  </span>
                   {pricing.hasDiscount ? (
                     <p className="mt-0.5 text-[9px] font-semibold leading-tight text-orange-700">
                       Ahorras {formatCup(pricing.discountAmount)} ({pricing.percent}%)
