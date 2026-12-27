@@ -32,9 +32,14 @@ import {
 } from '@/shared/components/ui/Table';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDate, formatNumber } from '@/shared/lib/formatters';
+import { cn } from '@/shared/lib/cn';
 import { useDebounce } from '@/shared/hooks/useDebounce';
 import { useDisclosure } from '@/shared/hooks/useDisclosure';
 import { CASH_TYPE_OPTIONS } from '../constants';
+import {
+  expenseNatureLabel,
+  isOperatingExpense,
+} from '../classification';
 import { summarizeCash } from '../api';
 import {
   useCashMovements,
@@ -60,7 +65,9 @@ function movementAmount(movement) {
 }
 
 function movementMotive(movement) {
-  return movement.motivoGanancia || movement.motivoGasto || '—';
+  const motive = movement.motivoGanancia || movement.motivoGasto || '—';
+  const note = String(movement.expenseNote || '').trim();
+  return note ? `${motive} · ${note}` : motive;
 }
 
 export default function CajaPage() {
@@ -277,6 +284,8 @@ export default function CajaPage() {
                 ) : (
                   items.map((movement) => {
                     const income = isIncome(movement);
+                    const affectsNetProfit =
+                      !income && isOperatingExpense(movement);
 
                     return (
                       <TableRow key={movement.documentId || movement.id}>
@@ -288,7 +297,23 @@ export default function CajaPage() {
                         <TableCell className="whitespace-nowrap text-ink-muted">
                           {formatDate(movement.movementDate || movement.createdAt)}
                         </TableCell>
-                        <TableCell className="text-ink">{movementMotive(movement)}</TableCell>
+                        <TableCell className="text-ink">
+                          <p>{movementMotive(movement)}</p>
+                          {!income ? (
+                            <p
+                              className={cn(
+                                'mt-0.5 text-[10px]',
+                                affectsNetProfit
+                                  ? 'font-medium text-danger'
+                                  : 'text-ink-faint',
+                              )}
+                            >
+                              {affectsNetProfit
+                                ? 'Afecta ganancia neta'
+                                : `${expenseNatureLabel(movement)} · solo afecta Caja`}
+                            </p>
+                          ) : null}
+                        </TableCell>
                         <TableCell
                           align="right"
                           className={

@@ -6,7 +6,12 @@ import Input from '@/shared/components/ui/Input';
 import Select from '@/shared/components/ui/Select';
 import { formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
-import { EXPENSE_REASONS, INCOME_REASONS } from '../constants';
+import {
+  EXPENSE_NATURE_OPTIONS,
+  EXPENSE_REASONS,
+  INCOME_REASONS,
+} from '../constants';
+import { inferExpenseNature } from '../classification';
 
 function reasonOptions(reasons) {
   return reasons.map((reason) => ({ value: reason, label: reason }));
@@ -23,6 +28,7 @@ export default function CashMovementModal({
   const [type, setType] = useState('ganancia');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState(INCOME_REASONS[0]);
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -30,6 +36,7 @@ export default function CashMovementModal({
       setType('ganancia');
       setAmount('');
       setReason(INCOME_REASONS[0]);
+      setNote('');
       setError('');
     }
   }, [open]);
@@ -38,10 +45,15 @@ export default function CashMovementModal({
   const reasons = isIncome ? INCOME_REASONS : EXPENSE_REASONS;
   const value = Math.max(0, Math.round(Number(amount) || 0));
   const resultingBalance = (Number(balance) || 0) + (isIncome ? value : -value);
+  const expenseNature = isIncome ? null : inferExpenseNature(reason);
+  const natureOption = expenseNature
+    ? EXPENSE_NATURE_OPTIONS.find((option) => option.value === expenseNature)
+    : null;
 
   const handleTypeChange = (nextType) => {
     setType(nextType);
     setReason(nextType === 'ganancia' ? INCOME_REASONS[0] : EXPENSE_REASONS[0]);
+    setNote('');
     setError('');
   };
 
@@ -54,7 +66,12 @@ export default function CashMovementModal({
     }
 
     setError('');
-    await onSubmit({ type, amount: value, motive: reason });
+    await onSubmit({
+      type,
+      amount: value,
+      motive: reason,
+      note: isIncome ? '' : note.trim(),
+    });
   };
 
   return (
@@ -129,6 +146,32 @@ export default function CashMovementModal({
           value={reason}
           onChange={(event) => setReason(event.target.value)}
         />
+
+        {!isIncome ? (
+          <>
+            <Input
+              label="Detalle (opcional)"
+              type="text"
+              maxLength={160}
+              placeholder="Ej. Transporte, crédito, aduana…"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            {natureOption ? (
+              <p
+                className={cn(
+                  'rounded-lg border px-3 py-2 text-[11px] leading-snug',
+                  expenseNature === 'operativo'
+                    ? 'border-danger/30 bg-danger/5 text-danger'
+                    : 'border-line bg-canvas/40 text-ink-muted',
+                )}
+              >
+                <span className="font-semibold">{natureOption.label}:</span>{' '}
+                {natureOption.hint}.
+              </p>
+            ) : null}
+          </>
+        ) : null}
 
         <div className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-canvas/40 px-3 py-2">
           <div>

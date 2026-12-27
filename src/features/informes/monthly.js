@@ -1,4 +1,8 @@
 import { isNonCalculatedCategory } from '@/shared/lib/constants';
+import {
+  expenseCategoryOf,
+  isOperatingExpense,
+} from '@/features/caja/classification';
 
 function round(value) {
   const number = Number(value);
@@ -65,6 +69,44 @@ export function buildMonthlyMetrics({
     totalSales > 0 ? Math.round((realGain / totalSales) * 10000) / 100 : 0;
   const purchaseInvestment = round(sumField(purchasedThisMonth, 'totalCost'));
 
+  let operatingExpensesRaw = 0;
+  let houseExpenses = 0;
+  let customsExpenses = 0;
+  let taxExpenses = 0;
+  let familyExpenses = 0;
+  let refundExpenses = 0;
+  let otherOperatingExpenses = 0;
+
+  for (const movement of cashMovements) {
+    if ((Number(movement?.gasto) || 0) <= 0) continue;
+    if (!isOperatingExpense(movement)) continue;
+    if (
+      !isInMonth(
+        movement?.movementDate || movement?.createdAt,
+        year,
+        month,
+      )
+    ) {
+      continue;
+    }
+
+    const amount = round(Number(movement.gasto) || 0);
+    operatingExpensesRaw += amount;
+
+    const category = expenseCategoryOf(movement);
+    if (category === 'Casa') houseExpenses += amount;
+    else if (category === 'Aduana') customsExpenses += amount;
+    else if (category === 'Impuestos') taxExpenses += amount;
+    else if (category === 'Familia') familyExpenses += amount;
+    else if (category === 'Devolución') refundExpenses += amount;
+    else otherOperatingExpenses += amount;
+  }
+
+  const operatingExpenses = round(operatingExpensesRaw);
+  const netGain = realGain - operatingExpenses;
+  const netMarginPercent =
+    totalSales > 0 ? Math.round((netGain / totalSales) * 10000) / 100 : 0;
+
   const activeProducts = reportable.filter((product) =>
     ['Recibido', 'Disponible'].includes(product.deliveredStatus),
   );
@@ -121,6 +163,15 @@ export function buildMonthlyMetrics({
     salesCost,
     realGain,
     marginPercent,
+    operatingExpenses,
+    houseExpenses: round(houseExpenses),
+    customsExpenses: round(customsExpenses),
+    taxExpenses: round(taxExpenses),
+    familyExpenses: round(familyExpenses),
+    refundExpenses: round(refundExpenses),
+    otherOperatingExpenses: round(otherOperatingExpenses),
+    netGain,
+    netMarginPercent,
     purchaseCount: purchasedThisMonth.length,
     purchaseInvestment,
     cashBalance,

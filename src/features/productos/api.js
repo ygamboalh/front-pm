@@ -482,6 +482,7 @@ export async function registerShippingInCash({ product }) {
       resto: previousBalance - amount,
       motivoGasto: `Envío-${product.category || 'Producto'}-${product.productDescription || ''}`,
       motivoGanancia: '',
+      expenseNature: 'envio',
       movementDate: new Date().toISOString(),
     },
   });

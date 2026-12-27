@@ -39,6 +39,14 @@ import {
 } from '../hooks';
 
 const DEFAULT_SALES_GOAL = 4000000;
+const EXPENSE_BREAKDOWN = [
+  { key: 'houseExpenses', label: 'Casa' },
+  { key: 'customsExpenses', label: 'Aduana' },
+  { key: 'taxExpenses', label: 'Impuestos' },
+  { key: 'familyExpenses', label: 'Familia' },
+  { key: 'refundExpenses', label: 'Devoluciones' },
+  { key: 'otherOperatingExpenses', label: 'Otros operativos' },
+];
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
 });
@@ -183,6 +191,7 @@ export default function MonthlyReportsSection() {
       ? Math.round(Number(goalInput) || 0)
       : storedGoal;
   const progress = metrics ? goalPercent(metrics.totalSales, goalValue) : 0;
+  const currentHasNet = Boolean(metrics) && (!isClosed || Boolean(metrics.netProfitTracked));
 
   const closedReports = useMemo(
     () =>
@@ -223,6 +232,9 @@ export default function MonthlyReportsSection() {
   );
   const previousCurrent =
     rowsByMonth.get(previousMonthKey(currentKey)) || null;
+  const previousHasNet = previousCurrent
+    ? Boolean(previousCurrent.live) || Boolean(previousCurrent.netProfitTracked)
+    : false;
 
   const handleSaveGoal = async () => {
     if (Number(goalInput) <= 0) {
@@ -402,6 +414,58 @@ export default function MonthlyReportsSection() {
                       tone={toneForNumber(metrics.realGain)}
                     />
                     <MetricCard
+                      label="Gastos operativos"
+                      value={
+                        currentHasNet
+                          ? formatCup(metrics.operatingExpenses)
+                          : '—'
+                      }
+                      hint={
+                        currentHasNet
+                          ? 'Casa, aduana, impuestos, familia, devoluciones y otros'
+                          : 'No disponible en meses anteriores'
+                      }
+                      trend={
+                        currentHasNet
+                          ? buildTrend(
+                              metrics.operatingExpenses,
+                              previousHasNet
+                                ? previousCurrent.operatingExpenses
+                                : undefined,
+                              formatCup,
+                            )
+                          : null
+                      }
+                      tone={currentHasNet ? 'text-danger' : 'text-ink-muted'}
+                    />
+                    <MetricCard
+                      label="Ganancia neta"
+                      value={
+                        currentHasNet ? formatCup(metrics.netGain) : '—'
+                      }
+                      hint={
+                        currentHasNet
+                          ? `Margen neto ${formatPercent(metrics.netMarginPercent)}`
+                          : 'No disponible en meses anteriores'
+                      }
+                      trend={
+                        currentHasNet
+                          ? buildTrend(
+                              metrics.netGain,
+                              previousHasNet
+                                ? previousCurrent.netGain
+                                : undefined,
+                              formatCup,
+                            )
+                          : null
+                      }
+                      tone={
+                        currentHasNet
+                          ? toneForNumber(metrics.netGain)
+                          : 'text-ink-muted'
+                      }
+                    />
+                    <MetricCard
                       label="Inversión recuperada"
                       value={formatCup(metrics.recoveredInvestment)}
                       hint="Dinero recuperado por ventas del mes"
@@ -435,6 +499,121 @@ export default function MonthlyReportsSection() {
                       tone={toneForNumber(metrics.totalFund)}
                     />
                   </div>
+
+                  <section className="rounded-xl border border-line bg-canvas/40 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-sm font-semibold text-ink">
+                          Resultado neto del mes
+                        </h3>
+                        <p className="mt-0.5 text-[11px] text-ink-muted">
+                          Ganancia de las ventas menos los gastos operativos del
+                          mes.
+                        </p>
+                      </div>
+                      {currentHasNet ? (
+                        <Badge
+                          variant={
+                            Number(metrics.netGain) >= 0 ? 'success' : 'danger'
+                          }
+                        >
+                          Margen neto{' '}
+                          {formatPercent(metrics.netMarginPercent)}
+                        </Badge>
+                      ) : null}
+                    </div>
+
+                    {currentHasNet ? (
+                      <>
+                        <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+                          <div className="space-y-1.5 rounded-lg border border-line/70 bg-surface-raised/40 px-3 py-2.5 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-ink-muted">
+                                Ventas del mes
+                              </span>
+                              <span className="font-semibold tabular-nums text-price">
+                                {formatCup(metrics.totalSales)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-ink-muted">
+                                Costo de ventas
+                              </span>
+                              <span className="font-semibold tabular-nums text-ink-soft">
+                                −{formatCup(metrics.salesCost)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-1.5">
+                              <span className="font-medium text-ink">
+                                Ganancia bruta
+                              </span>
+                              <span
+                                className={cn(
+                                  'font-semibold tabular-nums',
+                                  toneForNumber(metrics.realGain),
+                                )}
+                              >
+                                {formatCup(metrics.realGain)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-ink-muted">
+                                Gastos operativos
+                              </span>
+                              <span className="font-semibold tabular-nums text-danger">
+                                −{formatCup(metrics.operatingExpenses)}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-1.5">
+                              <span className="font-semibold text-ink">
+                                Ganancia neta
+                              </span>
+                              <span
+                                className={cn(
+                                  'text-sm font-semibold tabular-nums',
+                                  toneForNumber(metrics.netGain),
+                                )}
+                              >
+                                {formatCup(metrics.netGain)}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-medium uppercase tracking-wide text-ink-faint">
+                              Gastos operativos por categoría
+                            </p>
+                            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                              {EXPENSE_BREAKDOWN.map(({ key, label }) => (
+                                <div
+                                  key={key}
+                                  className="rounded-lg border border-line/70 bg-surface-raised/40 px-2.5 py-2"
+                                >
+                                  <p className="text-[9px] uppercase tracking-wide text-ink-faint">
+                                    {label}
+                                  </p>
+                                  <p className="mt-0.5 text-xs font-semibold tabular-nums text-ink">
+                                    {formatCup(metrics[key] || 0)}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <p className="mt-3 text-[10px] leading-relaxed text-ink-muted">
+                          No descuenta Compra USD, envíos, compras de inventario,
+                          ajustes ni pagos de ganancia: solo afectan la caja o ya
+                          están incluidos en el costo del producto.
+                        </p>
+                      </>
+                    ) : (
+                      <p className="mt-2 text-xs leading-relaxed text-ink-muted">
+                        Este mes se cerró antes de incorporar el cálculo de
+                        ganancia neta; los resultados se conservan tal como
+                        estaban.
+                      </p>
+                    )}
+                  </section>
 
                   <div className="grid gap-2 sm:grid-cols-3">
                     <div className="flex items-center gap-2 rounded-lg border border-line/70 bg-canvas/30 px-3 py-2">
@@ -492,6 +671,8 @@ export default function MonthlyReportsSection() {
                       <TableHeaderCell align="right">Meta</TableHeaderCell>
                       <TableHeaderCell align="right">% meta</TableHeaderCell>
                       <TableHeaderCell align="right">Ganancia real</TableHeaderCell>
+                      <TableHeaderCell align="right">Gastos operativos</TableHeaderCell>
+                      <TableHeaderCell align="right">Ganancia neta</TableHeaderCell>
                       <TableHeaderCell align="right">Fondo total</TableHeaderCell>
                       <TableHeaderCell align="right">Clientes registrados</TableHeaderCell>
                       <TableHeaderCell align="right">Pedidos entregados</TableHeaderCell>
@@ -501,7 +682,7 @@ export default function MonthlyReportsSection() {
                   <TableBody>
                     {comparisonRows.length === 0 ? (
                       <TableEmpty
-                        colSpan={9}
+                        colSpan={11}
                         icon={TbChartBar}
                         title="Todavía no hay cierres"
                         description="Cuando cierres el mes actual, aparecerá aquí junto a los próximos meses cerrados."
@@ -530,6 +711,31 @@ export default function MonthlyReportsSection() {
                           previousRow?.totalFund,
                           formatCup,
                         );
+                        const rowHasNet =
+                          Boolean(row.live) ||
+                          Boolean(row.netProfitTracked);
+                        const previousRowHasNet = previousRow
+                          ? Boolean(previousRow.live) ||
+                            Boolean(previousRow.netProfitTracked)
+                          : false;
+                        const operatingTrend = rowHasNet
+                          ? buildTrend(
+                              row.operatingExpenses,
+                              previousRowHasNet
+                                ? previousRow.operatingExpenses
+                                : undefined,
+                              formatCup,
+                            )
+                          : null;
+                        const netGainTrend = rowHasNet
+                          ? buildTrend(
+                              row.netGain,
+                              previousRowHasNet
+                                ? previousRow.netGain
+                                : undefined,
+                              formatCup,
+                            )
+                          : null;
                         const clientsTrend = buildTrend(
                           row.registeredClients ?? 0,
                           previousRow?.registeredClients,
@@ -590,6 +796,47 @@ export default function MonthlyReportsSection() {
                                 compact
                                 className="mt-0.5"
                               />
+                            </TableCell>
+                            <TableCell
+                              align="right"
+                              className="whitespace-nowrap font-semibold tabular-nums"
+                            >
+                              {rowHasNet ? (
+                                <>
+                                  <p className="text-danger">
+                                    {formatCup(row.operatingExpenses)}
+                                  </p>
+                                  <TrendIndicator
+                                    trend={operatingTrend}
+                                    compact
+                                    className="mt-0.5"
+                                  />
+                                </>
+                              ) : (
+                                <span className="text-ink-faint">—</span>
+                              )}
+                            </TableCell>
+                            <TableCell
+                              align="right"
+                              className={cn(
+                                'whitespace-nowrap font-semibold tabular-nums',
+                                rowHasNet
+                                  ? toneForNumber(row.netGain)
+                                  : 'text-ink-faint',
+                              )}
+                            >
+                              {rowHasNet ? (
+                                <>
+                                  <p>{formatCup(row.netGain)}</p>
+                                  <TrendIndicator
+                                    trend={netGainTrend}
+                                    compact
+                                    className="mt-0.5"
+                                  />
+                                </>
+                              ) : (
+                                <span>—</span>
+                              )}
                             </TableCell>
                             <TableCell
                               align="right"

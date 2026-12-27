@@ -1,4 +1,5 @@
 import { strapiClient } from '@/shared/api/strapiClient';
+import { inferExpenseNature } from './classification';
 
 const PAGE_SIZE = 100;
 
@@ -64,22 +65,32 @@ async function recalculateBalances() {
   }
 }
 
-export async function createCashMovement({ type, amount, motive, previousBalance = 0 }) {
+export async function createCashMovement({
+  type,
+  amount,
+  motive,
+  note = '',
+  previousBalance = 0,
+}) {
   const value = Math.max(0, Math.round(Number(amount) || 0));
   const isIncome = type === 'ganancia';
+  const data = {
+    gasto: isIncome ? 0 : value,
+    ganancia: isIncome ? value : 0,
+    resto: (Number(previousBalance) || 0) + (isIncome ? value : -value),
+    motivoGanancia: isIncome ? motive : '',
+    motivoGasto: isIncome ? '' : motive,
+    movementDate: new Date().toISOString(),
+  };
 
-  const { data } = await strapiClient.post('/api/cashes', {
-    data: {
-      gasto: isIncome ? 0 : value,
-      ganancia: isIncome ? value : 0,
-      resto: (Number(previousBalance) || 0) + (isIncome ? value : -value),
-      motivoGanancia: isIncome ? motive : '',
-      motivoGasto: isIncome ? '' : motive,
-      movementDate: new Date().toISOString(),
-    },
-  });
+  if (!isIncome) {
+    data.expenseNature = inferExpenseNature(motive);
+    data.expenseNote = String(note || '').trim().slice(0, 160);
+  }
 
-  return data.data;
+  const { data: created } = await strapiClient.post('/api/cashes', { data });
+
+  return created.data;
 }
 
 export async function deleteCashMovement(documentId) {

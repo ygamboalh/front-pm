@@ -7,6 +7,7 @@ import {
   TbTrendingUp,
 } from 'react-icons/tb';
 import Card, { CardHeader } from '@/shared/components/ui/Card';
+import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import {
@@ -23,7 +24,7 @@ import { formatPurchaseStatusBreakdown } from '@/shared/lib/purchases';
 import { cn } from '@/shared/lib/cn';
 import { buildExpenseReport } from '../reports';
 
-const COLUMNS = 4;
+const COLUMNS = 5;
 
 const percentFormatter = new Intl.NumberFormat('es-ES', {
   maximumFractionDigits: 1,
@@ -118,7 +119,7 @@ export default function ExpenseCategoryReport({
     <Card>
       <CardHeader
         title="Gastos por categoría"
-        description={`Distribución mensual de los gastos: ${monthLabel.toLowerCase()}.`}
+        description={`Distribución mensual de los gastos: ${monthLabel.toLowerCase()}. Solo los operativos restan en la ganancia neta.`}
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {!isCurrentMonth ? (
@@ -174,19 +175,16 @@ export default function ExpenseCategoryReport({
               icon={TbTrendingDown}
             />
             <ReportStat
-              label="Categoría principal"
-              value={report.topCategory ? report.topCategory.category : '—'}
-              hint={
-                report.topCategory
-                  ? `${formatCup(report.topCategory.amount)} · ${formatPercent(report.topCategory.share)}`
-                  : 'Sin gastos en el mes'
-              }
-              icon={TbReceipt}
+              label="Gastos operativos"
+              value={formatCup(report.operatingTotal)}
+              hint="Casa, aduana, impuestos, familia, devoluciones y otros"
+              tone="text-danger"
+              icon={TbTrendingDown}
             />
             <ReportStat
-              label="Movimientos"
-              value={formatNumber(totalRecords)}
-              hint={`${formatNumber(report.count)} de caja · ${formatNumber(report.purchaseCount)} productos`}
+              label="No afectan ganancia neta"
+              value={formatCup(report.nonOperatingTotal)}
+              hint="Compra USD, envíos, compras de inventario y retiros"
               icon={TbReceipt}
             />
             <ReportStat
@@ -202,6 +200,7 @@ export default function ExpenseCategoryReport({
             <TableHead>
               <TableRow>
                 <TableHeaderCell>Categoría</TableHeaderCell>
+                <TableHeaderCell>Afecta ganancia neta</TableHeaderCell>
                 <TableHeaderCell align="right">Movimientos</TableHeaderCell>
                 <TableHeaderCell align="right">Monto</TableHeaderCell>
                 <TableHeaderCell align="right">% del mes</TableHeaderCell>
@@ -236,6 +235,14 @@ export default function ExpenseCategoryReport({
                             'Sin productos comprados'}
                         </span>
                       ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={row.affectsNetProfit ? 'danger' : 'neutral'}
+                        className="!px-2 !py-0 !text-[10px]"
+                      >
+                        {row.affectsNetProfit ? 'Sí' : 'No'}
+                      </Badge>
                     </TableCell>
                     <TableCell
                       align="right"
@@ -274,6 +281,7 @@ export default function ExpenseCategoryReport({
               <tfoot className="bg-surface-raised/60 text-xs">
                 <TableRow className="hover:bg-transparent">
                   <TableCell className="font-semibold text-ink">Total</TableCell>
+                  <TableCell />
                   <TableCell align="right" className="font-semibold tabular-nums text-ink">
                     {formatNumber(totalRecords)}
                   </TableCell>
