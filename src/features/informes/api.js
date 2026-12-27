@@ -115,12 +115,37 @@ function summarizePurchaseProducts(products) {
   };
 }
 
-function buildPurchaseOriginReport(products) {
-  const reportable = products.filter(
+function summarizeSoldPurchaseProducts(products) {
+  const sold = products.filter(
+    (product) => product.deliveredStatus === 'Vendido',
+  );
+  const soldCost = sumField(sold, 'totalCost');
+  const soldRevenue = sumField(sold, 'soldPrice');
+  const realGain = sumField(sold, 'gainReal');
+
+  return {
+    soldCount: sold.length,
+    soldCost,
+    soldRevenue,
+    realGain,
+    realMargin: marginPercent(realGain, soldRevenue),
+  };
+}
+
+function summarizeOriginProducts(products) {
+  const notSold = products.filter(
     (product) => product.deliveredStatus !== 'Vendido',
   );
-  const localProducts = reportable.filter(isLocalPurchase);
-  const internetProducts = reportable.filter(
+
+  return {
+    ...summarizePurchaseProducts(notSold),
+    ...summarizeSoldPurchaseProducts(products),
+  };
+}
+
+function buildPurchaseOriginReport(products) {
+  const localProducts = products.filter(isLocalPurchase);
+  const internetProducts = products.filter(
     (product) => !isLocalPurchase(product),
   );
 
@@ -129,15 +154,15 @@ function buildPurchaseOriginReport(products) {
       {
         key: 'internet',
         label: 'Internet',
-        ...summarizePurchaseProducts(internetProducts),
+        ...summarizeOriginProducts(internetProducts),
       },
       {
         key: 'local',
         label: 'Local',
-        ...summarizePurchaseProducts(localProducts),
+        ...summarizeOriginProducts(localProducts),
       },
     ],
-    totals: summarizePurchaseProducts(reportable),
+    totals: summarizeOriginProducts(products),
   };
 }
 

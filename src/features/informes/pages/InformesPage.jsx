@@ -274,7 +274,7 @@ export default function InformesPage() {
             <Card>
               <CardHeader
                 title="Costos y ganancias por origen de compra"
-                description="Productos no vendidos. Local incluye tienda Local, Compra local u origen local; el resto es Internet."
+                description="Costos e inventario de productos no vendidos y resultados de productos vendidos. Local incluye tienda Local, Compra local u origen local; el resto es Internet."
               />
               <div className="grid gap-3 p-5 pb-0 sm:grid-cols-2">
                 {purchaseOrigins.rows.map((row) => (
@@ -301,18 +301,23 @@ export default function InformesPage() {
                       </div>
                       <div>
                         <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
-                          En tienda
+                          Ventas
                         </dt>
                         <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                          {formatCup(row.stockCost)}
+                          {formatCup(row.soldRevenue)}
                         </dd>
                       </div>
                       <div>
                         <dt className="text-[10px] uppercase tracking-wide text-ink-faint">
-                          En camino
+                          Ganancia real
                         </dt>
-                        <dd className="mt-0.5 font-semibold tabular-nums text-ink">
-                          {formatCup(row.purchasedCost)}
+                        <dd
+                          className={cn(
+                            'mt-0.5 font-semibold tabular-nums',
+                            valueTone(row.realGain),
+                          )}
+                        >
+                          {formatCup(row.realGain)}
                         </dd>
                       </div>
                       <div>
@@ -341,6 +346,9 @@ export default function InformesPage() {
                     <TableHeaderCell align="right">En tienda</TableHeaderCell>
                     <TableHeaderCell align="right">En gestor</TableHeaderCell>
                     <TableHeaderCell align="right">En camino</TableHeaderCell>
+                    <TableHeaderCell align="right">Vendidos</TableHeaderCell>
+                    <TableHeaderCell align="right">Ventas</TableHeaderCell>
+                    <TableHeaderCell align="right">Ganancia real</TableHeaderCell>
                     <TableHeaderCell align="right">Ganancia virtual</TableHeaderCell>
                   </TableRow>
                 </TableHead>
@@ -370,6 +378,27 @@ export default function InformesPage() {
                           count={row.purchasedCount}
                           cost={row.purchasedCost}
                         />
+                      </TableCell>
+                      <TableCell align="right" className="tabular-nums">
+                        <CountCostCell count={row.soldCount} cost={row.soldCost} />
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                      >
+                        {formatCup(row.soldRevenue)}
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        className={cn(
+                          'whitespace-nowrap font-semibold tabular-nums',
+                          valueTone(row.realGain),
+                        )}
+                      >
+                        <p>{formatCup(row.realGain)}</p>
+                        <p className="text-[10px] font-medium text-percent">
+                          {formatPercent(row.realMargin)}
+                        </p>
                       </TableCell>
                       <TableCell
                         align="right"
@@ -411,6 +440,30 @@ export default function InformesPage() {
                       count={purchaseOrigins.totals.purchasedCount}
                       cost={purchaseOrigins.totals.purchasedCost}
                     />
+                  </TableCell>
+                  <TableCell align="right" className="tabular-nums">
+                    <CountCostCell
+                      count={purchaseOrigins.totals.soldCount}
+                      cost={purchaseOrigins.totals.soldCost}
+                    />
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className="whitespace-nowrap font-semibold tabular-nums !text-price"
+                  >
+                    {formatCup(purchaseOrigins.totals.soldRevenue)}
+                  </TableCell>
+                  <TableCell
+                    align="right"
+                    className={cn(
+                      'whitespace-nowrap font-semibold tabular-nums',
+                      valueTone(purchaseOrigins.totals.realGain),
+                    )}
+                  >
+                    <p>{formatCup(purchaseOrigins.totals.realGain)}</p>
+                    <p className="text-[10px] font-medium text-percent">
+                      {formatPercent(purchaseOrigins.totals.realMargin)}
+                    </p>
                   </TableCell>
                   <TableCell
                     align="right"
