@@ -85,9 +85,6 @@ function isLocalPurchase(product) {
 }
 
 function summarizePurchaseProducts(products) {
-  const sold = products.filter(
-    (product) => product.deliveredStatus === 'Vendido',
-  );
   const active = products.filter((product) =>
     ACTIVE_STATUSES.includes(product.deliveredStatus),
   );
@@ -97,10 +94,6 @@ function summarizePurchaseProducts(products) {
     ['Comprado', 'Enviado'].includes(product.deliveredStatus),
   );
   const inventory = [...stock, ...inTransit];
-
-  const soldCost = sumField(sold, 'totalCost');
-  const soldRevenue = sumField(sold, 'soldPrice');
-  const realGain = sumField(sold, 'gainReal');
   const inventoryCost = sumField(inventory, 'totalCost');
   const inventorySaleValue = sumField(inventory, 'sellPrice');
   const virtualGain = inventorySaleValue - inventoryCost;
@@ -114,11 +107,6 @@ function summarizePurchaseProducts(products) {
     vendorCost: sumField(vendor, 'totalCost'),
     purchasedCount: inTransit.length,
     purchasedCost: sumField(inTransit, 'totalCost'),
-    soldCount: sold.length,
-    soldCost,
-    soldRevenue,
-    realGain,
-    realMargin: marginPercent(realGain, soldRevenue),
     inventoryCount: inventory.length,
     inventoryCost,
     inventorySaleValue,
@@ -128,8 +116,13 @@ function summarizePurchaseProducts(products) {
 }
 
 function buildPurchaseOriginReport(products) {
-  const localProducts = products.filter(isLocalPurchase);
-  const internetProducts = products.filter((product) => !isLocalPurchase(product));
+  const reportable = products.filter(
+    (product) => product.deliveredStatus !== 'Vendido',
+  );
+  const localProducts = reportable.filter(isLocalPurchase);
+  const internetProducts = reportable.filter(
+    (product) => !isLocalPurchase(product),
+  );
 
   return {
     rows: [
@@ -144,7 +137,7 @@ function buildPurchaseOriginReport(products) {
         ...summarizePurchaseProducts(localProducts),
       },
     ],
-    totals: summarizePurchaseProducts(products),
+    totals: summarizePurchaseProducts(reportable),
   };
 }
 
