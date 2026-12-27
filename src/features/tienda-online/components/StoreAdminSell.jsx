@@ -68,9 +68,14 @@ function resolveSaleCost(product, currentUsdPrice) {
     : Number(product.totalCost) || 0;
 }
 
+function resolveLocalPrice(product) {
+  return Number(product.outPrice) || Number(product.sellPrice) || 0;
+}
+
 function SaleCard({ product, currentUsdPrice, onSelect }) {
   const image = resolveMediaThumbnail(product.productImage, 'small');
   const sellPrice = Number(product.sellPrice) || 0;
+  const localPrice = resolveLocalPrice(product);
   const saleCost = resolveSaleCost(product, currentUsdPrice);
   const saleGain = Math.round(sellPrice - saleCost);
   const margin = marginPercent(saleGain, sellPrice);
@@ -115,6 +120,9 @@ function SaleCard({ product, currentUsdPrice, onSelect }) {
           <p className="text-sm font-semibold tabular-nums text-store-price">
             {formatCup(sellPrice)}
           </p>
+          <p className="text-[10px] font-semibold leading-tight tabular-nums text-store-ink-soft">
+            Precio local {formatCup(localPrice)}
+          </p>
           <p className="text-[9px] text-store-ink-muted">
             Costo {formatCup(saleCost)}
           </p>
@@ -148,6 +156,7 @@ function SaleSheet({ product, currentUsdPrice, onClose, onSold }) {
   const [clientError, setClientError] = useState('');
 
   const saleCost = resolveSaleCost(product, currentUsdPrice);
+  const localPrice = resolveLocalPrice(product);
   const priceNumber = Number(salePrice) || 0;
   const saleGain = Math.round(priceNumber - saleCost);
   const margin = marginPercent(saleGain, priceNumber);
@@ -298,7 +307,10 @@ function SaleSheet({ product, currentUsdPrice, onClose, onSold }) {
               {product.productDescription}
             </p>
             <p className="mt-0.5 text-[10px] text-store-ink-muted">
-              {product.category} · {formatCup(product.sellPrice)}
+              {product.category} · Precio {formatCup(product.sellPrice)}
+            </p>
+            <p className="text-[10px] font-semibold tabular-nums text-store-ink-soft">
+              Precio local {formatCup(localPrice)}
             </p>
           </div>
         </div>
