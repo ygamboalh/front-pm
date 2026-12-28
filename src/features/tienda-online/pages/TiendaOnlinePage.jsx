@@ -405,7 +405,7 @@ function HomeScreen({
                     </p>
                   )}
                   <p className="mt-1 text-[9px] font-medium uppercase tracking-wide text-store-ink-faint">
-                    Precio local
+                    Precio
                   </p>
                   <span
                     className={cn(

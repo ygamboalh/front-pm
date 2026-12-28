@@ -301,7 +301,7 @@ export default function StoreOrderModal({ open, onClose, product, user, onCreate
               </div>
               {hasReference ? (
                 <p className="mt-0.5 text-[10px] font-semibold text-store-gain">
-                  P. local · Ahorras {formatCup(referenceSavings)}
+                  Precio · Ahorras {formatCup(referenceSavings)}
                 </p>
               ) : null}
               {productDiscountPercent > 0 ? (

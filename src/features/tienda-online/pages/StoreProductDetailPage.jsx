@@ -587,7 +587,7 @@ export default function StoreProductDetailPage() {
                 {pricing.hasDiscount ? (
                   <>
                     <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
-                      Precio local{' '}
+                      Precio{' '}
                       <span className="tabular-nums line-through">
                         {formatCup(pricing.localPrice)}
                       </span>
@@ -617,7 +617,7 @@ export default function StoreProductDetailPage() {
                   <>
                     {pricing.savings > 0 ? (
                       <p className="mt-0.5 text-[11px] font-medium text-store-ink-faint">
-                        P. local{' '}
+                        Precio{' '}
                         <span className="tabular-nums line-through">
                           {formatCup(pricing.localPrice)}
                         </span>
