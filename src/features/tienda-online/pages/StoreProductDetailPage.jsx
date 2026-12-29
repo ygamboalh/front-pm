@@ -11,6 +11,7 @@ import {
   TbShieldCheck,
   TbShoppingCart,
   TbTruckDelivery,
+  TbWifiOff,
 } from 'react-icons/tb';
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -24,6 +25,7 @@ import { cn } from '@/shared/lib/cn';
 import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreReserveModal from '../components/StoreReserveModal';
+import StoreOfflineBanner from '../components/StoreOfflineBanner';
 import { useStorefront } from '../hooks';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { resolveProductPricing } from '../pricing';
@@ -201,6 +203,14 @@ export default function StoreProductDetailPage() {
   const { productId } = useParams();
   const navigate = useNavigate();
   const storefrontQuery = useStorefront();
+  const {
+    isOffline,
+    isStale,
+    isFetching,
+    isUsingCache,
+    lastUpdated,
+    refetch: refetchStorefront,
+  } = storefrontQuery;
   const token = useAuthStore((state) => state.token);
   const authUser = useAuthStore((state) => state.user);
   const isLoggedIn = Boolean(token && authUser);
@@ -226,6 +236,14 @@ export default function StoreProductDetailPage() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [productId]);
+
+  useEffect(() => {
+    if (!isOffline) return;
+    setCartOpen(false);
+    setCheckoutOpen(false);
+    setReserveOpen(false);
+    setReserveProduct(null);
+  }, [isOffline]);
 
   const data = storefrontQuery.data;
   const whatsappNumber = data?.whatsappNumber ?? '';
@@ -364,16 +382,67 @@ export default function StoreProductDetailPage() {
     );
   }
 
+  if (!data && storefrontQuery.isError) {
+    return (
+      <div className="min-h-screen bg-store-bg text-store-ink">
+        <DetailHeader whatsappHref={null} onBack={goBack} />
+        <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
+          <div className="rounded-3xl border border-store-line bg-store-surface px-6 py-12 text-center shadow-store-card">
+            <TbWifiOff
+              size={48}
+              className="mx-auto text-store-ink-faint"
+              aria-hidden="true"
+            />
+            <p className="mt-3 text-sm font-semibold text-store-ink">
+              {isOffline ? 'Sin conexión' : 'No se pudo cargar el producto'}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-store-ink-muted">
+              {isOffline
+                ? 'Conéctate a internet para descargar el catálogo de productos. Después podrás verlo sin conexión.'
+                : 'Inténtalo de nuevo en unos segundos.'}
+            </p>
+            {!isOffline ? (
+              <button
+                type="button"
+                onClick={refetchStorefront}
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-brand-700 px-4 text-xs font-semibold text-white"
+              >
+                Reintentar
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => navigate('/tienda-online')}
+              className="mt-3 inline-flex h-10 items-center justify-center rounded-xl border border-store-line bg-store-surface px-4 text-xs font-semibold text-store-ink-soft"
+            >
+              Volver a la tienda
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (!product) {
     return (
       <div className="min-h-screen bg-store-bg text-store-ink">
-        <DetailHeader whatsappHref={whatsappHref} onBack={goBack} />
+        <DetailHeader whatsappHref={isOffline ? null : whatsappHref} onBack={goBack} />
         <main className="mx-auto w-full max-w-md px-4 pb-28 pt-4">
           <GeneralMessageBanner
             message={data?.generalMessage}
             variant="store"
             className="mb-3"
           />
+          {isOffline || isStale ? (
+            <StoreOfflineBanner
+              offline={isOffline}
+              stale={isStale}
+              lastUpdated={lastUpdated}
+              refreshing={isFetching}
+              onRetry={refetchStorefront}
+              className="mb-3"
+            />
+          ) : null}
           <div className="rounded-3xl border border-store-line bg-store-surface px-6 py-12 text-center shadow-store-card">
             <TbPackage size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold text-store-ink">
@@ -396,7 +465,11 @@ export default function StoreProductDetailPage() {
     );
   }
 
-  const image = resolveStoreImage(product.imageLarge || product.image);
+  const image = resolveStoreImage(
+    isOffline || isUsingCache
+      ? product.image || product.imageThumb
+      : product.imageLarge || product.image,
+  );
   const pricing = resolveProductPricing(product);
   const localPrice =
     Number(pricing.localPrice) > 0 ? pricing.localPrice : pricing.finalPrice;
@@ -416,6 +489,11 @@ export default function StoreProductDetailPage() {
   const description = product.longDescription?.trim() || genericDescription;
 
   const openCart = () => {
+    if (isOffline) {
+      toast.error('Sin conexión: solo puedes ver productos');
+      return;
+    }
+
     const { removed } = syncCart(availableProducts);
 
     if (removed.length > 0) {
@@ -430,6 +508,11 @@ export default function StoreProductDetailPage() {
   };
 
   const handleAddToCart = (target = product, { openAfter = false } = {}) => {
+    if (isOffline) {
+      toast.error('Sin conexión: solo puedes ver productos');
+      return;
+    }
+
     const result = addToCart(target);
 
     if (!result.ok) {
@@ -452,6 +535,11 @@ export default function StoreProductDetailPage() {
   };
 
   const handleCartCheckout = () => {
+    if (isOffline) {
+      toast.error('Sin conexión: no puedes finalizar compras');
+      return;
+    }
+
     setCartOpen(false);
 
     if (!isLoggedIn) {
@@ -465,6 +553,11 @@ export default function StoreProductDetailPage() {
   };
 
   const handleReserve = () => {
+    if (isOffline) {
+      toast.error('Sin conexión: solo puedes ver productos');
+      return;
+    }
+
     if (!isLoggedIn) {
       navigate('/login', { state: { from: `/tienda-online/producto/${productId}` } });
       return;
@@ -489,10 +582,10 @@ export default function StoreProductDetailPage() {
   return (
     <div className="min-h-screen bg-store-bg text-store-ink">
       <DetailHeader
-        whatsappHref={whatsappLink || whatsappHref}
+        whatsappHref={isOffline ? null : whatsappLink || whatsappHref}
         onShare={shareUrl ? handleShare : undefined}
         onBack={goBack}
-        onOpenCart={openCart}
+        onOpenCart={isOffline ? undefined : openCart}
         cartUnits={cartUnits}
       />
 
@@ -502,6 +595,16 @@ export default function StoreProductDetailPage() {
           variant="store"
           className="mb-3"
         />
+        {isOffline || isStale ? (
+          <StoreOfflineBanner
+            offline={isOffline}
+            stale={isStale}
+            lastUpdated={lastUpdated}
+            refreshing={isFetching}
+            onRetry={refetchStorefront}
+            className="mb-3"
+          />
+        ) : null}
         <section className="relative overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
           <div className="relative aspect-[4/5] bg-store-soft">
             {image ? (
@@ -800,7 +903,16 @@ export default function StoreProductDetailPage() {
               ))}
             </ol>
 
-            {coming ? (
+            {isOffline ? (
+              <button
+                type="button"
+                disabled
+                className="mt-3 flex h-11 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-store-soft text-sm font-semibold text-store-ink-faint"
+              >
+                <TbWifiOff size={18} aria-hidden="true" />
+                Sin conexión
+              </button>
+            ) : coming ? (
               <button
                 type="button"
                 onClick={handleReserve}
@@ -837,6 +949,7 @@ export default function StoreProductDetailPage() {
                   cartQuantity={
                     cartQtyByKey.get(storefrontGroupKey(item)) || 0
                   }
+                  offline={isOffline}
                   onAddToCart={(target) => handleAddToCart(target)}
                 />
               ))}
@@ -882,7 +995,15 @@ export default function StoreProductDetailPage() {
             )}
           </div>
 
-          {coming ? (
+          {isOffline ? (
+            <button
+              type="button"
+              disabled
+              className="flex h-11 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-store-soft px-4 text-sm font-semibold text-store-ink-faint shadow-sm"
+            >
+              <TbWifiOff size={18} aria-hidden="true" /> Sin conexión
+            </button>
+          ) : coming ? (
             <button
               type="button"
               onClick={handleReserve}
@@ -912,33 +1033,37 @@ export default function StoreProductDetailPage() {
         </div>
       </div>
 
-      <StoreWhatsAppFab
-        whatsappNumber={whatsappNumber}
-        message={whatsappMessage}
-        bottom="calc(5.25rem + env(safe-area-inset-bottom))"
-      />
+      {!isOffline ? (
+        <>
+          <StoreWhatsAppFab
+            whatsappNumber={whatsappNumber}
+            message={whatsappMessage}
+            bottom="calc(5.25rem + env(safe-area-inset-bottom))"
+          />
 
-      <CartModal
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onCheckout={handleCartCheckout}
-        user={authUser}
-      />
+          <CartModal
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            onCheckout={handleCartCheckout}
+            user={authUser}
+          />
 
-      <CheckoutModal
-        open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        user={authUser}
-        deliveryOptions={deliveryOptions}
-      />
+          <CheckoutModal
+            open={checkoutOpen}
+            onClose={() => setCheckoutOpen(false)}
+            user={authUser}
+            deliveryOptions={deliveryOptions}
+          />
 
-      <StoreReserveModal
-        open={reserveOpen}
-        onClose={handleCloseReserve}
-        onReserved={() => setReserveCreated(true)}
-        product={product}
-        user={authUser}
-      />
+          <StoreReserveModal
+            open={reserveOpen}
+            onClose={handleCloseReserve}
+            onReserved={() => setReserveCreated(true)}
+            product={product}
+            user={authUser}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

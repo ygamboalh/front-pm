@@ -16,8 +16,10 @@ import Input from '@/shared/components/ui/Input';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import { APP_NAME } from '@/shared/lib/constants';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { useStorefront } from '../hooks';
+import StoreOfflineBanner from '../components/StoreOfflineBanner';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { registerStoreClient } from '../api';
 
@@ -90,6 +92,8 @@ export default function StoreRegisterPage() {
   const storefrontQuery = useStorefront();
   const generalMessage = storefrontQuery.data?.generalMessage ?? '';
   const whatsappNumber = storefrontQuery.data?.whatsappNumber ?? '';
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState('');
   const [registered, setRegistered] = useState(null);
@@ -168,6 +172,11 @@ export default function StoreRegisterPage() {
   };
 
   const onSubmit = handleSubmit(async (values) => {
+    if (isOffline) {
+      toast.error('Sin conexión: crea tu cuenta cuando tengas conexión');
+      return;
+    }
+
     try {
       const formData = new FormData();
       formData.append('name', values.name.trim());
@@ -204,6 +213,9 @@ export default function StoreRegisterPage() {
           variant="store"
           className="mb-3"
         />
+        {isOffline ? (
+          <StoreOfflineBanner offline className="mb-3" />
+        ) : null}
         {registered ? (
           <section className="rounded-3xl border border-store-line bg-store-surface p-5 text-center shadow-store-card">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-store-gain">
@@ -355,7 +367,12 @@ export default function StoreRegisterPage() {
               />
             </div>
 
-            <Button type="submit" loading={isSubmitting} className="w-full">
+            <Button
+              type="submit"
+              loading={isSubmitting}
+              disabled={isOffline}
+              className="w-full"
+            >
               Crear cuenta
             </Button>
 
@@ -366,10 +383,12 @@ export default function StoreRegisterPage() {
         )}
       </main>
 
-      <StoreWhatsAppFab
-        whatsappNumber={whatsappNumber}
-        bottom="calc(1rem + env(safe-area-inset-bottom))"
-      />
+      {!isOffline ? (
+        <StoreWhatsAppFab
+          whatsappNumber={whatsappNumber}
+          bottom="calc(1rem + env(safe-area-inset-bottom))"
+        />
+      ) : null}
     </div>
   );
 }

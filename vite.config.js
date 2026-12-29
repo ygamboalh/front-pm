@@ -82,13 +82,31 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // El HTML de la app NO se precachea ni se sirve desde caché: siempre
-        // se pide a la red para que apunte a los assets del último despliegue.
-        // Así se evita quedar con una versión vieja tras actualizar en Vercel.
-        globPatterns: ['**/*.{js,css,svg,png,ico,webp,jpg,jpeg,woff,woff2}'],
+        // Precaché del HTML para poder abrir la app en frío sin conexión.
+        // Las actualizaciones se aplican con autoUpdate + skipWaiting + la
+        // recarga controlada de sw-custom.js.
+        globPatterns: [
+          '**/*.{js,css,html,svg,png,ico,webp,jpg,jpeg,woff,woff2}',
+        ],
         globIgnores: ['sw-custom.js'],
-        navigateFallback: null,
+        navigateFallback: 'index.html',
         importScripts: ['sw-custom.js'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith('/uploads/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pm-store-images',
+              expiration: {
+                maxEntries: 2500,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

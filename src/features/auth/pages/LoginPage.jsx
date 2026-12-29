@@ -21,7 +21,9 @@ import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { APP_NAME } from '@/shared/lib/constants';
+import { useOnlineStatus } from '@/shared/hooks/useOnlineStatus';
 import { useStorefront } from '@/features/tienda-online/hooks';
+import StoreOfflineBanner from '@/features/tienda-online/components/StoreOfflineBanner';
 import { useLogin } from '../hooks';
 import { fetchCurrentUser } from '../api';
 import { useAuthStore } from '../store/authStore';
@@ -62,6 +64,8 @@ export default function LoginPage() {
   const login = useLogin();
   const storefrontQuery = useStorefront();
   const generalMessage = storefrontQuery.data?.generalMessage ?? '';
+  const isOnline = useOnlineStatus();
+  const isOffline = !isOnline;
   const [showPassword, setShowPassword] = useState(false);
 
   const {
@@ -94,6 +98,11 @@ export default function LoginPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
+    if (isOffline) {
+      toast.error('Sin conexión: inicia sesión cuando tengas conexión');
+      return;
+    }
+
     try {
       const session = await login.mutateAsync(values);
 
@@ -161,6 +170,9 @@ export default function LoginPage() {
           variant="store"
           className="mb-3"
         />
+        {isOffline ? (
+          <StoreOfflineBanner offline className="mb-3" />
+        ) : null}
 
         <section className="overflow-hidden rounded-[2rem] border border-store-line bg-store-surface shadow-store-card">
           <div className="relative overflow-hidden bg-[#FFD400] px-4 pb-9 pt-4 text-slate-900">
@@ -253,6 +265,7 @@ export default function LoginPage() {
                 type="submit"
                 className="w-full !rounded-full"
                 loading={isSubmitting}
+                disabled={isOffline}
               >
                 Entrar
               </Button>

@@ -23,6 +23,7 @@ import StoreCardImage from './StoreCardImage';
 export default function StoreProductCard({
   product,
   cartQuantity = 0,
+  offline = false,
   onWatchVideo,
   onOpenProduct,
   onBuy,
@@ -202,18 +203,28 @@ export default function StoreProductCard({
             <button
               type="button"
               onClick={() => onAddToCart(product)}
-              disabled={outOfStock}
-              title={outOfStock ? 'Apartado por ahora' : 'Agregar al carrito'}
+              disabled={outOfStock || offline}
+              title={
+                offline
+                  ? 'Sin conexión: solo puedes ver productos'
+                  : outOfStock
+                    ? 'Apartado por ahora'
+                    : 'Agregar al carrito'
+              }
               aria-label={
-                outOfStock
-                  ? `${product.description} está apartado`
-                  : `Agregar ${product.description} al carrito`
+                offline
+                  ? `${product.description} no se puede agregar sin conexión`
+                  : outOfStock
+                    ? `${product.description} está apartado`
+                    : `Agregar ${product.description} al carrito`
               }
               className="relative flex w-full items-center justify-center gap-1 rounded-lg bg-orange-500 py-1.5 text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
               <TbShoppingCart size={16} aria-hidden="true" />
-              <span className="text-[10px] font-semibold leading-none">Agregar</span>
-              {cartQuantity > 0 ? (
+              <span className="text-[10px] font-semibold leading-none">
+                {offline ? 'Sin conexión' : 'Agregar'}
+              </span>
+              {!offline && cartQuantity > 0 ? (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
                   {cartQuantity}
                 </span>
@@ -223,11 +234,12 @@ export default function StoreProductCard({
             <button
               type="button"
               onClick={() => onBuy(product)}
-              disabled={outOfStock}
+              disabled={outOfStock || offline}
+              title={offline ? 'Sin conexión: solo puedes ver productos' : undefined}
               className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
               <TbShoppingBag size={14} aria-hidden="true" />{' '}
-              {outOfStock ? 'Apartado' : 'Comprar'}
+              {offline ? 'Sin conexión' : outOfStock ? 'Apartado' : 'Comprar'}
             </button>
           ) : (
             <span className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-store-line px-2 py-1.5 text-[11px] font-medium text-store-ink-faint">
@@ -236,7 +248,7 @@ export default function StoreProductCard({
           )}
         </div>
 
-        {hasVideo && onWatchVideo ? (
+        {hasVideo && onWatchVideo && !offline ? (
           <button
             type="button"
             onClick={() => onWatchVideo?.(product)}

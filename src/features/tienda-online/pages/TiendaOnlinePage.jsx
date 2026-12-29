@@ -17,6 +17,7 @@ import {
   TbTag,
   TbTruckDelivery,
   TbUser,
+  TbWifiOff,
 } from 'react-icons/tb';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,6 +45,7 @@ import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
 import StoreNotificationsModal from '../components/StoreNotificationsModal';
+import StoreOfflineBanner from '../components/StoreOfflineBanner';
 import StoreProfileTab from '../components/StoreProfileTab';
 import StoreVideoModal from '../components/StoreVideoModal';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
@@ -230,6 +232,7 @@ function HomeScreen({
   onAddToCart,
   cartQtyByKey,
   showRegistration = true,
+  offline = false,
 }) {
   return (
     <div className="space-y-4">
@@ -286,7 +289,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <StoreInstallBanner />
+      {!offline ? <StoreInstallBanner /> : null}
 
       {categories.length > 0 ? (
         <section className="space-y-2">
@@ -329,6 +332,7 @@ function HomeScreen({
                 cartQuantity={
                   cartQtyByKey?.get(storefrontGroupKey(product)) || 0
                 }
+                offline={offline}
                 onOpenProduct={onOpenProduct}
                 onAddToCart={onAddToCart}
               />
@@ -469,7 +473,7 @@ function HomeScreen({
         </ol>
       </section>
 
-      {showRegistration ? (
+      {showRegistration && !offline ? (
         <Link
           to="/tienda-online/registro"
           className="flex h-11 w-full items-center justify-center rounded-xl bg-brand-700 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-800 active:scale-[0.99]"
@@ -518,6 +522,13 @@ function resolveGreetingName(user) {
 
 export default function TiendaOnlinePage() {
   const storefrontQuery = useStorefront();
+  const {
+    isOffline,
+    isStale,
+    isFetching,
+    lastUpdated,
+    refetch: refetchStorefront,
+  } = storefrontQuery;
   const token = useAuthStore((state) => state.token);
   const authUser = useAuthStore((state) => state.user);
   useCurrentUser();
@@ -525,10 +536,12 @@ export default function TiendaOnlinePage() {
   const isAdmin = isAdminUser(authUser);
   const tabs = useMemo(
     () =>
-      isAdmin
-        ? [...TABS, { value: 'admin', label: 'Administrar', icon: TbSettings }]
-        : TABS,
-    [isAdmin],
+      isOffline
+        ? TABS
+        : isAdmin
+          ? [...TABS, { value: 'admin', label: 'Administrar', icon: TbSettings }]
+          : TABS,
+    [isAdmin, isOffline],
   );
   const displayName = resolveGreetingName(authUser);
   const avatarUrl = resolveMediaThumbnail(authUser?.userPicture, 'thumbnail');
@@ -564,6 +577,25 @@ export default function TiendaOnlinePage() {
   const cartItems = useCartStore((state) => state.items);
   const addToCart = useCartStore((state) => state.addItem);
   const syncCart = useCartStore((state) => state.syncItems);
+
+  useEffect(() => {
+    if (!isOffline) return;
+    setMenuOpen(false);
+    setCartOpen(false);
+    setCheckoutOpen(false);
+    setNotificationsOpen(false);
+    setVideoProduct(null);
+  }, [isOffline]);
+
+  useEffect(() => {
+    if (!isOffline || (tab !== 'admin' && tab !== 'profile')) return;
+
+    setTab('home');
+    const params = new URLSearchParams(searchParams);
+    params.delete('tab');
+    params.delete('item');
+    setSearchParams(params, { replace: true });
+  }, [isOffline, tab, searchParams, setSearchParams]);
 
   useEffect(() => {
     window.__PM_STORE_BOOT__ = false;
@@ -801,6 +833,11 @@ export default function TiendaOnlinePage() {
   }, [menuOpen]);
 
   const handleAddToCart = (product) => {
+    if (isOffline) {
+      toast.error('Sin conexión: solo puedes ver productos');
+      return;
+    }
+
     const result = addToCart(product);
 
     if (result.ok) return;
@@ -816,6 +853,11 @@ export default function TiendaOnlinePage() {
   };
 
   const openCart = () => {
+    if (isOffline) {
+      toast.error('Sin conexión: solo puedes ver productos');
+      return;
+    }
+
     const { removed } = syncCart(allAvailable);
 
     if (removed.length > 0) {
@@ -830,6 +872,11 @@ export default function TiendaOnlinePage() {
   };
 
   const handleCartCheckout = () => {
+    if (isOffline) {
+      toast.error('Sin conexión: no puedes finalizar compras');
+      return;
+    }
+
     setCartOpen(false);
 
     if (!isLoggedIn) {
@@ -947,7 +994,8 @@ export default function TiendaOnlinePage() {
                 product={product}
                 transferPercent={transferPercent}
                 cartQuantity={cartQtyByKey.get(storefrontGroupKey(product)) || 0}
-                onWatchVideo={setVideoProduct}
+                offline={isOffline}
+                onWatchVideo={isOffline ? undefined : setVideoProduct}
                 onOpenProduct={rememberScroll}
                 onAddToCart={handleAddToCart}
               />
@@ -1009,7 +1057,8 @@ export default function TiendaOnlinePage() {
                 key={product.id}
                 product={product}
                 transferPercent={transferPercent}
-                onWatchVideo={setVideoProduct}
+                offline={isOffline}
+                onWatchVideo={isOffline ? undefined : setVideoProduct}
                 onOpenProduct={rememberScroll}
               />
             ))}
@@ -1057,11 +1106,24 @@ export default function TiendaOnlinePage() {
             <button
               type="button"
               onClick={openCart}
-              aria-label={`Abrir carrito (${cartUnits} artículos)`}
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white transition hover:bg-orange-600"
+              disabled={isOffline}
+              title={
+                isOffline
+                  ? 'Sin conexión: solo puedes ver productos'
+                  : 'Abrir carrito'
+              }
+              aria-label={
+                isOffline
+                  ? 'Carrito no disponible sin conexión'
+                  : `Abrir carrito (${cartUnits} artículos)`
+              }
+              className={cn(
+                'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white transition hover:bg-orange-600',
+                isOffline && 'cursor-not-allowed opacity-45 hover:bg-orange-500',
+              )}
             >
               <TbShoppingCart size={19} aria-hidden="true" />
-              {cartUnits > 0 ? (
+              {!isOffline && cartUnits > 0 ? (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
                   {cartUnits > 99 ? '99+' : cartUnits}
                 </span>
@@ -1080,7 +1142,7 @@ export default function TiendaOnlinePage() {
               </a>
             ) : null}*/}
 
-            {isLoggedIn ? (
+            {isLoggedIn && !isOffline ? (
               <button
                 type="button"
                 onClick={() => setNotificationsOpen(true)}
@@ -1101,6 +1163,7 @@ export default function TiendaOnlinePage() {
               </button>
             ) : null}
 
+            {!isOffline ? (
             <div ref={menuRef} className="relative shrink-0">
               <button
                 type="button"
@@ -1191,6 +1254,7 @@ export default function TiendaOnlinePage() {
                 </div>
               ) : null}
             </div>
+            ) : null}
           </div>
         </div>
       </header>
@@ -1201,19 +1265,41 @@ export default function TiendaOnlinePage() {
         </div>
       ) : null}
 
+      {isOffline || isStale ? (
+        <div className="mx-auto w-full max-w-md px-4 pt-2">
+          <StoreOfflineBanner
+            offline={isOffline}
+            stale={isStale}
+            lastUpdated={lastUpdated}
+            refreshing={isFetching}
+            onRetry={refetchStorefront}
+          />
+        </div>
+      ) : null}
+
       <main className="mx-auto w-full max-w-md px-4 pb-28 pt-2">
         {storefrontQuery.isLoading ? (
           <StoreSkeleton />
         ) : storefrontQuery.isError ? (
           <Card className="!border-store-line !bg-store-surface px-6 py-12 text-center shadow-store-card">
-            <TbPackage size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-store-ink">No se pudo cargar la tienda</p>
-            <p className="mt-1 text-xs text-store-ink-muted">
-              {'Inténtalo de nuevo en unos segundos.'}
+            <TbWifiOff size={48} className="mx-auto text-store-ink-faint" aria-hidden="true" />
+            <p className="mt-3 text-sm font-medium text-store-ink">
+              {isOffline ? 'Sin conexión' : 'No se pudo cargar la tienda'}
             </p>
-            <Button className="mt-4" variant="secondary-light" onClick={storefrontQuery.refetch}>
-              Reintentar
-            </Button>
+            <p className="mt-1 text-xs text-store-ink-muted">
+              {isOffline
+                ? 'Conéctate a internet para descargar el catálogo de productos. Después podrás verlo sin conexión.'
+                : 'Inténtalo de nuevo en unos segundos.'}
+            </p>
+            {!isOffline ? (
+              <Button
+                className="mt-4"
+                variant="secondary-light"
+                onClick={refetchStorefront}
+              >
+                Reintentar
+              </Button>
+            ) : null}
           </Card>
         ) : tab === 'home' ? (
           <HomeScreen
@@ -1229,12 +1315,13 @@ export default function TiendaOnlinePage() {
             onSelectCategory={selectCategoryFromHome}
             onOpenProduct={rememberScroll}
             showRegistration={!isLoggedIn}
+            offline={isOffline}
           />
         ) : tab === 'available' ? (
           renderAvailable()
-        ) : tab === 'profile' ? (
+        ) : tab === 'profile' && !isOffline ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />
-        ) : tab === 'admin' && isAdmin ? (
+        ) : tab === 'admin' && isAdmin && !isOffline ? (
           <StoreAdminTab />
         ) : (
           renderComing()
@@ -1283,25 +1370,34 @@ export default function TiendaOnlinePage() {
         </div>
       </nav>
 
-      {tab !== 'admin' ? <StoreWhatsAppFab whatsappNumber={whatsappNumber} /> : null}
+      {tab !== 'admin' && !isOffline ? (
+        <StoreWhatsAppFab whatsappNumber={whatsappNumber} />
+      ) : null}
 
       <StoreNotificationsModal
-        open={notificationsOpen}
+        open={notificationsOpen && !isOffline}
         onClose={() => setNotificationsOpen(false)}
       />
-      <StoreVideoModal product={videoProduct} onClose={() => setVideoProduct(null)} />
-      <CartModal
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onCheckout={handleCartCheckout}
-        user={authUser}
-      />
-      <CheckoutModal
-        open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        user={authUser}
-        deliveryOptions={deliveryOptions}
-      />
+      {!isOffline ? (
+        <>
+          <StoreVideoModal
+            product={videoProduct}
+            onClose={() => setVideoProduct(null)}
+          />
+          <CartModal
+            open={cartOpen}
+            onClose={() => setCartOpen(false)}
+            onCheckout={handleCartCheckout}
+            user={authUser}
+          />
+          <CheckoutModal
+            open={checkoutOpen}
+            onClose={() => setCheckoutOpen(false)}
+            user={authUser}
+            deliveryOptions={deliveryOptions}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
