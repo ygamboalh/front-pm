@@ -25,6 +25,7 @@ import { useGestorClients } from '@/features/clientes/hooks';
 import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import {
+  useAcceptGestorSale,
   useAdminGestorSales,
   useCloseGestorSale,
   useDeleteGestorSale,
@@ -33,6 +34,7 @@ import {
 
 const STATUS_FILTERS = [
   { value: 'Pendiente', label: 'Pendientes' },
+  { value: 'Aceptada', label: 'Aceptadas' },
   { value: 'Cerrada', label: 'Cerradas' },
   { value: 'Rechazada', label: 'Rechazadas' },
   { value: 'Cancelada', label: 'Canceladas' },
@@ -41,6 +43,7 @@ const STATUS_FILTERS = [
 
 const STATUS_VARIANTS = {
   Pendiente: 'warning',
+  Aceptada: 'brand',
   Cerrada: 'success',
   Rechazada: 'danger',
   Cancelada: 'neutral',
@@ -263,13 +266,16 @@ function CloseSaleModal({
 
 function SaleRequestCard({
   sale,
+  onAccept,
   onCloseSale,
   onReject,
   onDelete,
   updating,
 }) {
   const isPending = sale.status === 'Pendiente';
+  const isAccepted = sale.status === 'Aceptada';
   const isClosed = sale.status === 'Cerrada';
+  const canProcess = isPending || isAccepted;
   const deleteBlocked =
     isClosed && ['Solicitada', 'Pagada'].includes(sale.paymentStatus);
   const price = isClosed
@@ -385,6 +391,15 @@ function SaleRequestCard({
             </div>
           </div>
 
+          {isAccepted ? (
+            <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-2 text-[10px] leading-snug text-sky-800">
+              Solicitud aceptada
+              {sale.acceptedAt ? ` · ${formatDateTime(sale.acceptedAt)}` : ''}
+              {sale.productReservedByRequest
+                ? ' · Producto reservado para el gestor.'
+                : ' · Producto confirmado para la venta.'}
+            </p>
+          ) : null}
           {isClosed && sale.closedAt ? (
             <p className="mt-2 text-[10px] text-ink-faint">
               Cerrada: {formatDateTime(sale.closedAt)}
@@ -413,8 +428,18 @@ function SaleRequestCard({
 
           <div className="mt-3 flex flex-wrap gap-2">
             {isPending ? (
+              <Button size="sm" onClick={onAccept} disabled={updating}>
+                <TbCheck size={16} aria-hidden="true" /> Aceptar solicitud
+              </Button>
+            ) : null}
+            {canProcess ? (
               <>
-                <Button size="sm" onClick={onCloseSale} disabled={updating}>
+                <Button
+                  size="sm"
+                  variant={isAccepted ? undefined : 'secondary'}
+                  onClick={onCloseSale}
+                  disabled={updating}
+                >
                   <TbCash size={16} aria-hidden="true" /> Cerrar venta
                 </Button>
                 <Button
@@ -453,11 +478,25 @@ export default function GestorSaleRequestsPage() {
   const [rejectTarget, setRejectTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const salesQuery = useAdminGestorSales({ status: statusFilter });
+  const acceptSale = useAcceptGestorSale();
   const closeSale = useCloseGestorSale();
   const rejectSale = useRejectGestorSale();
   const deleteSale = useDeleteGestorSale();
   const sales = salesQuery.data?.sales ?? [];
   const defaultPercent = Number(salesQuery.data?.commissionPercent) || 5;
+
+  const handleAccept = async (sale) => {
+    try {
+      await acceptSale.mutateAsync(sale.documentId || sale.id);
+      toast.success(
+        'Solicitud aceptada. El gestor fue notificado y el producto quedó reservado.',
+      );
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo aceptar la solicitud'),
+      );
+    }
+  };
 
   const handleClose = async (payload) => {
     if (!closeTarget) return;
@@ -573,6 +612,8 @@ export default function GestorSaleRequestsPage() {
               key={sale.documentId || sale.id}
               sale={sale}
               updating={
+                (acceptSale.isPending &&
+                  acceptSale.variables === sale.documentId) ||
                 (closeSale.isPending &&
                   closeSale.variables?.documentId === sale.documentId) ||
                 (rejectSale.isPending &&
@@ -580,6 +621,7 @@ export default function GestorSaleRequestsPage() {
                 (deleteSale.isPending &&
                   deleteSale.variables === sale.documentId)
               }
+              onAccept={() => handleAccept(sale)}
               onCloseSale={() => setCloseTarget(sale)}
               onReject={() => setRejectTarget(sale)}
               onDelete={() => setDeleteTarget(sale)}

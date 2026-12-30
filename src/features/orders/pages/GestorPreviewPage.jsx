@@ -32,6 +32,15 @@ const SAMPLE_SALES = [
     mode: 'Sin producto',
   },
   {
+    id: 'req-2',
+    code: 'GS-EJEMPLO-AC',
+    productName: 'Tenis deportivos negros 41',
+    status: 'Aceptada',
+    price: 17500,
+    commission: 875,
+    mode: 'Con producto',
+  },
+  {
     id: 'sale-2',
     code: 'GS-EJEMPLO-02',
     productName: 'Reloj inteligente serie 9',
@@ -281,7 +290,9 @@ export default function GestorPreviewPage() {
                         ? 'success-light'
                         : sale.status === 'Pendiente'
                           ? 'warning-light'
-                          : 'danger-light'
+                          : sale.status === 'Aceptada'
+                            ? 'brand-light'
+                            : 'danger-light'
                     }
                     className="!shrink-0 !px-1.5 !py-0 !text-[9px]"
                   >
@@ -299,6 +310,12 @@ export default function GestorPreviewPage() {
                       Comisión {formatCup(sale.commission)}
                     </span>
                   </div>
+                ) : null}
+                {sale.status === 'Aceptada' ? (
+                  <p className="mt-1.5 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] leading-snug text-sky-800">
+                    Solicitud aceptada por el administrador. El producto está
+                    reservado y seguro para tu venta.
+                  </p>
                 ) : null}
                 {sale.status === 'Cerrada' ? (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

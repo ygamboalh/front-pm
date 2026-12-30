@@ -53,6 +53,14 @@ export async function closeGestorSale({ documentId, ...payload }) {
   return data?.data ?? null;
 }
 
+export async function acceptGestorSale(documentId) {
+  const { data } = await strapiClient.put(
+    `/api/gestor-sales/${documentId}/accept`,
+    { data: {} },
+  );
+  return data?.data ?? null;
+}
+
 export async function rejectGestorSale({ documentId, reason = '' }) {
   const { data } = await strapiClient.put(
     `/api/gestor-sales/${documentId}/reject`,

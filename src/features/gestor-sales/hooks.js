@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
 import {
+  acceptGestorSale,
   cancelAdminGestorPayment,
   cancelGestorPaymentRequest,
   cancelGestorSale,
@@ -75,6 +76,14 @@ export function useCancelGestorSale() {
   const invalidate = useInvalidateGestorSales();
   return useMutation({
     mutationFn: cancelGestorSale,
+    onSuccess: invalidate,
+  });
+}
+
+export function useAcceptGestorSale() {
+  const invalidate = useInvalidateGestorSales();
+  return useMutation({
+    mutationFn: acceptGestorSale,
     onSuccess: invalidate,
   });
 }

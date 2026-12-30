@@ -31,7 +31,10 @@ import { fetchDashboardOverview } from '@/features/dashboard/api';
 import OrderProgress from '@/features/orders/components/OrderProgress';
 import OrderAssignmentModal from '@/features/orders/components/OrderAssignmentModal';
 import ManualOrderModal from '@/features/orders/components/ManualOrderModal';
-import { useAdminGestorSales } from '@/features/gestor-sales/hooks';
+import {
+  useAcceptGestorSale,
+  useAdminGestorSales,
+} from '@/features/gestor-sales/hooks';
 import {
   useAssignOrderMessenger,
   useDeleteOrder,
@@ -414,8 +417,13 @@ function AdminHome({ onOpen }) {
   const salesQuery = useSalesSummary();
   const cashQuery = useCashMovements();
   const ordersQuery = useOrders();
-  const gestorSalesQuery = useAdminGestorSales({ status: 'Pendiente' });
-  const pendingGestorSales = gestorSalesQuery.data?.sales ?? [];
+  const pendingSalesQuery = useAdminGestorSales({ status: 'Pendiente' });
+  const acceptedSalesQuery = useAdminGestorSales({ status: 'Aceptada' });
+  const pendingGestorSales = pendingSalesQuery.data?.sales ?? [];
+  const acceptedGestorSales = acceptedSalesQuery.data?.sales ?? [];
+  const gestorSalesLoading =
+    pendingSalesQuery.isLoading || acceptedSalesQuery.isLoading;
+  const acceptGestorSale = useAcceptGestorSale();
   const updateStatus = useUpdateOrderStatus();
   const messengersQuery = useMessengers();
   const messengers = messengersQuery.data ?? [];
@@ -481,6 +489,19 @@ function AdminHome({ onOpen }) {
       'Pedido entregado y venta registrada',
     );
     if (updated) setConfirmDeliverOrder(null);
+  };
+
+  const handleAcceptGestorSale = async (sale) => {
+    try {
+      await acceptGestorSale.mutateAsync(sale.documentId || sale.id);
+      toast.success(
+        'Solicitud aceptada. El gestor fue notificado y el producto queda reservado.',
+      );
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo aceptar la solicitud'),
+      );
+    }
   };
 
   const confirmDelete = async () => {
@@ -774,20 +795,29 @@ function AdminHome({ onOpen }) {
                 </p>
               </div>
             </div>
-            <Badge
-              variant={
-                pendingGestorSales.length > 0 ? 'warning-light' : 'neutral'
-              }
-            >
-              {formatNumber(pendingGestorSales.length)}
-            </Badge>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {acceptedGestorSales.length > 0 ? (
+                <Badge variant="brand-light">
+                  {formatNumber(acceptedGestorSales.length)} aceptada
+                  {acceptedGestorSales.length === 1 ? '' : 's'}
+                </Badge>
+              ) : null}
+              <Badge
+                variant={
+                  pendingGestorSales.length > 0 ? 'warning-light' : 'neutral'
+                }
+              >
+                {formatNumber(pendingGestorSales.length)}
+              </Badge>
+            </div>
           </div>
 
-          {gestorSalesQuery.isLoading ? (
+          {gestorSalesLoading ? (
             <div className="rounded-3xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
               Cargando solicitudes…
             </div>
-          ) : pendingGestorSales.length === 0 ? (
+          ) : pendingGestorSales.length === 0 &&
+            acceptedGestorSales.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/50 px-4 py-5 text-center">
               <TbClipboardList
                 size={32}
@@ -808,57 +838,109 @@ function AdminHome({ onOpen }) {
                 const commission = Number(sale.estimatedCommission) || 0;
                 const cost = Number(sale.productCost) || 0;
                 const businessProfit = price - cost - commission;
+                const accepting =
+                  acceptGestorSale.isPending &&
+                  acceptGestorSale.variables === sale.documentId;
                 return (
-                  <a
+                  <article
                     key={sale.documentId || sale.id}
-                    href="/solicitudes-venta"
-                    className="flex items-center gap-3 rounded-3xl border border-violet-200 bg-store-surface p-3 shadow-store-card transition active:scale-[0.99]"
+                    className="rounded-3xl border border-violet-200 bg-store-surface p-3 shadow-store-card"
                   >
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-store-soft">
-                      {sale.productImage ? (
-                        <img
-                          src={resolveStoreImage(sale.productImage)}
-                          alt={sale.productName}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
-                          <TbPackage size={22} aria-hidden="true" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 text-xs font-semibold text-store-ink">
-                        {sale.productName}
-                      </p>
-                      <p className="mt-0.5 truncate text-[10px] text-store-ink-muted">
-                        {sale.gestorName || 'Gestor'}
-                        {price > 0 ? ` · ${formatCup(price)}` : ''}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px]">
-                        <span className="font-semibold text-store-gain">
-                          Gestor {formatCup(commission)}
-                        </span>
-                        <span className="text-store-ink-faint">·</span>
-                        <span className="font-semibold text-store-price">
-                          Tú {price > 0 ? formatCup(businessProfit) : 'por definir'}
-                        </span>
+                    <a
+                      href="/solicitudes-venta"
+                      className="flex items-center gap-3 transition active:scale-[0.99]"
+                    >
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-store-soft">
+                        {sale.productImage ? (
+                          <img
+                            src={resolveStoreImage(sale.productImage)}
+                            alt={sale.productName}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
+                            <TbPackage size={22} aria-hidden="true" />
+                          </span>
+                        )}
                       </div>
-                    </div>
-                    <TbExternalLink
-                      size={15}
-                      className="shrink-0 text-violet-600"
-                      aria-hidden="true"
-                    />
-                  </a>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 text-xs font-semibold text-store-ink">
+                          {sale.productName}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] text-store-ink-muted">
+                          {sale.gestorName || 'Gestor'}
+                          {price > 0 ? ` · ${formatCup(price)}` : ''}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px]">
+                          <span className="font-semibold text-store-gain">
+                            Gestor {formatCup(commission)}
+                          </span>
+                          <span className="text-store-ink-faint">·</span>
+                          <span className="font-semibold text-store-price">
+                            Tú{' '}
+                            {price > 0
+                              ? formatCup(businessProfit)
+                              : 'por definir'}
+                          </span>
+                        </div>
+                      </div>
+                      <TbExternalLink
+                        size={15}
+                        className="shrink-0 text-violet-600"
+                        aria-hidden="true"
+                      />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptGestorSale(sale)}
+                      disabled={accepting}
+                      className="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-[11px] font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+                    >
+                      <TbCheck size={15} aria-hidden="true" />
+                      {accepting
+                        ? 'Aceptando...'
+                        : 'Aceptar solicitud y reservar producto'}
+                    </button>
+                  </article>
                 );
               })}
+              {acceptedGestorSales.slice(0, 2).map((sale) => (
+                <a
+                  key={sale.documentId || sale.id}
+                  href="/solicitudes-venta"
+                  className="flex items-center gap-3 rounded-3xl border border-sky-200 bg-sky-50/70 p-3 shadow-store-card transition active:scale-[0.99]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600 text-white">
+                    <TbCheck size={17} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold text-store-ink">
+                      {sale.productName}
+                    </span>
+                    <span className="block truncate text-[10px] text-store-ink-muted">
+                      {sale.gestorName || 'Gestor'} · Aceptada
+                      {sale.productReservedByRequest
+                        ? ' · producto reservado'
+                        : ' · producto confirmado'}
+                    </span>
+                  </span>
+                  <TbExternalLink
+                    size={15}
+                    className="shrink-0 text-sky-700"
+                    aria-hidden="true"
+                  />
+                </a>
+              ))}
               <a
                 href="/solicitudes-venta"
                 className="flex items-center justify-center gap-1.5 rounded-2xl border border-violet-200 bg-violet-50 py-2.5 text-[11px] font-semibold text-violet-700 shadow-sm"
               >
                 <TbExternalLink size={14} aria-hidden="true" /> Ver todas las
-                solicitudes ({formatNumber(pendingGestorSales.length)})
+                solicitudes (
+                {formatNumber(
+                  pendingGestorSales.length + acceptedGestorSales.length,
+                )}
+                )
               </a>
             </div>
           )}

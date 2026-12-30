@@ -55,6 +55,7 @@ const EMPTY_CLIENT = {
 
 const SALE_STATUS_VARIANTS = {
   Pendiente: 'warning-light',
+  Aceptada: 'brand-light',
   Cerrada: 'success-light',
   Rechazada: 'danger-light',
   Cancelada: 'neutral-light',
@@ -155,6 +156,12 @@ function SaleRequestRow({ sale, onCancel }) {
               </span>
             </div>
           ) : null}
+          {sale.status === 'Aceptada' ? (
+            <p className="mt-1.5 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] leading-snug text-sky-800">
+              Solicitud aceptada por el administrador. El producto está
+              reservado y seguro para tu venta.
+            </p>
+          ) : null}
           {sale.status === 'Pendiente' && onCancel ? (
             <button
               type="button"
@@ -235,6 +242,10 @@ export default function StoreGestorTab() {
   );
   const pendingSales = useMemo(
     () => sales.filter((sale) => sale.status === 'Pendiente'),
+    [sales],
+  );
+  const acceptedSales = useMemo(
+    () => sales.filter((sale) => sale.status === 'Aceptada'),
     [sales],
   );
   const closedSales = useMemo(
@@ -579,6 +590,8 @@ export default function StoreGestorTab() {
             title="Mis solicitudes y ventas"
             hint={`${pendingSales.length} pendiente${
               pendingSales.length === 1 ? '' : 's'
+            } · ${acceptedSales.length} aceptada${
+              acceptedSales.length === 1 ? '' : 's'
             } · ${closedSales.length} cerrada${
               closedSales.length === 1 ? '' : 's'
             }`}
