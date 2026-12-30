@@ -81,9 +81,16 @@ export async function reserveProduct({
   return data?.data ?? null;
 }
 
-export async function fetchOrders({ status = '' } = {}) {
+export async function fetchOrders({
+  status = '',
+  messengerDocumentId = '',
+} = {}) {
+  const params = {};
+  if (status) params.status = status;
+  if (messengerDocumentId) params.messengerDocumentId = messengerDocumentId;
+
   const { data } = await strapiClient.get('/api/orders', {
-    params: status ? { status } : undefined,
+    params: Object.keys(params).length > 0 ? params : undefined,
   });
 
   return data?.data ?? [];
@@ -100,5 +107,56 @@ export async function updateOrderStatus({ documentId, status }) {
     { data: { status } },
   );
 
+  return data?.data ?? null;
+}
+
+export async function fetchMessengerOrders() {
+  const { data } = await strapiClient.get('/api/orders/messenger');
+  return {
+    orders: data?.data ?? [],
+    newCount: Number(data?.meta?.newCount) || 0,
+  };
+}
+
+export async function markMessengerOrdersSeen() {
+  const { data } = await strapiClient.post('/api/orders/messenger/seen');
+  return data?.data ?? null;
+}
+
+export async function updateMessengerOrderStatus({ documentId, status }) {
+  const { data } = await strapiClient.put(
+    `/api/orders/${documentId}/messenger-status`,
+    { data: { status } },
+  );
+  return data?.data ?? null;
+}
+
+export async function fetchMessengers() {
+  const { data } = await strapiClient.get('/api/orders/messengers');
+  return data?.data ?? [];
+}
+
+export async function assignOrderMessenger({
+  documentId,
+  messengerDocumentId,
+  messengerFee,
+}) {
+  const { data } = await strapiClient.put(
+    `/api/orders/${documentId}/assignment`,
+    {
+      data: {
+        messengerDocumentId,
+        ...(messengerFee !== undefined ? { messengerFee } : {}),
+      },
+    },
+  );
+  return data?.data ?? null;
+}
+
+export async function updateMessengerPayment({ documentId, paid }) {
+  const { data } = await strapiClient.put(
+    `/api/orders/${documentId}/messenger-payment`,
+    { data: { paid } },
+  );
   return data?.data ?? null;
 }

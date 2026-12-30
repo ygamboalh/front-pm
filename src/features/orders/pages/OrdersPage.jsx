@@ -14,6 +14,7 @@ import Card from '@/shared/components/ui/Card';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import Modal from '@/shared/components/ui/Modal';
+import Select from '@/shared/components/ui/Select';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import {
   Table,
@@ -35,11 +36,18 @@ import {
 import { deliveredStatusVariant } from '@/shared/lib/status';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useConfiguration } from '@/features/configuracion/hooks';
-import { useOrders, useUpdateOrderStatus } from '../hooks';
+import {
+  useAssignOrderMessenger,
+  useMessengers,
+  useOrders,
+  useUpdateMessengerPayment,
+  useUpdateOrderStatus,
+} from '../hooks';
 import { buildOrderItemRows } from '../itemRows';
 import { buildMessengerWhatsAppLink } from '../messenger';
+import OrderAssignmentModal from '../components/OrderAssignmentModal';
 
-const COLUMNS = 7;
+const COLUMNS = 10;
 const DELIVERY_ZONE_LABELS = {
   local: 'Local',
   localFar: 'Local alejado',
@@ -359,12 +367,21 @@ function OrderDetailModal({ order, onClose }) {
 
 export default function OrdersPage() {
   const [status, setStatus] = useState('Pendiente');
+  const [messengerFilter, setMessengerFilter] = useState('');
   const [pendingAction, setPendingAction] = useState(null);
   const [detailOrder, setDetailOrder] = useState(null);
-  const ordersQuery = useOrders({ status });
+  const [assignmentOrder, setAssignmentOrder] = useState(null);
+  const ordersQuery = useOrders({
+    status,
+    messengerDocumentId: messengerFilter,
+  });
   const updateStatus = useUpdateOrderStatus();
   const configurationQuery = useConfiguration();
   const messengerPhone = configurationQuery.data?.messengerPhone || '';
+  const messengersQuery = useMessengers();
+  const messengers = messengersQuery.data ?? [];
+  const assignOrder = useAssignOrderMessenger();
+  const updatePayment = useUpdateMessengerPayment();
 
   const orders = ordersQuery.data ?? [];
   const actionDialogOpen = Boolean(pendingAction);
@@ -403,8 +420,41 @@ export default function OrdersPage() {
   const confirmOrder = (order) =>
     updateOrder(order, 'Confirmada', 'Pedido confirmado');
 
-  const sendOnTheWay = (order) =>
-    updateOrder(order, 'En camino', 'Pedido en camino');
+  const handleAssign = async ({ messengerDocumentId, messengerFee }) => {
+    if (!assignmentOrder) return;
+
+    try {
+      await assignOrder.mutateAsync({
+        documentId: assignmentOrder.id,
+        messengerDocumentId,
+        messengerFee,
+      });
+      toast.success(
+        assignmentOrder.messengerDocumentId
+          ? 'Mensajero reasignado'
+          : 'Mensajero asignado y pedido en camino',
+      );
+      setAssignmentOrder(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo asignar el mensajero'));
+    }
+  };
+
+  const togglePayment = async (order) => {
+    try {
+      await updatePayment.mutateAsync({
+        documentId: order.id,
+        paid: !order.messengerPaid,
+      });
+      toast.success(
+        order.messengerPaid
+          ? 'Pago marcado como pendiente'
+          : 'Pago al mensajero registrado',
+      );
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo actualizar el pago'));
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -419,21 +469,40 @@ export default function OrdersPage() {
         }
       />
 
-      <div className="scrollbar-none flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((value) => (
-          <button
-            key={value || 'all'}
-            type="button"
-            onClick={() => setStatus(value)}
-            className={
-              status === value
-                ? 'shrink-0 rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white'
-                : 'shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-medium text-ink-muted transition hover:text-ink'
-            }
-          >
-            {value || 'Todos'}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="scrollbar-none flex flex-1 gap-2 overflow-x-auto pb-1">
+          {FILTERS.map((value) => (
+            <button
+              key={value || 'all'}
+              type="button"
+              onClick={() => setStatus(value)}
+              className={
+                status === value
+                  ? 'shrink-0 rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white'
+                  : 'shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-medium text-ink-muted transition hover:text-ink'
+              }
+            >
+              {value || 'Todos'}
+            </button>
+          ))}
+        </div>
+
+        <div className="w-full sm:w-64">
+          <Select
+            aria-label="Filtrar pedidos por mensajero"
+            options={[
+              { value: '', label: 'Todos los mensajeros' },
+              ...messengers.map((messenger) => ({
+                value: messenger.documentId,
+                label: `${messenger.name}${
+                  messenger.phone ? ` · ${messenger.phone}` : ''
+                }`,
+              })),
+            ]}
+            value={messengerFilter}
+            onChange={(event) => setMessengerFilter(event.target.value)}
+          />
+        </div>
       </div>
 
       <Card>
@@ -443,6 +512,9 @@ export default function OrdersPage() {
               <TableHeaderCell>Pedido</TableHeaderCell>
               <TableHeaderCell>Producto</TableHeaderCell>
               <TableHeaderCell>Cliente</TableHeaderCell>
+              <TableHeaderCell>Mensajero</TableHeaderCell>
+              <TableHeaderCell align="right">Tarifa</TableHeaderCell>
+              <TableHeaderCell>Pago</TableHeaderCell>
               <TableHeaderCell align="right">Precio</TableHeaderCell>
               <TableHeaderCell>Fecha</TableHeaderCell>
               <TableHeaderCell>Estado</TableHeaderCell>
@@ -472,7 +544,10 @@ export default function OrdersPage() {
                   const messengerHref = ['Confirmada', 'En camino'].includes(
                     order.status,
                   )
-                    ? buildMessengerWhatsAppLink(order, messengerPhone)
+                    ? buildMessengerWhatsAppLink(
+                        order,
+                        order.messengerPhone || messengerPhone,
+                      )
                     : null;
                   const closed = [
                     'Entregada',
@@ -554,6 +629,61 @@ export default function OrdersPage() {
                             {order.deliveryAddress}
                           </p>
                         ) : null}
+                      </TableCell>
+
+                      <TableCell>
+                        {order.messengerDocumentId ? (
+                          <>
+                            <p className="whitespace-nowrap text-xs font-medium text-ink">
+                              {order.messengerName || 'Mensajero'}
+                            </p>
+                            <p className="whitespace-nowrap text-[10px] text-ink-muted">
+                              {order.messengerPhone || 'Sin teléfono'}
+                            </p>
+                          </>
+                        ) : (
+                          <span className="text-[10px] text-ink-faint">
+                            Sin asignar
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell
+                        align="right"
+                        className="whitespace-nowrap text-xs font-semibold tabular-nums text-price"
+                      >
+                        {order.messengerDocumentId ? (
+                          formatCup(order.messengerFee)
+                        ) : (
+                          <span className="font-normal text-ink-faint">—</span>
+                        )}
+                      </TableCell>
+
+                      <TableCell>
+                        {order.status === 'Entregada' &&
+                        order.messengerDocumentId ? (
+                          <button
+                            type="button"
+                            onClick={() => togglePayment(order)}
+                            disabled={
+                              updatePayment.isPending &&
+                              updatePayment.variables?.documentId === order.id
+                            }
+                            title="Cambiar estado de pago"
+                            className="disabled:cursor-wait disabled:opacity-60"
+                          >
+                            <Badge
+                              variant={
+                                order.messengerPaid ? 'success' : 'warning'
+                              }
+                              className="!px-1.5 !py-0 !text-[9px]"
+                            >
+                              {order.messengerPaid ? 'Pagado' : 'Por cobrar'}
+                            </Badge>
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-ink-faint">—</span>
+                        )}
                       </TableCell>
 
                       <TableCell
@@ -649,10 +779,14 @@ export default function OrdersPage() {
                             </ActionIcon>
                           ) : null}
 
-                          {order.status === 'Confirmada' ? (
+                          {['Confirmada', 'En camino'].includes(order.status) ? (
                             <ActionIcon
-                              label="Marcar en camino"
-                              onClick={() => sendOnTheWay(order)}
+                              label={
+                                order.messengerDocumentId
+                                  ? 'Reasignar mensajero'
+                                  : 'Asignar mensajero'
+                              }
+                              onClick={() => setAssignmentOrder(order)}
                               tone="success"
                               disabled={updating}
                             >
@@ -721,6 +855,17 @@ export default function OrdersPage() {
       <OrderDetailModal
         order={detailOrder}
         onClose={() => setDetailOrder(null)}
+      />
+
+      <OrderAssignmentModal
+        open={Boolean(assignmentOrder)}
+        order={assignmentOrder}
+        messengers={messengers}
+        loading={assignOrder.isPending}
+        onClose={() => {
+          if (!assignOrder.isPending) setAssignmentOrder(null);
+        }}
+        onAssign={handleAssign}
       />
     </div>
   );

@@ -19,6 +19,7 @@ import {
 const NOTIFICATION_ICONS = {
   order_new: TbShoppingBag,
   order_status: TbTruckDelivery,
+  order_assigned: TbTruckDelivery,
   encargo_status: TbPackage,
   discount_new: TbTag,
 };
@@ -26,6 +27,7 @@ const NOTIFICATION_ICONS = {
 const NOTIFICATION_TONES = {
   order_new: 'bg-emerald-50 text-store-gain',
   order_status: 'bg-blue-50 text-brand-700',
+  order_assigned: 'bg-orange-50 text-orange-700',
   encargo_status: 'bg-amber-50 text-store-price',
   discount_new: 'bg-violet-50 text-store-percent',
 };

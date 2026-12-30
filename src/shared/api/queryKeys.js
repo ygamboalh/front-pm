@@ -32,6 +32,8 @@ export const queryKeys = {
     all: ['orders'],
     list: (params) => ['orders', 'list', params],
     mine: ['orders', 'mine'],
+    messenger: ['orders', 'messenger'],
+    messengers: ['orders', 'messengers'],
   },
   products: {
     all: ['products'],

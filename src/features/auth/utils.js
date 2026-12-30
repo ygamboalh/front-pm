@@ -11,3 +11,10 @@ export function isAdminUser(user) {
 
   return role === 'authenticated' || role === 'admin';
 }
+
+export function isMessengerUser(user) {
+  const role =
+    typeof user?.role === 'string' ? user.role : user?.role?.type ?? '';
+
+  return role === 'mensajero';
+}

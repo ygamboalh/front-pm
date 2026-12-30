@@ -38,12 +38,14 @@ import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { logoutRequest } from '@/features/auth/api';
 import { useCurrentUser } from '@/features/auth/hooks';
 import { useAuthStore } from '@/features/auth/store/authStore';
-import { isAdminUser } from '@/features/auth/utils';
+import { isAdminUser, isMessengerUser } from '@/features/auth/utils';
 import { useMyNotifications } from '@/features/notifications/hooks';
+import { useMessengerOrders } from '@/features/orders/hooks';
 import StoreInstallBanner from '../components/StoreInstallBanner';
 import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
 import StoreAdminTab from '../components/StoreAdminTab';
+import StoreMessengerTab from '../components/StoreMessengerTab';
 import StoreNotificationsModal from '../components/StoreNotificationsModal';
 import StoreOfflineBanner from '../components/StoreOfflineBanner';
 import StoreProfileTab from '../components/StoreProfileTab';
@@ -534,15 +536,25 @@ export default function TiendaOnlinePage() {
   useCurrentUser();
   const isLoggedIn = Boolean(token && authUser);
   const isAdmin = isAdminUser(authUser);
-  const tabs = useMemo(
-    () =>
-      isOffline
-        ? TABS
-        : isAdmin
-          ? [...TABS, { value: 'admin', label: 'Administrar', icon: TbSettings }]
-          : TABS,
-    [isAdmin, isOffline],
-  );
+  const isMessenger = isMessengerUser(authUser);
+  const messengerOrdersQuery = useMessengerOrders(isMessenger);
+  const messengerNewCount = Number(messengerOrdersQuery.data?.newCount) || 0;
+  const tabs = useMemo(() => {
+    if (isOffline) return TABS;
+    const next = [...TABS];
+    if (isAdmin && !isMessenger) {
+      next.push({ value: 'admin', label: 'Administrar', icon: TbSettings });
+    }
+    if (isMessenger) {
+      next.push({
+        value: 'pedidos',
+        label: 'Pedidos',
+        icon: TbTruckDelivery,
+        badge: messengerNewCount,
+      });
+    }
+    return next;
+  }, [isAdmin, isMessenger, isOffline, messengerNewCount]);
   const displayName = resolveGreetingName(authUser);
   const avatarUrl = resolveMediaThumbnail(authUser?.userPicture, 'thumbnail');
   const appInfo = useAppInfo();
@@ -556,15 +568,19 @@ export default function TiendaOnlinePage() {
   const notificationsQuery = useMyNotifications(isLoggedIn);
   const unreadNotifications = notificationsQuery.data?.unreadCount ?? 0;
   const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
   const initialTab = [
     'home',
     'available',
     'coming',
     'profile',
     'admin',
-  ].includes(searchParams.get('tab'))
-    ? searchParams.get('tab')
-    : 'home';
+    'pedidos',
+  ].includes(requestedTab)
+    ? requestedTab
+    : isMessenger
+      ? 'pedidos'
+      : 'home';
   const [tab, setTab] = useState(initialTab);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -588,7 +604,12 @@ export default function TiendaOnlinePage() {
   }, [isOffline]);
 
   useEffect(() => {
-    if (!isOffline || (tab !== 'admin' && tab !== 'profile')) return;
+    if (
+      !isOffline ||
+      (tab !== 'admin' && tab !== 'profile' && tab !== 'pedidos')
+    ) {
+      return;
+    }
 
     setTab('home');
     const params = new URLSearchParams(searchParams);
@@ -596,6 +617,37 @@ export default function TiendaOnlinePage() {
     params.delete('item');
     setSearchParams(params, { replace: true });
   }, [isOffline, tab, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (!requestedTab || !['home', 'available', 'coming', 'profile', 'admin', 'pedidos'].includes(requestedTab)) {
+      return;
+    }
+    if (requestedTab === tab) return;
+    if (requestedTab === 'admin' && !isAdmin) return;
+    if (requestedTab === 'pedidos' && (!isMessenger || isOffline)) return;
+    if (requestedTab === 'profile' && (isOffline || isMessenger)) return;
+    setTab(requestedTab);
+  }, [requestedTab, tab, isAdmin, isMessenger, isOffline]);
+
+  useEffect(() => {
+    if (tab === 'profile' && isMessenger && !isOffline) {
+      setTab('pedidos');
+      const params = new URLSearchParams(searchParams);
+      params.set('tab', 'pedidos');
+      params.delete('item');
+      setSearchParams(params, { replace: true });
+    }
+  }, [tab, isMessenger, isOffline, searchParams, setSearchParams]);
+
+  useEffect(() => {
+    if (tab === 'pedidos' && (!isMessenger || isOffline)) {
+      setTab('home');
+      const params = new URLSearchParams(searchParams);
+      params.delete('tab');
+      params.delete('item');
+      setSearchParams(params, { replace: true });
+    }
+  }, [tab, isMessenger, isOffline, searchParams, setSearchParams]);
 
   useEffect(() => {
     window.__PM_STORE_BOOT__ = false;
@@ -1198,11 +1250,20 @@ export default function TiendaOnlinePage() {
                       role="menuitem"
                       onClick={() => {
                         setMenuOpen(false);
-                        changeTab('profile');
+                        changeTab(isMessenger ? 'pedidos' : 'profile');
                       }}
                       className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-store-ink-soft transition hover:bg-store-soft hover:text-store-ink"
                     >
-                      <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
+                      {isMessenger ? (
+                        <>
+                          <TbTruckDelivery size={17} aria-hidden="true" /> Mis
+                          pedidos
+                        </>
+                      ) : (
+                        <>
+                          <TbUser size={17} aria-hidden="true" /> Pedidos y perfil
+                        </>
+                      )}
                     </button>
                   ) : (
                     <Link
@@ -1319,6 +1380,8 @@ export default function TiendaOnlinePage() {
           />
         ) : tab === 'available' ? (
           renderAvailable()
+        ) : tab === 'pedidos' && isMessenger && !isOffline ? (
+          <StoreMessengerTab />
         ) : tab === 'profile' && !isOffline ? (
           <StoreProfileTab user={authUser} isLoggedIn={isLoggedIn} />
         ) : tab === 'admin' && isAdmin && !isOffline ? (
@@ -1336,7 +1399,7 @@ export default function TiendaOnlinePage() {
             TAB_COLUMNS[tabs.length] ?? 'grid-cols-5'
           } gap-1 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5`}
         >
-          {tabs.map(({ value, label, icon: Icon }) => {
+          {tabs.map(({ value, label, icon: Icon, badge = 0 }) => {
             const active = tab === value;
             return (
               <button
@@ -1349,11 +1412,16 @@ export default function TiendaOnlinePage() {
                 <span
                   className={
                     active
-                      ? 'flex h-8 w-12 items-center justify-center rounded-full bg-white text-store-ink shadow-sm'
-                      : 'flex h-8 w-12 items-center justify-center rounded-full text-slate-900/65'
+                      ? 'relative flex h-8 w-12 items-center justify-center rounded-full bg-white text-store-ink shadow-sm'
+                      : 'relative flex h-8 w-12 items-center justify-center rounded-full text-slate-900/65'
                   }
                 >
                   <Icon size={22} aria-hidden="true" />
+                  {Number(badge) > 0 ? (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-orange-600 px-1 text-[8px] font-bold leading-none text-white ring-2 ring-[#FFD400]">
+                      {Number(badge) > 9 ? '9+' : badge}
+                    </span>
+                  ) : null}
                 </span>
                 <span
                   className={

@@ -11,6 +11,7 @@ import {
   TbReportAnalytics,
   TbShoppingBag,
   TbShoppingCart,
+  TbTruckDelivery,
   TbUsers,
   TbWorld,
 } from 'react-icons/tb';
@@ -39,6 +40,12 @@ const BASE_NAV_GROUPS = [
     items: [
       { to: '/encargos', label: 'Encargos', icon: TbPackage },
       { to: '/pedidos', label: 'Pedidos', icon: TbShoppingBag },
+      { to: '/mensajeros', label: 'Mensajeros', icon: TbUsers },
+      {
+        to: '/vista-mensajero',
+        label: 'Vista mensajero',
+        icon: TbTruckDelivery,
+      },
       { to: '/compras', label: 'Compras', icon: TbShoppingCart },
       { to: '/mis-compras', label: 'Mis compras', icon: TbBasket },
       { to: '/caja', label: 'Caja', icon: TbCash },

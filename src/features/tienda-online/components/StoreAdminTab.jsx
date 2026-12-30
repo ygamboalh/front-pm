@@ -7,6 +7,7 @@ import {
   TbPackage,
   TbSettings,
   TbShoppingCart,
+  TbTruckDelivery,
   TbUsers,
 } from 'react-icons/tb';
 import { useQuery } from '@tanstack/react-query';
@@ -21,7 +22,13 @@ import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
 import OrderProgress from '@/features/orders/components/OrderProgress';
-import { useOrders, useUpdateOrderStatus } from '@/features/orders/hooks';
+import OrderAssignmentModal from '@/features/orders/components/OrderAssignmentModal';
+import {
+  useAssignOrderMessenger,
+  useMessengers,
+  useOrders,
+  useUpdateOrderStatus,
+} from '@/features/orders/hooks';
 import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { buildMessengerWhatsAppLink } from '@/features/orders/messenger';
 import { useSalesSummary } from '@/features/productos/hooks';
@@ -83,7 +90,7 @@ function AdminSubheader({ title, onBack }) {
 function ActiveOrderCard({
   order,
   onApprove,
-  onSendToMessenger,
+  onAssign,
   onRequestDeliver,
   updating,
   messengerPhone,
@@ -96,11 +103,15 @@ function ActiveOrderCard({
         `Hola ${order.clientName || ''}, soy de Primera Mano. Recibimos tu solicitud "${order.productName}" (${order.code}) por ${formatCup(order.total ?? order.productPrice)}. ¿Confirmamos la compra y coordinamos la entrega?`,
       )}`
     : null;
-  const messengerHref = buildMessengerWhatsAppLink(order, messengerPhone);
+  const messengerHref = buildMessengerWhatsAppLink(
+    order,
+    order.messengerPhone || messengerPhone,
+  );
   const hasDiscount = Number(order.discountAmount) > 0;
   const isPending = order.status === 'Pendiente';
   const isConfirmed = order.status === 'Confirmada';
   const isOnTheWay = order.status === 'En camino';
+  const canAssign = isConfirmed || isOnTheWay;
 
   return (
     <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
@@ -269,6 +280,20 @@ function ActiveOrderCard({
             </dd>
           </div>
         ) : null}
+        {order.messengerDocumentId ? (
+          <div className="col-span-2 rounded-xl bg-white/70 px-2 py-1.5 ring-1 ring-inset ring-store-line">
+            <dt className="text-store-ink-faint">Mensajero asignado</dt>
+            <dd className="flex flex-wrap items-center justify-between gap-1 font-medium text-store-ink">
+              <span className="truncate">
+                {order.messengerName || 'Mensajero'}
+                {order.messengerPhone ? ` · ${order.messengerPhone}` : ''}
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-semibold text-store-gain">
+                Tarifa {formatCup(order.messengerFee)}
+              </span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
       <div className="mt-2 space-y-2">
@@ -284,24 +309,16 @@ function ActiveOrderCard({
           </button>
         ) : null}
 
-        {isConfirmed ? (
-          <a
-            href={messengerHref}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => {
-              if (updating) {
-                event.preventDefault();
-                return;
-              }
-              onSendToMessenger();
-            }}
-            aria-label={`Enviar el pedido ${order.code} al mensajero por WhatsApp`}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain px-3 text-[11px] font-semibold text-white transition active:scale-[0.99]"
+        {canAssign ? (
+          <button
+            type="button"
+            onClick={onAssign}
+            disabled={updating}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3 text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
-            <TbBrandWhatsapp size={16} aria-hidden="true" />
-            {updating ? 'Actualizando…' : 'Enviar al mensajero'}
-          </a>
+            <TbTruckDelivery size={16} aria-hidden="true" />
+            {isOnTheWay ? 'Reasignar mensajero' : 'Asignar mensajero'}
+          </button>
         ) : null}
 
         {isOnTheWay ? (
@@ -322,7 +339,7 @@ function ActiveOrderCard({
               href={messengerHref}
               target="_blank"
               rel="noreferrer"
-              aria-label={`Reenviar el pedido ${order.code} al mensajero por WhatsApp`}
+              aria-label={`Enviar el pedido ${order.code} al mensajero por WhatsApp`}
               className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
             >
               <TbBrandWhatsapp size={16} aria-hidden="true" />
@@ -357,7 +374,11 @@ function AdminHome({ onOpen }) {
   const cashQuery = useCashMovements();
   const ordersQuery = useOrders();
   const updateStatus = useUpdateOrderStatus();
+  const messengersQuery = useMessengers();
+  const messengers = messengersQuery.data ?? [];
+  const assignOrder = useAssignOrderMessenger();
   const [confirmDeliverOrder, setConfirmDeliverOrder] = useState(null);
+  const [assignmentOrder, setAssignmentOrder] = useState(null);
   const activeOrders = useMemo(
     () =>
       (ordersQuery.data ?? []).filter((order) =>
@@ -385,9 +406,24 @@ function AdminHome({ onOpen }) {
   const approveOrder = (order) =>
     updateOrder(order, 'Confirmada', 'Pedido aprobado');
 
-  const sendToMessenger = (order) => {
-    if (order.status !== 'Confirmada') return;
-    updateOrder(order, 'En camino', 'Pedido en camino con el mensajero');
+  const handleAssign = async ({ messengerDocumentId, messengerFee }) => {
+    if (!assignmentOrder) return;
+
+    try {
+      await assignOrder.mutateAsync({
+        documentId: assignmentOrder.id,
+        messengerDocumentId,
+        messengerFee,
+      });
+      toast.success(
+        assignmentOrder.messengerDocumentId
+          ? 'Mensajero reasignado'
+          : 'Mensajero asignado y pedido en camino',
+      );
+      setAssignmentOrder(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo asignar el mensajero'));
+    }
   };
 
   const confirmDeliver = async () => {
@@ -538,7 +574,7 @@ function AdminHome({ onOpen }) {
                     updateStatus.variables?.documentId === order.id
                   }
                   onApprove={() => approveOrder(order)}
-                  onSendToMessenger={() => sendToMessenger(order)}
+                  onAssign={() => setAssignmentOrder(order)}
                   onRequestDeliver={() => setConfirmDeliverOrder(order)}
                 />
               ))}
@@ -586,6 +622,24 @@ function AdminHome({ onOpen }) {
           </div>
         </section>
 
+        <a
+          href="/vista-mensajero"
+          className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3 shadow-store-card transition active:scale-[0.99]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+            <TbTruckDelivery size={21} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-violet-900">
+              Vista mensajero (ejemplo)
+            </span>
+            <span className="mt-0.5 block text-[10px] leading-tight text-violet-700">
+              Revisa el diseño con pedidos y ganancias de prueba
+            </span>
+          </span>
+          <TbExternalLink size={15} className="shrink-0 text-violet-700" aria-hidden="true" />
+        </a>
+
         <Card className="!border-store-line !bg-store-surface p-4 shadow-store-card">
           <div className="flex items-start gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-store-soft text-store-ink-muted">
@@ -623,6 +677,17 @@ function AdminHome({ onOpen }) {
         confirmLabel="Sí, entregar"
         variant="primary"
         loading={updateStatus.isPending}
+      />
+
+      <OrderAssignmentModal
+        open={Boolean(assignmentOrder)}
+        order={assignmentOrder}
+        messengers={messengers}
+        loading={assignOrder.isPending}
+        onClose={() => {
+          if (!assignOrder.isPending) setAssignmentOrder(null);
+        }}
+        onAssign={handleAssign}
       />
     </>
   );
