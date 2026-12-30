@@ -15,6 +15,7 @@ import { formatCup } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import { useGestorClients } from '@/features/clientes/hooks';
 import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
+import { resolveStoreImage } from '@/features/tienda-online/api';
 import {
   useCreateGestorSale,
   useGestorSaleSettings,
@@ -27,7 +28,7 @@ function normalizeProduct(product) {
     product.productStatus === 'coming' ||
     status === 'coming' ||
     ['Comprado', 'Enviado'].includes(status);
-  const image =
+  const rawImage =
     product.imageThumb ||
     product.image ||
     (Array.isArray(product.productImage)
@@ -35,6 +36,7 @@ function normalizeProduct(product) {
         product.productImage[0]?.url
       : null) ||
     null;
+  const image = resolveStoreImage(rawImage);
   const price =
     Number(product.sellPrice) ||
     Number(product.finalPrice) ||

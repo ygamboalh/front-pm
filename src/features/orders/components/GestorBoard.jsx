@@ -24,6 +24,7 @@ import {
 } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import {
+  resolveStoreImage,
   storeProductPath,
   storeShareUrl,
 } from '@/features/tienda-online/api';
@@ -136,7 +137,7 @@ function ProductCard({
         <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-store-soft">
           {product.imageThumb || product.image ? (
             <img
-              src={product.imageThumb || product.image}
+              src={resolveStoreImage(product.imageThumb || product.image)}
               alt={product.description}
               className="h-full w-full object-cover"
             />

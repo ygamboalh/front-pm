@@ -22,6 +22,7 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { useGestorClients } from '@/features/clientes/hooks';
 import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
+import { resolveStoreImage } from '@/features/tienda-online/api';
 import {
   useAdminGestorSales,
   useCloseGestorSale,
@@ -266,7 +267,7 @@ function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-canvas">
           {sale.productImage ? (
             <img
-              src={sale.productImage}
+              src={resolveStoreImage(sale.productImage)}
               alt={sale.productName}
               className="h-full w-full object-cover"
             />

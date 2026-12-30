@@ -11,6 +11,7 @@ import Button from '@/shared/components/ui/Button';
 import Badge from '@/shared/components/ui/Badge';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
 import { formatCup, formatDateTime } from '@/shared/lib/formatters';
+import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useAdminGestorProducts } from '../hooks';
 import { useGestorSaleSettings } from '@/features/gestor-sales/hooks';
 
@@ -107,7 +108,9 @@ export default function GestorProductsModal({ gestor, onClose }) {
                           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-raised">
                             {product.imageThumb || product.image ? (
                               <img
-                                src={product.imageThumb || product.image}
+                                src={resolveStoreImage(
+                                  product.imageThumb || product.image,
+                                )}
                                 alt={product.description}
                                 className="h-full w-full object-cover"
                               />

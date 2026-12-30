@@ -30,6 +30,7 @@ import {
 } from '@/features/orders/hooks';
 import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
 import GestorBoard from '@/features/orders/components/GestorBoard';
+import { resolveStoreImage } from '@/features/tienda-online/api';
 import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
 import {
   useCancelGestorPaymentRequest,
@@ -95,7 +96,7 @@ function SaleRequestRow({ sale, onCancel }) {
         <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-store-soft">
           {sale.productImage ? (
             <img
-              src={sale.productImage}
+              src={resolveStoreImage(sale.productImage)}
               alt={sale.productName}
               className="h-full w-full object-cover"
             />
