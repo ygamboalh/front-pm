@@ -4,6 +4,7 @@ import {
   TbBrandWhatsapp,
   TbCheck,
   TbCircleCheck,
+  TbClipboardList,
   TbExternalLink,
   TbPackage,
   TbPlus,
@@ -30,6 +31,7 @@ import { fetchDashboardOverview } from '@/features/dashboard/api';
 import OrderProgress from '@/features/orders/components/OrderProgress';
 import OrderAssignmentModal from '@/features/orders/components/OrderAssignmentModal';
 import ManualOrderModal from '@/features/orders/components/ManualOrderModal';
+import { useAdminGestorSales } from '@/features/gestor-sales/hooks';
 import {
   useAssignOrderMessenger,
   useDeleteOrder,
@@ -41,6 +43,7 @@ import { buildOrderItemRows } from '@/features/orders/itemRows';
 import { buildMessengerWhatsAppLink } from '@/features/orders/messenger';
 import { useSalesSummary } from '@/features/productos/hooks';
 import { resolveStoreImage } from '../api';
+
 import StoreAdminSell from './StoreAdminSell';
 import StoreAdminSettings from './StoreAdminSettings';
 
@@ -411,6 +414,8 @@ function AdminHome({ onOpen }) {
   const salesQuery = useSalesSummary();
   const cashQuery = useCashMovements();
   const ordersQuery = useOrders();
+  const gestorSalesQuery = useAdminGestorSales({ status: 'Pendiente' });
+  const pendingGestorSales = gestorSalesQuery.data?.sales ?? [];
   const updateStatus = useUpdateOrderStatus();
   const messengersQuery = useMessengers();
   const messengers = messengersQuery.data ?? [];
@@ -543,8 +548,19 @@ function AdminHome({ onOpen }) {
         description: 'Precios, mensajería y WhatsApp',
         icon: TbSettings,
       },
+      {
+        id: 'solicitudes-venta',
+        label: 'Solicitudes de venta',
+        description:
+          pendingGestorSales.length > 0
+            ? `${pendingGestorSales.length} pendiente${
+                pendingGestorSales.length === 1 ? '' : 's'
+              }`
+            : 'Sin pendientes',
+        icon: TbClipboardList,
+      },
     ],
-    [],
+    [pendingGestorSales.length],
   );
 
   return (
@@ -716,7 +732,9 @@ function AdminHome({ onOpen }) {
                 onClick={() =>
                   id === 'nuevo-pedido'
                     ? setManualOrderOpen(true)
-                    : onOpen(id)
+                    : id === 'solicitudes-venta'
+                      ? window.location.assign('/solicitudes-venta')
+                      : onOpen(id)
                 }
                 className={cn(
                   'rounded-3xl border p-3 text-left text-white shadow-store-card transition active:scale-[0.99]',
@@ -724,7 +742,9 @@ function AdminHome({ onOpen }) {
                     ? 'border-emerald-300 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600'
                     : id === 'nuevo-pedido'
                       ? 'border-sky-300 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700'
-                      : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
+                      : id === 'solicitudes-venta'
+                        ? 'border-violet-300 bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-700'
+                        : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
                 )}
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/30">
@@ -739,50 +759,110 @@ function AdminHome({ onOpen }) {
           </div>
         </section>
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          <a
-            href="/vista-mensajero"
-            className="flex items-center gap-3 rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-3 shadow-store-card transition active:scale-[0.99]"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm">
-              <TbTruckDelivery size={21} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-violet-900">
-                Vista mensajero
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+                <TbClipboardList size={18} aria-hidden="true" />
               </span>
-              <span className="mt-0.5 block text-[10px] leading-tight text-violet-700">
-                Datos de ejemplo
-              </span>
-            </span>
-            <TbExternalLink
-              size={15}
-              className="shrink-0 text-violet-700"
-              aria-hidden="true"
-            />
-          </a>
-          <a
-            href="/vista-gestor"
-            className="flex items-center gap-3 rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-3 shadow-store-card transition active:scale-[0.99]"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
-              <TbTag size={21} aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-emerald-900">
-                Vista gestor
-              </span>
-              <span className="mt-0.5 block text-[10px] leading-tight text-emerald-700">
-                Datos de ejemplo
-              </span>
-            </span>
-            <TbExternalLink
-              size={15}
-              className="shrink-0 text-emerald-700"
-              aria-hidden="true"
-            />
-          </a>
-        </div>
+              <div>
+                <h2 className="text-sm font-semibold text-store-ink">
+                  Solicitudes de venta
+                </h2>
+                <p className="text-[10px] text-store-ink-muted">
+                  Nuevas ventas de gestores por cerrar
+                </p>
+              </div>
+            </div>
+            <Badge
+              variant={
+                pendingGestorSales.length > 0 ? 'warning-light' : 'neutral'
+              }
+            >
+              {formatNumber(pendingGestorSales.length)}
+            </Badge>
+          </div>
+
+          {gestorSalesQuery.isLoading ? (
+            <div className="rounded-3xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
+              Cargando solicitudes…
+            </div>
+          ) : pendingGestorSales.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-violet-200 bg-violet-50/50 px-4 py-5 text-center">
+              <TbClipboardList
+                size={32}
+                className="mx-auto text-violet-300"
+                aria-hidden="true"
+              />
+              <p className="mt-2 text-sm font-semibold text-store-ink">
+                No hay solicitudes pendientes
+              </p>
+              <p className="mt-1 text-[11px] text-store-ink-muted">
+                Cuando un gestor solicite una venta desde la app aparecerá aquí.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {pendingGestorSales.slice(0, 3).map((sale) => {
+                const price = Number(sale.estimatedPrice) || 0;
+                const commission = Number(sale.estimatedCommission) || 0;
+                const cost = Number(sale.productCost) || 0;
+                const businessProfit = price - cost - commission;
+                return (
+                  <a
+                    key={sale.documentId || sale.id}
+                    href="/solicitudes-venta"
+                    className="flex items-center gap-3 rounded-3xl border border-violet-200 bg-store-surface p-3 shadow-store-card transition active:scale-[0.99]"
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-store-soft">
+                      {sale.productImage ? (
+                        <img
+                          src={resolveStoreImage(sale.productImage)}
+                          alt={sale.productName}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
+                          <TbPackage size={22} aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 text-xs font-semibold text-store-ink">
+                        {sale.productName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-store-ink-muted">
+                        {sale.gestorName || 'Gestor'}
+                        {price > 0 ? ` · ${formatCup(price)}` : ''}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px]">
+                        <span className="font-semibold text-store-gain">
+                          Gestor {formatCup(commission)}
+                        </span>
+                        <span className="text-store-ink-faint">·</span>
+                        <span className="font-semibold text-store-price">
+                          Tú {price > 0 ? formatCup(businessProfit) : 'por definir'}
+                        </span>
+                      </div>
+                    </div>
+                    <TbExternalLink
+                      size={15}
+                      className="shrink-0 text-violet-600"
+                      aria-hidden="true"
+                    />
+                  </a>
+                );
+              })}
+              <a
+                href="/solicitudes-venta"
+                className="flex items-center justify-center gap-1.5 rounded-2xl border border-violet-200 bg-violet-50 py-2.5 text-[11px] font-semibold text-violet-700 shadow-sm"
+              >
+                <TbExternalLink size={14} aria-hidden="true" /> Ver todas las
+                solicitudes ({formatNumber(pendingGestorSales.length)})
+              </a>
+            </div>
+          )}
+        </section>
 
         <Card className="!rounded-3xl !border-sky-200 !bg-gradient-to-br !from-sky-50 !via-white !to-indigo-50 p-4 shadow-store-card">
           <div className="flex items-start gap-2.5">
