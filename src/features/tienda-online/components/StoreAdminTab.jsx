@@ -646,6 +646,50 @@ function AdminHome({ onOpen }) {
         </section>
 
         <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <TbCircleCheck size={18} aria-hidden="true" />
+            </span>
+            <h2 className="text-sm font-semibold text-store-ink">
+              Acciones rápidas
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {quickActions.map(({ id, label, description, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() =>
+                  id === 'nuevo-pedido'
+                    ? setManualOrderOpen(true)
+                    : id === 'solicitudes-venta'
+                      ? window.location.assign('/solicitudes-venta')
+                      : onOpen(id)
+                }
+                className={cn(
+                  'rounded-3xl border p-3 text-left text-white shadow-store-card transition active:scale-[0.99]',
+                  id === 'vender'
+                    ? 'border-emerald-300 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600'
+                    : id === 'nuevo-pedido'
+                      ? 'border-sky-300 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700'
+                      : id === 'solicitudes-venta'
+                        ? 'border-violet-300 bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-700'
+                        : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
+                )}
+              >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/30">
+                  <Icon size={20} aria-hidden="true" />
+                </span>
+                <p className="mt-2 text-xs font-semibold leading-tight">{label}</p>
+                <p className="mt-0.5 text-[10px] leading-tight text-white/80">
+                  {description}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
@@ -713,50 +757,6 @@ function AdminHome({ onOpen }) {
               </a>
             </div>
           )}
-        </section>
-
-        <section className="space-y-2.5">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-              <TbCircleCheck size={18} aria-hidden="true" />
-            </span>
-            <h2 className="text-sm font-semibold text-store-ink">
-              Acciones rápidas
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {quickActions.map(({ id, label, description, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() =>
-                  id === 'nuevo-pedido'
-                    ? setManualOrderOpen(true)
-                    : id === 'solicitudes-venta'
-                      ? window.location.assign('/solicitudes-venta')
-                      : onOpen(id)
-                }
-                className={cn(
-                  'rounded-3xl border p-3 text-left text-white shadow-store-card transition active:scale-[0.99]',
-                  id === 'vender'
-                    ? 'border-emerald-300 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600'
-                    : id === 'nuevo-pedido'
-                      ? 'border-sky-300 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700'
-                      : id === 'solicitudes-venta'
-                        ? 'border-violet-300 bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-700'
-                        : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
-                )}
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/30">
-                  <Icon size={20} aria-hidden="true" />
-                </span>
-                <p className="mt-2 text-xs font-semibold leading-tight">{label}</p>
-                <p className="mt-0.5 text-[10px] leading-tight text-white/80">
-                  {description}
-                </p>
-              </button>
-            ))}
-          </div>
         </section>
 
         <section className="space-y-2.5">
