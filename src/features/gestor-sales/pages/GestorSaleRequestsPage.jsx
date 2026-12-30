@@ -6,6 +6,7 @@ import {
   TbPackage,
   TbPercentage,
   TbRefresh,
+  TbTrash,
   TbUser,
   TbX,
 } from 'react-icons/tb';
@@ -26,6 +27,7 @@ import { resolveStoreImage } from '@/features/tienda-online/api';
 import {
   useAdminGestorSales,
   useCloseGestorSale,
+  useDeleteGestorSale,
   useRejectGestorSale,
 } from '../hooks';
 
@@ -259,9 +261,17 @@ function CloseSaleModal({
   );
 }
 
-function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
+function SaleRequestCard({
+  sale,
+  onCloseSale,
+  onReject,
+  onDelete,
+  updating,
+}) {
   const isPending = sale.status === 'Pendiente';
   const isClosed = sale.status === 'Cerrada';
+  const deleteBlocked =
+    isClosed && ['Solicitada', 'Pagada'].includes(sale.paymentStatus);
   const price = isClosed
     ? Number(sale.finalSalePrice) || 0
     : Number(sale.estimatedPrice) || 0;
@@ -401,21 +411,36 @@ function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
             </p>
           ) : null}
 
-          {isPending ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" onClick={onCloseSale} disabled={updating}>
-                <TbCash size={16} aria-hidden="true" /> Cerrar venta
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={onReject}
-                disabled={updating}
-              >
-                <TbX size={16} aria-hidden="true" /> Rechazar
-              </Button>
-            </div>
-          ) : null}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {isPending ? (
+              <>
+                <Button size="sm" onClick={onCloseSale} disabled={updating}>
+                  <TbCash size={16} aria-hidden="true" /> Cerrar venta
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={onReject}
+                  disabled={updating}
+                >
+                  <TbX size={16} aria-hidden="true" /> Rechazar
+                </Button>
+              </>
+            ) : null}
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={onDelete}
+              disabled={updating || deleteBlocked}
+              title={
+                deleteBlocked
+                  ? 'No se puede eliminar una venta con pago solicitado o pagado'
+                  : 'Eliminar solicitud'
+              }
+            >
+              <TbTrash size={16} aria-hidden="true" /> Eliminar
+            </Button>
+          </div>
         </div>
       </div>
     </Card>
@@ -426,9 +451,11 @@ export default function GestorSaleRequestsPage() {
   const [statusFilter, setStatusFilter] = useState('Pendiente');
   const [closeTarget, setCloseTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const salesQuery = useAdminGestorSales({ status: statusFilter });
   const closeSale = useCloseGestorSale();
   const rejectSale = useRejectGestorSale();
+  const deleteSale = useDeleteGestorSale();
   const sales = salesQuery.data?.sales ?? [];
   const defaultPercent = Number(salesQuery.data?.commissionPercent) || 5;
 
@@ -459,6 +486,26 @@ export default function GestorSaleRequestsPage() {
     } catch (error) {
       toast.error(
         getApiErrorMessage(error, 'No se pudo rechazar la solicitud'),
+      );
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      const wasClosed = deleteTarget.status === 'Cerrada';
+      await deleteSale.mutateAsync(
+        deleteTarget.documentId || deleteTarget.id,
+      );
+      toast.success(
+        wasClosed
+          ? 'Venta eliminada, producto liberado e ingreso revertido'
+          : 'Solicitud eliminada',
+      );
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo eliminar la solicitud'),
       );
     }
   };
@@ -529,10 +576,13 @@ export default function GestorSaleRequestsPage() {
                 (closeSale.isPending &&
                   closeSale.variables?.documentId === sale.documentId) ||
                 (rejectSale.isPending &&
-                  rejectSale.variables?.documentId === sale.documentId)
+                  rejectSale.variables?.documentId === sale.documentId) ||
+                (deleteSale.isPending &&
+                  deleteSale.variables === sale.documentId)
               }
               onCloseSale={() => setCloseTarget(sale)}
               onReject={() => setRejectTarget(sale)}
+              onDelete={() => setDeleteTarget(sale)}
             />
           ))}
         </div>
@@ -558,6 +608,22 @@ export default function GestorSaleRequestsPage() {
         description={`Vas a rechazar la solicitud de "${rejectTarget?.productName || ''}" de ${rejectTarget?.gestorName || 'el gestor'}. Si el producto estaba reservado, volverá a estar disponible.`}
         confirmLabel="Sí, rechazar"
         loading={rejectSale.isPending}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteSale.isPending) setDeleteTarget(null);
+        }}
+        onConfirm={handleDelete}
+        title="Eliminar solicitud de venta"
+        description={
+          deleteTarget?.status === 'Cerrada'
+            ? `Vas a eliminar la venta "${deleteTarget?.productName || ''}" de ${deleteTarget?.gestorName || 'el gestor'}. Se revertirá el ingreso en Caja y el producto volverá a estar disponible.`
+            : `Vas a eliminar la solicitud "${deleteTarget?.productName || ''}" de ${deleteTarget?.gestorName || 'el gestor'} de forma permanente. Si tenía un producto reservado, se liberará.`
+        }
+        confirmLabel="Sí, eliminar"
+        loading={deleteSale.isPending}
       />
 
       {closeSale.isError ? (

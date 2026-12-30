@@ -61,6 +61,13 @@ export async function rejectGestorSale({ documentId, reason = '' }) {
   return data?.data ?? null;
 }
 
+export async function deleteGestorSale(documentId) {
+  const { data } = await strapiClient.delete(
+    `/api/gestor-sales/${documentId}`,
+  );
+  return data?.data ?? null;
+}
+
 export async function fetchMyGestorPayments() {
   const { data } = await strapiClient.get('/api/gestor-payments/mine');
   return data?.data ?? [];
