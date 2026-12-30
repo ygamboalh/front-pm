@@ -110,6 +110,11 @@ export async function updateOrderStatus({ documentId, status }) {
   return data?.data ?? null;
 }
 
+export async function deleteOrder(documentId) {
+  const { data } = await strapiClient.delete(`/api/orders/${documentId}`);
+  return data?.data ?? null;
+}
+
 export async function fetchMessengerOrders() {
   const { data } = await strapiClient.get('/api/orders/messenger');
   return {

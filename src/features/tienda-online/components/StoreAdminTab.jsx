@@ -3,11 +3,14 @@ import {
   TbArrowLeft,
   TbBrandWhatsapp,
   TbCheck,
+  TbCircleCheck,
   TbExternalLink,
   TbPackage,
   TbSettings,
+  TbShoppingBag,
   TbShoppingCart,
   TbTag,
+  TbTrash,
   TbTruckDelivery,
   TbUsers,
 } from 'react-icons/tb';
@@ -18,6 +21,7 @@ import Card from '@/shared/components/ui/Card';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { queryKeys } from '@/shared/api/queryKeys';
 import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { cn } from '@/shared/lib/cn';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { useCashMovements } from '@/features/caja/hooks';
 import { summarizeCash } from '@/features/caja/api';
@@ -26,6 +30,7 @@ import OrderProgress from '@/features/orders/components/OrderProgress';
 import OrderAssignmentModal from '@/features/orders/components/OrderAssignmentModal';
 import {
   useAssignOrderMessenger,
+  useDeleteOrder,
   useMessengers,
   useOrders,
   useUpdateOrderStatus,
@@ -52,22 +57,20 @@ function formatShare(value) {
   return `${percentFormatter.format(Number(value) || 0)}%`;
 }
 
-function StatCard({ label, value, unit, hint, tone = 'text-store-ink' }) {
+function HeroStat({ icon: Icon, label, value, hint, tone = 'text-white' }) {
   return (
-    <div className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-store-ink-faint">
-        {label}
-      </p>
-      <p className={`mt-1 text-lg font-semibold leading-none tabular-nums ${tone}`}>
+    <div className="rounded-2xl bg-white/15 px-2.5 py-2 shadow-sm ring-1 ring-inset ring-white/25 backdrop-blur-sm">
+      <div className="flex items-center gap-1.5">
+        <Icon size={14} aria-hidden="true" className="text-sky-50/90" />
+        <p className="text-[8px] font-semibold uppercase tracking-wide text-sky-50/80">
+          {label}
+        </p>
+      </div>
+      <p className={cn('mt-1 text-base font-bold leading-none tabular-nums', tone)}>
         {value}
-        {unit ? (
-          <span className="ml-1 text-[10px] font-medium text-store-ink-muted">
-            {unit}
-          </span>
-        ) : null}
       </p>
       {hint ? (
-        <p className="mt-1 text-[10px] leading-tight text-store-ink-muted">{hint}</p>
+        <p className="mt-1 text-[9px] leading-tight text-sky-50/75">{hint}</p>
       ) : null}
     </div>
   );
@@ -79,7 +82,7 @@ function AdminSubheader({ title, onBack }) {
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex h-8 items-center gap-1 rounded-full border border-store-line bg-store-surface px-2.5 text-[10px] font-semibold text-store-ink-soft"
+        className="inline-flex h-9 items-center gap-1 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-[10px] font-semibold text-white shadow-sm transition active:scale-[0.98]"
       >
         <TbArrowLeft size={14} aria-hidden="true" /> Administrar
       </button>
@@ -93,7 +96,9 @@ function ActiveOrderCard({
   onApprove,
   onAssign,
   onRequestDeliver,
+  onDelete,
   updating,
+  deleting = false,
   messengerPhone,
 }) {
   const orderImage = resolveStoreImage(order.image);
@@ -113,9 +118,26 @@ function ActiveOrderCard({
   const isConfirmed = order.status === 'Confirmada';
   const isOnTheWay = order.status === 'En camino';
   const canAssign = isConfirmed || isOnTheWay;
+  const barClass = isPending
+    ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400'
+    : isOnTheWay
+      ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-orange-600'
+      : 'bg-gradient-to-r from-sky-400 to-blue-600';
 
   return (
-    <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
+    <article
+      className={cn(
+        'overflow-hidden rounded-3xl border bg-store-surface shadow-store-card',
+        isPending
+          ? 'border-amber-200'
+          : isOnTheWay
+            ? 'border-orange-300'
+            : 'border-sky-200',
+      )}
+    >
+      <div className={cn('h-1.5 w-full', barClass)} />
+
+      <div className="p-3">
       <div className="flex items-start justify-between gap-2">
         <p className="truncate font-mono text-[10px] font-semibold text-store-ink-faint">
           {order.code}
@@ -125,7 +147,7 @@ function ActiveOrderCard({
         </Badge>
       </div>
 
-      <OrderProgress status={order.status} />
+      <OrderProgress status={order.status} className="mt-3" />
 
       {rows.length > 0 ? (
         <div className="mt-2 space-y-1.5">
@@ -225,12 +247,12 @@ function ActiveOrderCard({
         </div>
       )}
 
-      <div className="mt-2 flex items-end justify-between gap-2 rounded-xl border border-store-line bg-store-soft/50 px-2.5 py-1.5">
+      <div className="mt-2 flex items-end justify-between gap-2 rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-2.5 py-1.5">
         <div>
-          <p className="text-[9px] uppercase tracking-wide text-store-ink-faint">
+          <p className="text-[9px] font-semibold uppercase tracking-wide text-amber-700">
             Total
           </p>
-          <p className="text-sm font-semibold tabular-nums text-store-price">
+          <p className="text-sm font-bold tabular-nums text-slate-900">
             {formatCup(order.total ?? order.productPrice)}
           </p>
         </div>
@@ -248,7 +270,7 @@ function ActiveOrderCard({
         </div>
       </div>
 
-      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-xl bg-store-soft p-2.5 text-[10px]">
+      <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-2xl border border-sky-100 bg-sky-50/70 p-2.5 text-[10px]">
         <div className="min-w-0">
           <dt className="text-store-ink-faint">Cliente</dt>
           <dd className="truncate font-medium text-store-ink">
@@ -303,7 +325,7 @@ function ActiveOrderCard({
             type="button"
             onClick={onApprove}
             disabled={updating}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
             <TbCheck size={15} aria-hidden="true" />
             {updating ? 'Aprobando…' : 'Aprobar pedido'}
@@ -315,7 +337,7 @@ function ActiveOrderCard({
             type="button"
             onClick={onAssign}
             disabled={updating}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-brand-700 px-3 text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3 text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
             <TbTruckDelivery size={16} aria-hidden="true" />
             {isOnTheWay ? 'Reasignar mensajero' : 'Asignar mensajero'}
@@ -327,7 +349,7 @@ function ActiveOrderCard({
             type="button"
             onClick={onRequestDeliver}
             disabled={updating}
-            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-store-gain text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-[11px] font-semibold text-white transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
           >
             <TbCheck size={15} aria-hidden="true" />
             {updating ? 'Actualizando…' : 'Marcar entregada'}
@@ -341,7 +363,7 @@ function ActiveOrderCard({
               target="_blank"
               rel="noreferrer"
               aria-label={`Enviar el pedido ${order.code} al mensajero por WhatsApp`}
-              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-semibold text-emerald-700"
             >
               <TbBrandWhatsapp size={16} aria-hidden="true" />
               Mensajero
@@ -353,13 +375,26 @@ function ActiveOrderCard({
               target="_blank"
               rel="noreferrer"
               aria-label={`Contactar a ${order.clientName || 'el cliente'} por WhatsApp`}
-              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-3 text-[11px] font-semibold text-store-gain"
+              className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 text-[11px] font-semibold text-white shadow-sm"
             >
               <TbBrandWhatsapp size={16} aria-hidden="true" />
               WhatsApp cliente
             </a>
           ) : null}
         </div>
+
+        {onDelete ? (
+          <button
+            type="button"
+            onClick={onDelete}
+            disabled={updating || deleting}
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-[11px] font-semibold text-rose-700 transition active:scale-[0.99] disabled:cursor-wait disabled:opacity-60"
+          >
+            <TbTrash size={15} aria-hidden="true" />
+            {deleting ? 'Eliminando...' : 'Eliminar pedido'}
+          </button>
+        ) : null}
+      </div>
       </div>
     </article>
   );
@@ -378,8 +413,10 @@ function AdminHome({ onOpen }) {
   const messengersQuery = useMessengers();
   const messengers = messengersQuery.data ?? [];
   const assignOrder = useAssignOrderMessenger();
+  const deleteOrder = useDeleteOrder();
   const [confirmDeliverOrder, setConfirmDeliverOrder] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const activeOrders = useMemo(
     () =>
       (ordersQuery.data ?? []).filter((order) =>
@@ -438,6 +475,18 @@ function AdminHome({ onOpen }) {
     if (updated) setConfirmDeliverOrder(null);
   };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    try {
+      await deleteOrder.mutateAsync(deleteTarget.id);
+      toast.success('Pedido eliminado');
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo eliminar el pedido'));
+    }
+  };
+
   const counts = overviewQuery.data?.counts ?? {
     pending: 0,
     stock: 0,
@@ -491,63 +540,101 @@ function AdminHome({ onOpen }) {
 
   return (
     <>
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-store-ink-faint">
-              Administración
-            </p>
-            <h1 className="mt-0.5 text-xl font-semibold text-store-ink">
-              Panel móvil
-            </h1>
-            <p className="mt-0.5 text-[11px] text-store-ink-muted">
-              Lo esencial del negocio desde el teléfono.
-            </p>
+      <div className="space-y-4">
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 p-4 text-white shadow-store-card">
+          <div
+            aria-hidden="true"
+            className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/25 blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-indigo-900/30 blur-2xl"
+          />
+
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-sky-100/90">
+                Administración · Panel móvil
+              </p>
+              <p className="mt-1 text-3xl font-extrabold leading-none tabular-nums text-white">
+                {loading ? '—' : formatCup(cash.balance)}
+              </p>
+              <p className="mt-2 text-[11px] font-medium text-sky-100">
+                Saldo en Caja · {formatNumber(counts.pending)} pedido
+                {counts.pending === 1 ? '' : 's'} pendiente
+                {counts.pending === 1 ? '' : 's'}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white ring-1 ring-inset ring-white/25">
+                <TbSettings size={12} aria-hidden="true" /> Admin
+              </span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 text-white shadow-sm ring-1 ring-inset ring-white/30">
+                <TbShoppingBag size={24} aria-hidden="true" />
+              </span>
+            </div>
           </div>
-          <Badge variant="brand-light">Admin</Badge>
-        </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <StatCard
-            label="Ventas de hoy"
-            value={loading ? '—' : formatCup(today.amount)}
-            hint={loading ? 'Cargando…' : `${formatNumber(today.count)} ventas`}
-            tone="text-store-price"
-          />
-          <StatCard
-            label="Ganancia del mes"
-            value={loading ? '—' : formatCup(month.gain)}
-            hint={loading ? 'Cargando…' : `${formatNumber(month.count)} ventas`}
-            tone="text-store-gain"
-          />
-          <StatCard
-            label="En tienda"
-            value={loading ? '—' : formatNumber(counts.stock)}
-            unit={loading ? undefined : 'productos'}
-            hint={
-              loading
-                ? 'Cargando…'
-                : `${formatCup(metrics.storeCost)} · ${formatShare(storeShare)} del fondo`
-            }
-          />
-          <StatCard
-            label="Productos comprados"
-            value={loading ? '—' : formatNumber(counts.purchased)}
-            unit={loading ? undefined : 'productos'}
-            hint={
-              loading
-                ? 'Cargando…'
-                : `${formatCup(metrics.purchasedCost)} · ${formatShare(purchasedShare)} del fondo`
-            }
-            tone="text-store-price"
-          />
-        </div>
+          <div className="relative mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <HeroStat
+              icon={TbShoppingCart}
+              label="Ventas de hoy"
+              value={loading ? '—' : formatCup(today.amount)}
+              hint={
+                loading ? 'Cargando…' : `${formatNumber(today.count)} ventas`
+              }
+            />
+            <HeroStat
+              icon={TbCheck}
+              label="Ganancia del mes"
+              value={loading ? '—' : formatCup(month.gain)}
+              hint={
+                loading ? 'Cargando…' : `${formatNumber(month.count)} ventas`
+              }
+            />
+            <HeroStat
+              icon={TbPackage}
+              label="En tienda"
+              value={loading ? '—' : formatNumber(counts.stock)}
+              hint={
+                loading
+                  ? 'Cargando…'
+                  : `${formatCup(metrics.storeCost)} · ${formatShare(storeShare)}`
+              }
+            />
+            <HeroStat
+              icon={TbTag}
+              label="Comprados"
+              value={loading ? '—' : formatNumber(counts.purchased)}
+              hint={
+                loading
+                  ? 'Cargando…'
+                  : `${formatCup(metrics.purchasedCost)} · ${formatShare(purchasedShare)}`
+              }
+            />
+          </div>
 
-        <section className="space-y-2">
+          <p className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-900/15 px-2.5 py-1 text-[10px] font-semibold text-white">
+            <TbCheck size={13} aria-hidden="true" />
+            Fondo total: {loading ? '—' : formatCup(totalFund)}
+          </p>
+        </section>
+
+        <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-store-ink">
-              Pedidos en curso
-            </h2>
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-100 text-orange-600">
+                <TbTruckDelivery size={18} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold text-store-ink">
+                  Pedidos en curso
+                </h2>
+                <p className="text-[10px] text-store-ink-muted">
+                  Aprobar, asignar, entregar o eliminar
+                </p>
+              </div>
+            </div>
             <Badge
               variant={activeOrders.length > 0 ? 'warning-light' : 'neutral'}
             >
@@ -556,15 +643,25 @@ function AdminHome({ onOpen }) {
           </div>
 
           {ordersQuery.isLoading ? (
-            <div className="rounded-2xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
+            <div className="rounded-3xl border border-store-line bg-store-surface p-4 text-[11px] text-store-ink-muted">
               Cargando pedidos…
             </div>
           ) : activeOrders.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-store-line bg-store-surface/60 px-4 py-5 text-center text-[11px] text-store-ink-muted">
-              No hay pedidos en curso.
+            <div className="rounded-3xl border border-dashed border-store-line bg-store-surface/70 px-4 py-6 text-center">
+              <TbTruckDelivery
+                size={36}
+                className="mx-auto text-store-ink-faint"
+                aria-hidden="true"
+              />
+              <p className="mt-2 text-sm font-semibold text-store-ink">
+                No hay pedidos en curso
+              </p>
+              <p className="mt-1 text-[11px] text-store-ink-muted">
+                Cuando un cliente haga un pedido aparecerá aquí.
+              </p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {activeOrders.map((order) => (
                 <ActiveOrderCard
                   key={order.id}
@@ -574,14 +671,18 @@ function AdminHome({ onOpen }) {
                     updateStatus.isPending &&
                     updateStatus.variables?.documentId === order.id
                   }
+                  deleting={
+                    deleteOrder.isPending && deleteOrder.variables === order.id
+                  }
                   onApprove={() => approveOrder(order)}
                   onAssign={() => setAssignmentOrder(order)}
                   onRequestDeliver={() => setConfirmDeliverOrder(order)}
+                  onDelete={() => setDeleteTarget(order)}
                 />
               ))}
               <a
                 href="/pedidos"
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface py-2.5 text-[11px] font-semibold text-brand-700"
+                className="flex items-center justify-center gap-1.5 rounded-2xl border border-sky-200 bg-sky-50 py-2.5 text-[11px] font-semibold text-blue-700 shadow-sm"
               >
                 <TbExternalLink size={14} aria-hidden="true" /> Ver todos los pedidos
               </a>
@@ -589,33 +690,33 @@ function AdminHome({ onOpen }) {
           )}
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-store-ink">Acciones rápidas</h2>
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <TbCircleCheck size={18} aria-hidden="true" />
+            </span>
+            <h2 className="text-sm font-semibold text-store-ink">
+              Acciones rápidas
+            </h2>
+          </div>
           <div className="grid grid-cols-2 gap-2">
-            {quickActions.map(({ id, label, description, icon: Icon, primary }) => (
+            {quickActions.map(({ id, label, description, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => onOpen(id)}
-                className={`rounded-2xl border p-3 text-left shadow-store-card transition active:scale-[0.99] ${
-                  primary
-                    ? 'border-brand-700 bg-brand-700 text-white'
-                    : 'border-store-line bg-store-surface text-store-ink'
-                }`}
+                className={cn(
+                  'rounded-3xl border p-3 text-left text-white shadow-store-card transition active:scale-[0.99]',
+                  id === 'vender'
+                    ? 'border-emerald-300 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600'
+                    : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
+                )}
               >
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                    primary ? 'bg-white/15 text-white' : 'bg-store-soft text-brand-700'
-                  }`}
-                >
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/30">
                   <Icon size={20} aria-hidden="true" />
                 </span>
                 <p className="mt-2 text-xs font-semibold leading-tight">{label}</p>
-                <p
-                  className={`mt-0.5 text-[10px] leading-tight ${
-                    primary ? 'text-white/75' : 'text-store-ink-faint'
-                  }`}
-                >
+                <p className="mt-0.5 text-[10px] leading-tight text-white/80">
                   {description}
                 </p>
               </button>
@@ -626,9 +727,9 @@ function AdminHome({ onOpen }) {
         <div className="grid gap-2 sm:grid-cols-2">
           <a
             href="/vista-mensajero"
-            className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3 shadow-store-card transition active:scale-[0.99]"
+            className="flex items-center gap-3 rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-3 shadow-store-card transition active:scale-[0.99]"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-sm">
               <TbTruckDelivery size={21} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -639,13 +740,17 @@ function AdminHome({ onOpen }) {
                 Datos de ejemplo
               </span>
             </span>
-            <TbExternalLink size={15} className="shrink-0 text-violet-700" aria-hidden="true" />
+            <TbExternalLink
+              size={15}
+              className="shrink-0 text-violet-700"
+              aria-hidden="true"
+            />
           </a>
           <a
             href="/vista-gestor"
-            className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-store-card transition active:scale-[0.99]"
+            className="flex items-center gap-3 rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-teal-50 p-3 shadow-store-card transition active:scale-[0.99]"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
               <TbTag size={21} aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
@@ -656,14 +761,18 @@ function AdminHome({ onOpen }) {
                 Datos de ejemplo
               </span>
             </span>
-            <TbExternalLink size={15} className="shrink-0 text-emerald-700" aria-hidden="true" />
+            <TbExternalLink
+              size={15}
+              className="shrink-0 text-emerald-700"
+              aria-hidden="true"
+            />
           </a>
         </div>
 
-        <Card className="!border-store-line !bg-store-surface p-4 shadow-store-card">
+        <Card className="!rounded-3xl !border-sky-200 !bg-gradient-to-br !from-sky-50 !via-white !to-indigo-50 p-4 shadow-store-card">
           <div className="flex items-start gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-store-soft text-store-ink-muted">
-              <TbUsers size={18} aria-hidden="true" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm">
+              <TbUsers size={19} aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-store-ink">
@@ -677,7 +786,7 @@ function AdminHome({ onOpen }) {
                 href="/"
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700"
+                className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-blue-700"
               >
                 <TbExternalLink size={13} aria-hidden="true" /> Abrir panel completo
               </a>
@@ -697,6 +806,18 @@ function AdminHome({ onOpen }) {
         confirmLabel="Sí, entregar"
         variant="primary"
         loading={updateStatus.isPending}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteOrder.isPending) setDeleteTarget(null);
+        }}
+        onConfirm={confirmDelete}
+        title="Eliminar pedido"
+        description={`Vas a eliminar el pedido ${deleteTarget?.code || ''} de forma permanente. Si tenía productos reservados, volverán a quedar disponibles.`}
+        confirmLabel="Sí, eliminar"
+        loading={deleteOrder.isPending}
       />
 
       <OrderAssignmentModal

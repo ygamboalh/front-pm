@@ -5,6 +5,7 @@ import {
   createCartOrder,
   createOrder,
   createStaff,
+  deleteOrder,
   fetchAdminGestorProducts,
   fetchGestores,
   fetchMessengerOrders,
@@ -90,6 +91,22 @@ export function useUpdateOrderStatus() {
   return useMutation({
     mutationFn: updateOrderStatus,
     onSuccess: invalidate,
+  });
+}
+
+export function useDeleteOrder() {
+  const invalidate = useInvalidateOrders();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteOrder,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
+      queryClient.invalidateQueries({ queryKey: queryKeys.clients.all });
+    },
   });
 }
 

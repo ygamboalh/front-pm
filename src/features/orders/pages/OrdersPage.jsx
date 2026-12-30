@@ -5,6 +5,7 @@ import {
   TbCircleCheck,
   TbEye,
   TbPackage,
+  TbTrash,
   TbTruckDelivery,
   TbX,
 } from 'react-icons/tb';
@@ -38,6 +39,7 @@ import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useConfiguration } from '@/features/configuracion/hooks';
 import {
   useAssignOrderMessenger,
+  useDeleteOrder,
   useMessengers,
   useOrders,
   useUpdateMessengerPayment,
@@ -371,11 +373,13 @@ export default function OrdersPage() {
   const [pendingAction, setPendingAction] = useState(null);
   const [detailOrder, setDetailOrder] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const ordersQuery = useOrders({
     status,
     messengerDocumentId: messengerFilter,
   });
   const updateStatus = useUpdateOrderStatus();
+  const deleteOrder = useDeleteOrder();
   const configurationQuery = useConfiguration();
   const messengerPhone = configurationQuery.data?.messengerPhone || '';
   const messengersQuery = useMessengers();
@@ -437,6 +441,22 @@ export default function OrdersPage() {
       setAssignmentOrder(null);
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo asignar el mensajero'));
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    try {
+      await deleteOrder.mutateAsync(deleteTarget.id);
+      toast.success(
+        deleteTarget.status === 'Entregada'
+          ? 'Pedido eliminado y venta revertida'
+          : 'Pedido eliminado',
+      );
+      setDeleteTarget(null);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'No se pudo eliminar el pedido'));
     }
   };
 
@@ -819,6 +839,19 @@ export default function OrdersPage() {
                               <TbX size={17} />
                             </ActionIcon>
                           ) : null}
+
+                          <ActionIcon
+                            label="Eliminar pedido"
+                            onClick={() => setDeleteTarget(order)}
+                            tone="danger"
+                            disabled={
+                              updating ||
+                              (deleteOrder.isPending &&
+                                deleteOrder.variables === order.id)
+                            }
+                          >
+                            <TbTrash size={17} />
+                          </ActionIcon>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -850,6 +883,22 @@ export default function OrdersPage() {
             : 'Sí, entregar'
         }
         loading={updateStatus.isPending}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteOrder.isPending) setDeleteTarget(null);
+        }}
+        onConfirm={confirmDelete}
+        title="Eliminar pedido"
+        description={
+          deleteTarget?.status === 'Entregada'
+            ? `Vas a eliminar el pedido ${deleteTarget.code}. Se revertirán la venta, el ingreso en Caja, los puntos del cliente y el estado de los productos.`
+            : `Vas a eliminar el pedido ${deleteTarget?.code || ''} de forma permanente. Si tenía productos reservados, volverán a quedar disponibles.`
+        }
+        confirmLabel="Sí, eliminar"
+        loading={deleteOrder.isPending}
       />
 
       <OrderDetailModal
