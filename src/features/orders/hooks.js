@@ -3,6 +3,7 @@ import { queryKeys } from '@/shared/api/queryKeys';
 import {
   assignOrderMessenger,
   createCartOrder,
+  createManualOrder,
   createOrder,
   createStaff,
   deleteOrder,
@@ -73,6 +74,22 @@ export function useCreateCartOrder() {
   return useMutation({
     mutationFn: createCartOrder,
     onSuccess: invalidate,
+  });
+}
+
+export function useCreateManualOrder() {
+  const invalidate = useInvalidateOrders();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: createManualOrder,
+    onSuccess: () => {
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
+      queryClient.invalidateQueries({ queryKey: queryKeys.clients.all });
+    },
   });
 }
 

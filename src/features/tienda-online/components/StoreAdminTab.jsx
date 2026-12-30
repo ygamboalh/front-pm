@@ -6,6 +6,7 @@ import {
   TbCircleCheck,
   TbExternalLink,
   TbPackage,
+  TbPlus,
   TbSettings,
   TbShoppingBag,
   TbShoppingCart,
@@ -28,6 +29,7 @@ import { summarizeCash } from '@/features/caja/api';
 import { fetchDashboardOverview } from '@/features/dashboard/api';
 import OrderProgress from '@/features/orders/components/OrderProgress';
 import OrderAssignmentModal from '@/features/orders/components/OrderAssignmentModal';
+import ManualOrderModal from '@/features/orders/components/ManualOrderModal';
 import {
   useAssignOrderMessenger,
   useDeleteOrder,
@@ -417,6 +419,7 @@ function AdminHome({ onOpen }) {
   const [confirmDeliverOrder, setConfirmDeliverOrder] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [manualOrderOpen, setManualOrderOpen] = useState(false);
   const activeOrders = useMemo(
     () =>
       (ordersQuery.data ?? []).filter((order) =>
@@ -521,6 +524,12 @@ function AdminHome({ onOpen }) {
 
   const quickActions = useMemo(
     () => [
+      {
+        id: 'nuevo-pedido',
+        label: 'Nuevo pedido',
+        description: 'Pedido manual o por WhatsApp',
+        icon: TbPlus,
+      },
       {
         id: 'vender',
         label: 'Vender producto',
@@ -704,12 +713,18 @@ function AdminHome({ onOpen }) {
               <button
                 key={id}
                 type="button"
-                onClick={() => onOpen(id)}
+                onClick={() =>
+                  id === 'nuevo-pedido'
+                    ? setManualOrderOpen(true)
+                    : onOpen(id)
+                }
                 className={cn(
                   'rounded-3xl border p-3 text-left text-white shadow-store-card transition active:scale-[0.99]',
                   id === 'vender'
                     ? 'border-emerald-300 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600'
-                    : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
+                    : id === 'nuevo-pedido'
+                      ? 'border-sky-300 bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700'
+                      : 'border-orange-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400',
                 )}
               >
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white ring-1 ring-inset ring-white/30">
@@ -830,6 +845,13 @@ function AdminHome({ onOpen }) {
         }}
         onAssign={handleAssign}
       />
+
+      {manualOrderOpen ? (
+        <ManualOrderModal
+          open
+          onClose={() => setManualOrderOpen(false)}
+        />
+      ) : null}
     </>
   );
 }

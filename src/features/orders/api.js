@@ -43,6 +43,13 @@ export async function createOrder({
   return data?.data ?? null;
 }
 
+export async function createManualOrder(payload) {
+  const { data } = await strapiClient.post('/api/orders/manual', {
+    data: payload,
+  });
+  return data?.data ?? null;
+}
+
 export async function createCartOrder({
   items,
   phone,

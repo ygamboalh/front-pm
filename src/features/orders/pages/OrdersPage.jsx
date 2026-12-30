@@ -5,6 +5,7 @@ import {
   TbCircleCheck,
   TbEye,
   TbPackage,
+  TbPlus,
   TbTrash,
   TbTruckDelivery,
   TbX,
@@ -48,6 +49,7 @@ import {
 import { buildOrderItemRows } from '../itemRows';
 import { buildMessengerWhatsAppLink } from '../messenger';
 import OrderAssignmentModal from '../components/OrderAssignmentModal';
+import ManualOrderModal from '../components/ManualOrderModal';
 
 const COLUMNS = 10;
 const DELIVERY_ZONE_LABELS = {
@@ -374,6 +376,7 @@ export default function OrdersPage() {
   const [detailOrder, setDetailOrder] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [manualOrderOpen, setManualOrderOpen] = useState(false);
   const ordersQuery = useOrders({
     status,
     messengerDocumentId: messengerFilter,
@@ -483,9 +486,14 @@ export default function OrdersPage() {
         title="Pedidos"
         description="Solicitudes de compra creadas desde la tienda online."
         actions={
-          <Badge variant="brand">
-            {formatNumber(orders.length)} en esta vista
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant="brand">
+              {formatNumber(orders.length)} en esta vista
+            </Badge>
+            <Button size="sm" onClick={() => setManualOrderOpen(true)}>
+              <TbPlus size={20} aria-hidden="true" /> Nuevo pedido
+            </Button>
+          </div>
         }
       />
 
@@ -916,6 +924,18 @@ export default function OrdersPage() {
         }}
         onAssign={handleAssign}
       />
+
+      {manualOrderOpen ? (
+        <ManualOrderModal
+          open
+          onClose={() => setManualOrderOpen(false)}
+          onCreated={(created) => {
+            if (created?.status && FILTERS.includes(created.status)) {
+              setStatus(created.status);
+            }
+          }}
+        />
+      ) : null}
     </div>
   );
 }
