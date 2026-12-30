@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   TbBrandWhatsapp,
+  TbCash,
   TbCheck,
   TbCircleCheck,
   TbEye,
@@ -40,6 +41,7 @@ import { resolveStoreImage } from '@/features/tienda-online/api';
 import { useConfiguration } from '@/features/configuracion/hooks';
 import {
   useAssignOrderMessenger,
+  useCloseOrderSale,
   useDeleteOrder,
   useMessengers,
   useOrders,
@@ -101,12 +103,18 @@ function ActionIcon({ label, onClick, children, tone = 'default', disabled }) {
   );
 }
 
-function OrderDetailModal({ order, onClose }) {
+function OrderDetailModal({
+  order,
+  onClose,
+  onCloseSale,
+  closingSale = false,
+}) {
   if (!order) return null;
 
   const rows = buildOrderItemRows(order);
   const legacyImage = resolveStoreImage(order.image);
   const wa = whatsappHref(order);
+  const salePending = order.status === 'Entregada' && !order.saleClosed;
 
   return (
     <Modal
@@ -117,6 +125,15 @@ function OrderDetailModal({ order, onClose }) {
       size="lg"
       footer={
         <>
+          {salePending ? (
+            <Button
+              onClick={onCloseSale}
+              loading={closingSale}
+              disabled={closingSale}
+            >
+              <TbCash size={18} aria-hidden="true" /> Dar venta
+            </Button>
+          ) : null}
           {wa ? (
             <a
               href={wa}
@@ -136,6 +153,11 @@ function OrderDetailModal({ order, onClose }) {
           <Badge variant={deliveredStatusVariant(order.status)}>
             {order.status}
           </Badge>
+          {order.status === 'Entregada' ? (
+            <Badge variant={order.saleClosed ? 'success' : 'warning'}>
+              {order.saleClosed ? 'Venta registrada' : 'Venta pendiente'}
+            </Badge>
+          ) : null}
           {Number(order.pointsEarned) > 0 ? (
             <span className="text-xs font-medium text-gain">
               +{formatNumber(order.pointsEarned)} puntos
@@ -376,13 +398,16 @@ export default function OrdersPage() {
   const [detailOrder, setDetailOrder] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [saleTarget, setSaleTarget] = useState(null);
+  const [salePendingOnly, setSalePendingOnly] = useState(false);
   const [manualOrderOpen, setManualOrderOpen] = useState(false);
   const ordersQuery = useOrders({
-    status,
+    status: salePendingOnly ? '' : status,
     messengerDocumentId: messengerFilter,
   });
   const updateStatus = useUpdateOrderStatus();
   const deleteOrder = useDeleteOrder();
+  const closeSale = useCloseOrderSale();
   const configurationQuery = useConfiguration();
   const messengerPhone = configurationQuery.data?.messengerPhone || '';
   const messengersQuery = useMessengers();
@@ -391,6 +416,11 @@ export default function OrdersPage() {
   const updatePayment = useUpdateMessengerPayment();
 
   const orders = ordersQuery.data ?? [];
+  const visibleOrders = salePendingOnly
+    ? orders.filter(
+        (order) => order.status === 'Entregada' && !order.saleClosed,
+      )
+    : orders;
   const actionDialogOpen = Boolean(pendingAction);
 
   const confirmAction = async () => {
@@ -453,13 +483,27 @@ export default function OrdersPage() {
     try {
       await deleteOrder.mutateAsync(deleteTarget.id);
       toast.success(
-        deleteTarget.status === 'Entregada'
+        deleteTarget.status === 'Entregada' && deleteTarget.saleClosed
           ? 'Pedido eliminado y venta revertida'
           : 'Pedido eliminado',
       );
       setDeleteTarget(null);
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo eliminar el pedido'));
+    }
+  };
+
+  const confirmCloseSale = async () => {
+    if (!saleTarget) return;
+
+    try {
+      await closeSale.mutateAsync(saleTarget.id);
+      toast.success('Venta registrada, producto vendido e ingreso en Caja');
+      setSaleTarget(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo registrar la venta del pedido'),
+      );
     }
   };
 
@@ -488,7 +532,7 @@ export default function OrdersPage() {
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="brand">
-              {formatNumber(orders.length)} en esta vista
+              {formatNumber(visibleOrders.length)} en esta vista
             </Badge>
             <Button size="sm" onClick={() => setManualOrderOpen(true)}>
               <TbPlus size={20} aria-hidden="true" /> Nuevo pedido
@@ -503,9 +547,12 @@ export default function OrdersPage() {
             <button
               key={value || 'all'}
               type="button"
-              onClick={() => setStatus(value)}
+              onClick={() => {
+                setSalePendingOnly(false);
+                setStatus(value);
+              }}
               className={
-                status === value
+                !salePendingOnly && status === value
                   ? 'shrink-0 rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white'
                   : 'shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-medium text-ink-muted transition hover:text-ink'
               }
@@ -513,6 +560,17 @@ export default function OrdersPage() {
               {value || 'Todos'}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setSalePendingOnly(true)}
+            className={
+              salePendingOnly
+                ? 'shrink-0 rounded-full bg-price px-3 py-1.5 text-[11px] font-semibold text-white'
+                : 'shrink-0 rounded-full border border-price/40 bg-price/10 px-3 py-1.5 text-[11px] font-semibold text-price transition hover:bg-price/20'
+            }
+          >
+            Venta pendiente
+          </button>
         </div>
 
         <div className="w-full sm:w-64">
@@ -554,19 +612,25 @@ export default function OrdersPage() {
             <TableSkeleton rows={5} columns={COLUMNS} />
           ) : (
             <TableBody>
-              {orders.length === 0 ? (
+              {visibleOrders.length === 0 ? (
                 <TableEmpty
                   colSpan={COLUMNS}
                   icon={TbPackage}
                   title={
-                    status
-                      ? `No hay pedidos en estado ${status}`
-                      : 'Todavía no hay pedidos'
+                    salePendingOnly
+                      ? 'No hay entregas con venta pendiente'
+                      : status
+                        ? `No hay pedidos en estado ${status}`
+                        : 'Todavía no hay pedidos'
                   }
-                  description="Cuando un cliente compre desde la tienda online, aparecerá aquí."
+                  description={
+                    salePendingOnly
+                      ? 'Cuando un mensajero marque una entrega, el pedido aparecerá aquí para darle venta.'
+                      : 'Cuando un cliente compre desde la tienda online, aparecerá aquí.'
+                  }
                 />
               ) : (
-                orders.map((order) => {
+                visibleOrders.map((order) => {
                   const image = resolveStoreImage(order.image);
                   const wa = whatsappHref(order);
                   const messengerHref = ['Confirmada', 'En camino'].includes(
@@ -752,6 +816,17 @@ export default function OrdersPage() {
                         <Badge variant={deliveredStatusVariant(order.status)}>
                           {order.status}
                         </Badge>
+                        {order.status === 'Entregada' ? (
+                          <p
+                            className={`mt-1 text-[9px] font-semibold ${
+                              order.saleClosed ? 'text-gain' : 'text-price'
+                            }`}
+                          >
+                            {order.saleClosed
+                              ? 'Venta registrada'
+                              : 'Venta pendiente'}
+                          </p>
+                        ) : null}
                         {Number(order.pointsEarned) > 0 ? (
                           <p className="mt-0.5 text-[10px] font-medium text-gain">
                             +{formatNumber(order.pointsEarned)} pts
@@ -760,7 +835,7 @@ export default function OrdersPage() {
                       </TableCell>
 
                       <TableCell align="right">
-                        <div className="flex justify-end gap-0.5">
+                        <div className="flex items-center justify-end gap-0.5">
                           <ActionIcon
                             label="Ver detalles del pedido"
                             onClick={() => setDetailOrder(order)}
@@ -848,6 +923,21 @@ export default function OrdersPage() {
                             </ActionIcon>
                           ) : null}
 
+                          {order.status === 'Entregada' && !order.saleClosed ? (
+                            <button
+                              type="button"
+                              onClick={() => setSaleTarget(order)}
+                              disabled={
+                                closeSale.isPending &&
+                                closeSale.variables === order.id
+                              }
+                              title="Registrar venta del pedido"
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-gain/10 px-2 text-[10px] font-semibold text-gain transition hover:bg-gain/20 disabled:cursor-wait disabled:opacity-60"
+                            >
+                              <TbCash size={15} aria-hidden="true" /> Dar venta
+                            </button>
+                          ) : null}
+
                           <ActionIcon
                             label="Eliminar pedido"
                             onClick={() => setDeleteTarget(order)}
@@ -901,7 +991,7 @@ export default function OrdersPage() {
         onConfirm={confirmDelete}
         title="Eliminar pedido"
         description={
-          deleteTarget?.status === 'Entregada'
+          deleteTarget?.status === 'Entregada' && deleteTarget?.saleClosed
             ? `Vas a eliminar el pedido ${deleteTarget.code}. Se revertirán la venta, el ingreso en Caja, los puntos del cliente y el estado de los productos.`
             : `Vas a eliminar el pedido ${deleteTarget?.code || ''} de forma permanente. Si tenía productos reservados, volverán a quedar disponibles.`
         }
@@ -909,9 +999,32 @@ export default function OrdersPage() {
         loading={deleteOrder.isPending}
       />
 
+      <ConfirmDialog
+        open={Boolean(saleTarget)}
+        onClose={() => {
+          if (!closeSale.isPending) setSaleTarget(null);
+        }}
+        onConfirm={confirmCloseSale}
+        title="Dar venta al pedido"
+        description={`Vas a registrar la venta del pedido ${saleTarget?.code || ''}. Se marcarán los productos como vendidos, se ingresará el cobro en Caja y se aplicarán los puntos del cliente.`}
+        confirmLabel="Sí, dar venta"
+        variant="primary"
+        loading={closeSale.isPending}
+      />
+
       <OrderDetailModal
         order={detailOrder}
         onClose={() => setDetailOrder(null)}
+        onCloseSale={() => {
+          if (!detailOrder) return;
+          setSaleTarget(detailOrder);
+          setDetailOrder(null);
+        }}
+        closingSale={
+          closeSale.isPending &&
+          Boolean(detailOrder) &&
+          closeSale.variables === detailOrder.id
+        }
       />
 
       <OrderAssignmentModal

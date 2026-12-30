@@ -122,6 +122,14 @@ export async function deleteOrder(documentId) {
   return data?.data ?? null;
 }
 
+export async function closeOrderSale(documentId) {
+  const { data } = await strapiClient.put(
+    `/api/orders/${documentId}/close-sale`,
+    { data: {} },
+  );
+  return data?.data ?? null;
+}
+
 export async function fetchMessengerOrders() {
   const { data } = await strapiClient.get('/api/orders/messenger');
   return {

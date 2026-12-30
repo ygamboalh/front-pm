@@ -86,9 +86,9 @@ export default function StoreMessengerTab() {
           confirmOrder
             ? `Vas a marcar como entregada el pedido ${confirmOrder.code} de ${
                 confirmOrder.clientName || 'el cliente'
-              }. Se registrará la venta y ganarás ${formatCup(
+              }. El administrador registrará la venta y tu tarifa de ${formatCup(
                 confirmOrder.messengerFee,
-              )}.`
+              )} quedará por cobrar.`
             : ''
         }
         confirmLabel="Sí, entregar"

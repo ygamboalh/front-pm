@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
 import {
   assignOrderMessenger,
+  closeOrderSale,
   createCartOrder,
   createManualOrder,
   createOrder,
@@ -111,19 +112,34 @@ export function useUpdateOrderStatus() {
   });
 }
 
-export function useDeleteOrder() {
+function useInvalidateOrderSale() {
   const invalidate = useInvalidateOrders();
   const queryClient = useQueryClient();
 
+  return () => {
+    invalidate();
+    queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
+    queryClient.invalidateQueries({ queryKey: queryKeys.clients.all });
+  };
+}
+
+export function useDeleteOrder() {
+  const invalidate = useInvalidateOrderSale();
+
   return useMutation({
     mutationFn: deleteOrder,
-    onSuccess: () => {
-      invalidate();
-      queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
-      queryClient.invalidateQueries({ queryKey: queryKeys.clients.all });
-    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useCloseOrderSale() {
+  const invalidate = useInvalidateOrderSale();
+
+  return useMutation({
+    mutationFn: closeOrderSale,
+    onSuccess: invalidate,
   });
 }
 
