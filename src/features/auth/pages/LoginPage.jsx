@@ -27,7 +27,7 @@ import StoreOfflineBanner from '@/features/tienda-online/components/StoreOffline
 import { useLogin } from '../hooks';
 import { fetchCurrentUser } from '../api';
 import { useAuthStore } from '../store/authStore';
-import { isAdminUser, isMessengerUser } from '../utils';
+import { isAdminUser, isGestorUser, isMessengerUser } from '../utils';
 
 const schema = z.object({
   identifier: z
@@ -94,9 +94,11 @@ export default function LoginPage() {
         to={
           isMessengerUser(user)
             ? '/tienda-online?tab=pedidos'
-            : isAdminUser(user)
-              ? '/tienda-online?tab=admin'
-              : '/tienda-online'
+            : isGestorUser(user)
+              ? '/tienda-online?tab=gestor'
+              : isAdminUser(user)
+                ? '/tienda-online?tab=admin'
+                : '/tienda-online'
         }
         replace
       />
@@ -130,9 +132,11 @@ export default function LoginPage() {
 
       const target = isMessengerUser(profile)
         ? '/tienda-online?tab=pedidos'
-        : isAdminUser(profile)
-          ? '/tienda-online?tab=admin'
-          : '/tienda-online';
+        : isGestorUser(profile)
+          ? '/tienda-online?tab=gestor'
+          : isAdminUser(profile)
+            ? '/tienda-online?tab=admin'
+            : '/tienda-online';
 
       navigate(target, { replace: true });
     } catch (error) {

@@ -160,3 +160,83 @@ export async function updateMessengerPayment({ documentId, paid }) {
   );
   return data?.data ?? null;
 }
+
+export async function fetchGestores() {
+  const { data } = await strapiClient.get('/api/clients/gestores');
+  return data?.data ?? [];
+}
+
+export async function createStaff(values) {
+  const { data } = await strapiClient.post('/api/clients/staff', {
+    data: values ?? {},
+  });
+  return data?.data ?? null;
+}
+
+export async function updateStaff({ documentId, values }) {
+  const { data } = await strapiClient.put(
+    `/api/clients/staff/${documentId}`,
+    { data: values },
+  );
+  return data?.data ?? null;
+}
+
+export async function fetchMyGestorProducts() {
+  const { data } = await strapiClient.get('/api/products/gestor/mine');
+  return data?.data ?? [];
+}
+
+export async function fetchAdminGestorProducts(gestorDocumentId = '') {
+  const { data } = await strapiClient.get('/api/products/gestor/list', {
+    params: gestorDocumentId ? { gestorDocumentId } : undefined,
+  });
+  return data?.data ?? [];
+}
+
+export async function reserveGestorProduct({
+  documentId,
+  clientDocumentId = '',
+  clientName = '',
+  clientPhone = '',
+  hours = 24,
+}) {
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}/gestor/reserve`,
+    {
+      data: {
+        clientDocumentId,
+        clientName,
+        clientPhone,
+        hours,
+      },
+    },
+  );
+  return data?.data ?? null;
+}
+
+export async function releaseGestorProduct(documentId) {
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}/gestor/release`,
+    { data: {} },
+  );
+  return data?.data ?? null;
+}
+
+export async function registerGestorSale({
+  documentId,
+  clientDocumentId = '',
+  clientName = '',
+  clientPhone = '',
+}) {
+  const { data } = await strapiClient.put(
+    `/api/products/${documentId}/gestor/sale`,
+    {
+      data: {
+        clientDocumentId,
+        clientName,
+        clientPhone,
+      },
+    },
+  );
+  return data?.data ?? null;
+}

@@ -4,15 +4,23 @@ import {
   assignOrderMessenger,
   createCartOrder,
   createOrder,
+  createStaff,
+  fetchAdminGestorProducts,
+  fetchGestores,
   fetchMessengerOrders,
   fetchMessengers,
+  fetchMyGestorProducts,
   fetchMyOrders,
   fetchOrders,
   markMessengerOrdersSeen,
+  registerGestorSale,
+  releaseGestorProduct,
+  reserveGestorProduct,
   reserveProduct,
   updateMessengerOrderStatus,
   updateMessengerPayment,
   updateOrderStatus,
+  updateStaff,
 } from './api';
 
 function useInvalidateOrders() {
@@ -155,5 +163,102 @@ export function useUpdateMessengerPayment() {
       invalidate();
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.messengers });
     },
+  });
+}
+
+function useInvalidateStaff() {
+  const queryClient = useQueryClient();
+
+  return () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.messengers });
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.gestores });
+    queryClient.invalidateQueries({ queryKey: queryKeys.clients.all });
+  };
+}
+
+export function useGestores(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.gestores,
+    queryFn: fetchGestores,
+    enabled,
+    staleTime: 30 * 1000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useCreateStaff() {
+  const invalidate = useInvalidateStaff();
+
+  return useMutation({
+    mutationFn: createStaff,
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateStaff() {
+  const invalidate = useInvalidateStaff();
+
+  return useMutation({
+    mutationFn: updateStaff,
+    onSuccess: invalidate,
+  });
+}
+
+export function useMyGestorProducts(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.products.gestorMine,
+    queryFn: fetchMyGestorProducts,
+    enabled,
+    staleTime: 15 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 60 * 1000,
+  });
+}
+
+export function useAdminGestorProducts(gestorDocumentId = '', enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.products.gestorAdmin(gestorDocumentId),
+    queryFn: () => fetchAdminGestorProducts(gestorDocumentId),
+    enabled,
+    staleTime: 15 * 1000,
+  });
+}
+
+function useInvalidateGestorProducts() {
+  const queryClient = useQueryClient();
+
+  return () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.gestores });
+    queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.overview });
+  };
+}
+
+export function useReserveGestorProduct() {
+  const invalidate = useInvalidateGestorProducts();
+
+  return useMutation({
+    mutationFn: reserveGestorProduct,
+    onSuccess: invalidate,
+  });
+}
+
+export function useReleaseGestorProduct() {
+  const invalidate = useInvalidateGestorProducts();
+
+  return useMutation({
+    mutationFn: releaseGestorProduct,
+    onSuccess: invalidate,
+  });
+}
+
+export function useRegisterGestorSale() {
+  const invalidate = useInvalidateGestorProducts();
+
+  return useMutation({
+    mutationFn: registerGestorSale,
+    onSuccess: invalidate,
   });
 }

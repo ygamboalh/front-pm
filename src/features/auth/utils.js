@@ -18,3 +18,10 @@ export function isMessengerUser(user) {
 
   return role === 'mensajero';
 }
+
+export function isGestorUser(user) {
+  const role =
+    typeof user?.role === 'string' ? user.role : user?.role?.type ?? '';
+
+  return role === 'gestor';
+}

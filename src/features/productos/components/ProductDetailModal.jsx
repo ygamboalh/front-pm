@@ -95,10 +95,15 @@ export default function ProductDetailModal({
 
   const isSold = product.deliveredStatus === 'Vendido';
   const isLocal = product.purchaseOrigin === 'local';
+  const vendorName = String(product.takenByVendor || '').trim();
+  const hasGestor =
+    Boolean(product.gestorDocumentId) ||
+    (Boolean(vendorName) &&
+      !['En stock', 'No asignado'].includes(vendorName));
   const canSell =
     product.deliveredStatus === 'Recibido' ||
     product.deliveredStatus === 'Disponible';
-  const salesEnabled = mode === 'tienda';
+  const salesEnabled = mode === 'tienda' && !hasGestor;
   const canReturn = mode === 'vendidos' && isSold;
   const inStock = isInStock(product);
   const totalCost = Number(product.totalCost) || 0;
@@ -320,6 +325,37 @@ export default function ProductDetailModal({
                   value={formatDate(product.dateTakenByVendor)}
                 />
               ) : null}
+              {hasGestor ? (
+                <>
+                  <Field
+                    label="Gestor de venta"
+                    value={product.gestorName || vendorName}
+                  />
+                  <Field
+                    label="Precio mínimo negocio"
+                    value={formatCup(product.gestorMinPrice)}
+                    tone="text-price"
+                  />
+                  <Field
+                    label="Margen gestor"
+                    value={formatCup(
+                      isSold
+                        ? product.gestorProfit
+                        : Math.max(
+                            0,
+                            (Number(product.sellPrice) || 0) -
+                              (Number(product.gestorMinPrice) || 0),
+                          ),
+                    )}
+                    tone={
+                      Number(product.gestorProfit) >= 0 ||
+                      Number(product.sellPrice) >= Number(product.gestorMinPrice)
+                        ? 'text-gain'
+                        : 'text-danger'
+                    }
+                  />
+                </>
+              ) : null}
               {product.dateReturnedFromVendor ? (
                 <Field
                   label="Devolución de gestor"
@@ -339,13 +375,38 @@ export default function ProductDetailModal({
                     value={formatCup(product.soldPrice)}
                     tone="text-price"
                   />
+                  {Number(product.gestorSalePrice) > 0 ? (
+                    <Field
+                      label="Precio al cliente"
+                      value={formatCup(product.gestorSalePrice)}
+                      tone="text-price"
+                    />
+                  ) : null}
                   <Field
                     label="Ganancia real"
                     value={formatCup(product.gainReal)}
                     tone={Number(product.gainReal) >= 0 ? 'text-gain' : 'text-danger'}
                   />
+                  {hasGestor ? (
+                    <Field
+                      label="Ganancia gestor"
+                      value={formatCup(product.gestorProfit)}
+                      tone="text-gain"
+                    />
+                  ) : null}
                   <Field label="Fecha de venta" value={formatDate(product.soldDate)} />
-                  <Field label="Cliente" value={product.soldToClient} />
+                  <Field
+                    label="Cliente"
+                    value={
+                      product.soldToClientName
+                        ? `${product.soldToClientName}${
+                            product.soldToClient
+                              ? ` · ${product.soldToClient}`
+                              : ''
+                          }`
+                        : product.soldToClient
+                    }
+                  />
                 </>
               ) : null}
             </dl>
@@ -369,6 +430,17 @@ export default function ProductDetailModal({
               ) : null}
             </div>
             <Badge variant="success">{formatDate(product.soldDate)}</Badge>
+          </div>
+        ) : !salesEnabled && canSell && mode === 'tienda' ? (
+          <div className="rounded-xl border border-percent/25 bg-percent/10 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-percent">
+              Producto en gestoría
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+              Este producto está asignado a un gestor de venta. Cuando el gestor
+              traiga el dinero, registra la venta desde{' '}
+              <strong className="text-ink">Operaciones → Gestores de venta</strong>.
+            </p>
           </div>
         ) : salesEnabled ? (
           canSell ? (

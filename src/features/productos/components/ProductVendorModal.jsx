@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import Modal from '@/shared/components/ui/Modal';
 import Button from '@/shared/components/ui/Button';
 import Input from '@/shared/components/ui/Input';
+import Select from '@/shared/components/ui/Select';
 import Badge from '@/shared/components/ui/Badge';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import { resolveMediaThumbnail } from '@/shared/api/media';
@@ -14,15 +15,25 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDate } from '@/shared/lib/formatters';
 import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { useAssignProductToVendor, useReturnProductFromVendor } from '../hooks';
+import { useGestores } from '@/features/orders/hooks';
 
-const schema = z.object({
-  sellPrice: z
-    .number({ invalid_type_error: 'Introduce un precio' })
-    .int('Debe ser un número entero')
-    .min(0, 'No puede ser negativo'),
-  takenByVendor: z.string().trim().min(2, 'Indica el nombre del gestor'),
-  dateTakenByVendor: z.string().min(1, 'Indica la fecha de entrega'),
-});
+const schema = z
+  .object({
+    sellPrice: z
+      .number({ invalid_type_error: 'Introduce un precio' })
+      .int('Debe ser un número entero')
+      .min(0, 'No puede ser negativo'),
+    gestorMinPrice: z
+      .number({ invalid_type_error: 'Introduce un precio mínimo' })
+      .int('Debe ser un número entero')
+      .min(0, 'No puede ser negativo'),
+    gestorDocumentId: z.string().trim().min(1, 'Selecciona un gestor'),
+    dateTakenByVendor: z.string().min(1, 'Indica la fecha de entrega'),
+  })
+  .refine((values) => values.gestorMinPrice <= values.sellPrice, {
+    message: 'El precio mínimo no puede superar el precio de venta',
+    path: ['gestorMinPrice'],
+  });
 
 function toDateInput(value) {
   if (!value) return '';
@@ -34,6 +45,11 @@ export default function ProductVendorModal({ open, onClose, product }) {
   const formId = useId();
   const assignProduct = useAssignProductToVendor();
   const returnProduct = useReturnProductFromVendor();
+  const gestoresQuery = useGestores(open);
+  const gestores = useMemo(
+    () => gestoresQuery.data ?? [],
+    [gestoresQuery.data],
+  );
   const [returnDate, setReturnDate] = useState('');
   const [returnPrice, setReturnPrice] = useState('');
   const [returnError, setReturnError] = useState('');
@@ -43,26 +59,49 @@ export default function ProductVendorModal({ open, onClose, product }) {
     product.takenByVendor !== 'No asignado'
       ? product.takenByVendor
       : '';
+  const currentGestor =
+    gestores.find(
+      (gestor) =>
+        gestor.documentId === product?.gestorDocumentId ||
+        (!product?.gestorDocumentId && gestor.name === currentVendor),
+    ) || null;
 
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
       sellPrice: Number(product?.sellPrice) || 0,
-      takenByVendor: currentVendor,
+      gestorMinPrice:
+        Number(product?.gestorMinPrice) ||
+        Number(product?.totalCost) ||
+        Number(product?.sellPrice) ||
+        0,
+      gestorDocumentId: currentGestor?.documentId || '',
       dateTakenByVendor: toDateInput(product?.dateTakenByVendor) || toDateInput(new Date()),
     },
   });
 
   useEffect(() => {
     if (open) {
+      const matched =
+        gestores.find(
+          (gestor) =>
+            gestor.documentId === product?.gestorDocumentId ||
+            (!product?.gestorDocumentId && gestor.name === currentVendor),
+        ) || null;
       reset({
         sellPrice: Number(product?.sellPrice) || 0,
-        takenByVendor: currentVendor,
+        gestorMinPrice:
+          Number(product?.gestorMinPrice) ||
+          Number(product?.totalCost) ||
+          Number(product?.sellPrice) ||
+          0,
+        gestorDocumentId: matched?.documentId || '',
         dateTakenByVendor:
           toDateInput(product?.dateTakenByVendor) || toDateInput(new Date()),
       });
@@ -70,16 +109,39 @@ export default function ProductVendorModal({ open, onClose, product }) {
       setReturnPrice(String(Number(product?.sellPrice) || 0));
       setReturnError('');
     }
-  }, [open, product, currentVendor, reset]);
+  }, [open, product, currentVendor, gestores, reset]);
+
+  const watchedSellPrice = Number(watch('sellPrice')) || 0;
+  const watchedMinPrice = Number(watch('gestorMinPrice')) || 0;
+  const watchedGestorId = watch('gestorDocumentId');
+  const selectedGestor = gestores.find(
+    (gestor) => gestor.documentId === watchedGestorId,
+  );
 
   const onSubmit = handleSubmit(async (values) => {
+    const gestor = gestores.find(
+      (item) => item.documentId === values.gestorDocumentId,
+    );
+    if (!gestor) {
+      toast.error('Selecciona un gestor de venta');
+      return;
+    }
+
     try {
       await assignProduct.mutateAsync({
         documentId: product.documentId,
-        values,
+        values: {
+          sellPrice: values.sellPrice,
+          gestorMinPrice: values.gestorMinPrice,
+          gestorDocumentId: gestor.documentId,
+          gestorName: gestor.name,
+          gestorPhone: gestor.phone || '',
+          takenByVendor: gestor.name,
+          dateTakenByVendor: values.dateTakenByVendor,
+        },
         current: product,
       });
-      toast.success(`Producto asignado a ${values.takenByVendor.trim()}`);
+      toast.success(`Producto asignado a ${gestor.name}`);
       onClose();
     } catch (error) {
       toast.error(getApiErrorMessage(error, 'No se pudo asignar el producto'));
@@ -174,24 +236,69 @@ export default function ProductVendorModal({ open, onClose, product }) {
         </div>
 
         <form id={formId} onSubmit={onSubmit} className="space-y-3" noValidate>
+          <Select
+            label="Gestor de venta"
+            options={[
+              { value: '', label: 'Selecciona un gestor' },
+              ...gestores.map((gestor) => ({
+                value: gestor.documentId,
+                label: `${gestor.name}${
+                  gestor.phone ? ` · ${gestor.phone}` : ''
+                }${gestor.blocked ? ' (bloqueado)' : ''}`,
+              })),
+            ]}
+            value={watchedGestorId || ''}
+            error={errors.gestorDocumentId?.message}
+            {...register('gestorDocumentId')}
+          />
+          {gestores.length === 0 && !gestoresQuery.isLoading ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800">
+              No hay gestores de venta creados. Créalos en{' '}
+              <strong>Operaciones → Gestores de venta</strong>.
+            </p>
+          ) : null}
+          {selectedGestor?.phone ? (
+            <p className="rounded-lg bg-canvas/40 px-3 py-2 text-[11px] text-ink-muted">
+              Teléfono del gestor:{' '}
+              <span className="font-medium text-ink">{selectedGestor.phone}</span>
+            </p>
+          ) : null}
           <Input
-            label="Precio del producto ($)"
+            label="Precio de venta al público ($)"
             type="number"
             inputMode="numeric"
             step="1"
             min="0"
             tone="price"
             prefix="$"
-            hint="Precio que recibirá el gestor"
+            hint="Precio fijo. El gestor no puede cambiarlo."
             error={errors.sellPrice?.message}
             {...register('sellPrice', { valueAsNumber: true })}
           />
           <Input
-            label="Nombre del gestor"
-            placeholder="Ej. María López"
-            error={errors.takenByVendor?.message}
-            {...register('takenByVendor')}
+            label="Precio mínimo para el negocio ($)"
+            type="number"
+            inputMode="numeric"
+            step="1"
+            min="0"
+            tone="price"
+            prefix="$"
+            hint="Lo que el gestor debe entregarte al vender."
+            error={errors.gestorMinPrice?.message}
+            {...register('gestorMinPrice', { valueAsNumber: true })}
           />
+          <div className="flex items-center justify-between rounded-xl border border-gain/25 bg-gain/10 px-3 py-2 text-xs">
+            <span className="font-medium text-ink-soft">Ganancia del gestor</span>
+            <span
+              className={`font-semibold tabular-nums ${
+                watchedSellPrice - watchedMinPrice >= 0
+                  ? 'text-gain'
+                  : 'text-danger'
+              }`}
+            >
+              {formatCup(watchedSellPrice - watchedMinPrice)}
+            </span>
+          </div>
           <Input
             label="Fecha de entrega al gestor"
             type="date"

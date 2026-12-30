@@ -1,19 +1,25 @@
+import { useState } from 'react';
 import {
   TbBrandWhatsapp,
   TbCalendarMonth,
   TbCash,
   TbCheck,
+  TbPencil,
   TbPhone,
+  TbPlus,
   TbTruckDelivery,
   TbUsers,
 } from 'react-icons/tb';
+import toast from 'react-hot-toast';
 import PageHeader from '@/shared/components/ui/PageHeader';
 import Card from '@/shared/components/ui/Card';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
+import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatNumber, getInitials } from '@/shared/lib/formatters';
-import { useMessengers } from '../hooks';
+import { useCreateStaff, useMessengers, useUpdateStaff } from '../hooks';
+import StaffFormModal from '../components/StaffFormModal';
 
 function phoneDigits(value) {
   return String(value || '').replace(/\D/g, '');
@@ -34,7 +40,7 @@ function MessengerStat({ icon: Icon, label, value, hint, tone = 'text-ink' }) {
   );
 }
 
-function MessengerCard({ messenger }) {
+function MessengerCard({ messenger, onEdit }) {
   const phone = phoneDigits(messenger.phone);
   const callHref = phone ? `tel:${messenger.phone}` : null;
   const whatsappHref =
@@ -50,9 +56,14 @@ function MessengerCard({ messenger }) {
             {getInitials(messenger.name) || 'M'}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-ink">
-              {messenger.name || 'Mensajero'}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-sm font-semibold text-ink">
+                {messenger.name || 'Mensajero'}
+              </p>
+              {messenger.blocked ? (
+                <Badge variant="danger">Bloqueado</Badge>
+              ) : null}
+            </div>
             <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-muted">
               <TbPhone size={13} aria-hidden="true" />
               {messenger.phone || 'Sin teléfono'}
@@ -88,6 +99,15 @@ function MessengerCard({ messenger }) {
               <TbBrandWhatsapp size={19} aria-hidden="true" />
             </a>
           ) : null}
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Editar ${messenger.name}`}
+            title="Editar mensajero"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface-raised text-ink-soft transition hover:bg-surface-hover"
+          >
+            <TbPencil size={17} aria-hidden="true" />
+          </button>
         </div>
       </div>
 
@@ -140,14 +160,49 @@ function MessengerCard({ messenger }) {
 
 export default function MessengersPage() {
   const messengersQuery = useMessengers();
+  const createStaff = useCreateStaff();
+  const updateStaff = useUpdateStaff();
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
   const messengers = messengersQuery.data ?? [];
+
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+
+  const openEdit = (messenger) => {
+    setEditing(messenger);
+    setFormOpen(true);
+  };
+
+  const handleSubmit = async (values) => {
+    try {
+      if (editing) {
+        await updateStaff.mutateAsync({
+          documentId: editing.documentId || editing.id,
+          values,
+        });
+        toast.success('Mensajero actualizado');
+      } else {
+        await createStaff.mutateAsync(values);
+        toast.success('Mensajero creado');
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo guardar el mensajero'),
+      );
+    }
+  };
 
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Operaciones"
         title="Mensajeros"
-        description="Ficha de cada mensajero, pedidos y control de ganancias."
+        description="Gestiona las cuentas de mensajeros, sus pedidos y ganancias."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="brand">
@@ -160,6 +215,9 @@ export default function MessengersPage() {
               loading={messengersQuery.isFetching}
             >
               Actualizar
+            </Button>
+            <Button size="sm" onClick={openCreate}>
+              <TbPlus size={20} aria-hidden="true" /> Nuevo mensajero
             </Button>
           </div>
         }
@@ -178,10 +236,12 @@ export default function MessengersPage() {
             Todavía no hay mensajeros
           </p>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-ink-muted">
-            Crea un usuario en Strapi con el rol <strong>mensajero</strong>,
-            completa su nombre y teléfono, y aparecerá aquí junto con sus
-            pedidos y ganancias.
+            Crea el primer mensajero con el botón de arriba. Podrá iniciar
+            sesión en la tienda y ver sus pedidos asignados.
           </p>
+          <Button className="mt-4" onClick={openCreate}>
+            <TbPlus size={20} aria-hidden="true" /> Nuevo mensajero
+          </Button>
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -189,10 +249,25 @@ export default function MessengersPage() {
             <MessengerCard
               key={messenger.documentId || messenger.id}
               messenger={messenger}
+              onEdit={() => openEdit(messenger)}
             />
           ))}
         </div>
       )}
+
+      <StaffFormModal
+        open={formOpen}
+        role="mensajero"
+        staff={editing}
+        loading={createStaff.isPending || updateStaff.isPending}
+        onClose={() => {
+          if (!createStaff.isPending && !updateStaff.isPending) {
+            setFormOpen(false);
+            setEditing(null);
+          }
+        }}
+        onSubmit={handleSubmit}
+      />
     </div>
   );
 }

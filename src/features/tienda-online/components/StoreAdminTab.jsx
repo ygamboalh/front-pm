@@ -7,6 +7,7 @@ import {
   TbPackage,
   TbSettings,
   TbShoppingCart,
+  TbTag,
   TbTruckDelivery,
   TbUsers,
 } from 'react-icons/tb';
@@ -622,23 +623,42 @@ function AdminHome({ onOpen }) {
           </div>
         </section>
 
-        <a
-          href="/vista-mensajero"
-          className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3 shadow-store-card transition active:scale-[0.99]"
-        >
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
-            <TbTruckDelivery size={21} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold text-violet-900">
-              Vista mensajero (ejemplo)
+        <div className="grid gap-2 sm:grid-cols-2">
+          <a
+            href="/vista-mensajero"
+            className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3 shadow-store-card transition active:scale-[0.99]"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white">
+              <TbTruckDelivery size={21} aria-hidden="true" />
             </span>
-            <span className="mt-0.5 block text-[10px] leading-tight text-violet-700">
-              Revisa el diseño con pedidos y ganancias de prueba
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-violet-900">
+                Vista mensajero
+              </span>
+              <span className="mt-0.5 block text-[10px] leading-tight text-violet-700">
+                Datos de ejemplo
+              </span>
             </span>
-          </span>
-          <TbExternalLink size={15} className="shrink-0 text-violet-700" aria-hidden="true" />
-        </a>
+            <TbExternalLink size={15} className="shrink-0 text-violet-700" aria-hidden="true" />
+          </a>
+          <a
+            href="/vista-gestor"
+            className="flex items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 shadow-store-card transition active:scale-[0.99]"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <TbTag size={21} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-emerald-900">
+                Vista gestor
+              </span>
+              <span className="mt-0.5 block text-[10px] leading-tight text-emerald-700">
+                Datos de ejemplo
+              </span>
+            </span>
+            <TbExternalLink size={15} className="shrink-0 text-emerald-700" aria-hidden="true" />
+          </a>
+        </div>
 
         <Card className="!border-store-line !bg-store-surface p-4 shadow-store-card">
           <div className="flex items-start gap-2.5">

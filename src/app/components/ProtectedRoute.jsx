@@ -1,5 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { isClientUser, isMessengerUser } from '@/features/auth/utils';
+import {
+  isClientUser,
+  isGestorUser,
+  isMessengerUser,
+} from '@/features/auth/utils';
 import { useAuthStore } from '@/features/auth/store/authStore';
 
 export default function ProtectedRoute() {
@@ -23,6 +27,10 @@ export default function ProtectedRoute() {
 
   if (isMessengerUser(user)) {
     return <Navigate to="/tienda-online?tab=pedidos" replace />;
+  }
+
+  if (isGestorUser(user)) {
+    return <Navigate to="/tienda-online?tab=gestor" replace />;
   }
 
   return <Outlet />;

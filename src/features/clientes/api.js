@@ -5,6 +5,11 @@ export async function fetchClients() {
   return Array.isArray(data?.data) ? data.data : [];
 }
 
+export async function fetchGestorClients() {
+  const { data } = await strapiClient.get('/api/clients/gestor/list');
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
 export async function updateClient({ documentId, values }) {
   const { data } = await strapiClient.put(`/api/clients/${documentId}`, {
     data: values,

@@ -264,6 +264,7 @@ export async function fetchSalesSummary() {
 
 export async function assignProductToVendor({ documentId, values, current }) {
   const sellPrice = Math.round(Number(values.sellPrice) || 0);
+  const gestorMinPrice = Math.round(Number(values.gestorMinPrice) || 0);
   const totalCost = Math.round(Number(current?.totalCost) || 0);
 
   const { data } = await strapiClient.put(
@@ -271,9 +272,20 @@ export async function assignProductToVendor({ documentId, values, current }) {
     {
       data: {
         sellPrice,
+        gestorMinPrice,
+        gestorDocumentId: values.gestorDocumentId || '',
+        gestorName: values.gestorName || values.takenByVendor?.trim() || '',
+        gestorPhone: values.gestorPhone || '',
         takenByVendor: values.takenByVendor.trim(),
         dateTakenByVendor: toDateTime(values.dateTakenByVendor),
         dateReturnedFromVendor: null,
+        gestorSalePrice: 0,
+        gestorProfit: 0,
+        gestorReservedClientDocumentId: null,
+        gestorReservedClientName: null,
+        gestorReservedClientPhone: null,
+        gestorReservedAt: null,
+        gestorReservedUntil: null,
         gainPlanned: sellPrice - totalCost,
       },
     },
@@ -299,6 +311,17 @@ export async function returnProductFromVendor({ documentId, values, current }) {
         takenByVendor: 'En stock',
         dateTakenByVendor: null,
         dateReturnedFromVendor: toDateTime(values.dateReturnedFromVendor),
+        gestorDocumentId: '',
+        gestorName: '',
+        gestorPhone: '',
+        gestorMinPrice: 0,
+        gestorSalePrice: 0,
+        gestorProfit: 0,
+        gestorReservedClientDocumentId: null,
+        gestorReservedClientName: null,
+        gestorReservedClientPhone: null,
+        gestorReservedAt: null,
+        gestorReservedUntil: null,
       },
     },
     { params: { status: 'published' } },

@@ -1,6 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/api/queryKeys';
-import { deleteClient, fetchClients, updateClient } from './api';
+import {
+  deleteClient,
+  fetchClients,
+  fetchGestorClients,
+  updateClient,
+} from './api';
 
 function useInvalidateClients() {
   const queryClient = useQueryClient();
@@ -14,6 +19,15 @@ export function useClients() {
   return useQuery({
     queryKey: queryKeys.clients.all,
     queryFn: fetchClients,
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useGestorClients(enabled = true) {
+  return useQuery({
+    queryKey: [...queryKeys.clients.all, 'gestor-list'],
+    queryFn: fetchGestorClients,
+    enabled,
     staleTime: 60 * 1000,
   });
 }

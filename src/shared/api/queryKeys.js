@@ -34,6 +34,7 @@ export const queryKeys = {
     mine: ['orders', 'mine'],
     messenger: ['orders', 'messenger'],
     messengers: ['orders', 'messengers'],
+    gestores: ['orders', 'gestores'],
   },
   products: {
     all: ['products'],
@@ -41,6 +42,12 @@ export const queryKeys = {
     salesSummary: ['products', 'sales-summary'],
     purchases: ['products', 'purchases'],
     list: (params) => ['products', 'list', params],
+    gestorMine: ['products', 'gestor-mine'],
+    gestorAdmin: (gestorDocumentId = '') => [
+      'products',
+      'gestor-admin',
+      gestorDocumentId,
+    ],
   },
   reports: {
     all: ['reports'],
