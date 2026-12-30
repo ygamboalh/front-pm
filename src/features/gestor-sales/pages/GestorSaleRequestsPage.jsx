@@ -16,6 +16,8 @@ import Card from '@/shared/components/ui/Card';
 import Badge from '@/shared/components/ui/Badge';
 import Button from '@/shared/components/ui/Button';
 import Input from '@/shared/components/ui/Input';
+import Select from '@/shared/components/ui/Select';
+import Textarea from '@/shared/components/ui/Textarea';
 import Modal from '@/shared/components/ui/Modal';
 import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
@@ -29,6 +31,7 @@ import {
   useAdminGestorSales,
   useCloseGestorSale,
   useDeleteGestorSale,
+  useGestorSaleSettings,
   useRejectGestorSale,
 } from '../hooks';
 
@@ -64,6 +67,7 @@ function CloseSaleModal({
 }) {
   const formId = useId();
   const clientsQuery = useGestorClients(Boolean(sale));
+  const settingsQuery = useGestorSaleSettings(Boolean(sale));
   const clients = useMemo(
     () => clientsQuery.data ?? [],
     [clientsQuery.data],
@@ -76,6 +80,10 @@ function CloseSaleModal({
     clientName: '',
     clientPhone: '',
   });
+  const [requiresDelivery, setRequiresDelivery] = useState(false);
+  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryZone, setDeliveryZone] = useState('local');
+  const [deliveryTax, setDeliveryTax] = useState('0');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -96,6 +104,10 @@ function CloseSaleModal({
       clientName: sale.clientName || '',
       clientPhone: sale.clientPhone || '',
     });
+    setRequiresDelivery(Boolean(sale.requiresDelivery));
+    setDeliveryAddress(sale.deliveryAddress || '');
+    setDeliveryZone(sale.deliveryZone || 'local');
+    setDeliveryTax(String(Number(sale.deliveryTax) || 0));
     setError('');
   }, [sale, defaultPercent]);
 
@@ -125,6 +137,15 @@ function CloseSaleModal({
       setError('Confirma el porcentaje de comisión para esta venta');
       return;
     }
+    if (requiresDelivery && deliveryAddress.trim().length < 5) {
+      setError('Escribe una dirección de entrega válida');
+      return;
+    }
+    const feeNumber = Number(deliveryTax);
+    if (requiresDelivery && (!Number.isFinite(feeNumber) || feeNumber < 0)) {
+      setError('Escribe un costo de envío válido');
+      return;
+    }
     setError('');
     await onSubmit({
       finalSalePrice: price,
@@ -133,7 +154,18 @@ function CloseSaleModal({
       clientDocumentId: clientForm.clientDocumentId,
       clientName: clientForm.clientName.trim(),
       clientPhone: clientForm.clientPhone.trim(),
+      requiresDelivery,
+      deliveryAddress: requiresDelivery ? deliveryAddress.trim() : '',
+      deliveryZone: requiresDelivery ? deliveryZone : '',
+      deliveryTax: requiresDelivery ? Math.round(feeNumber) || 0 : 0,
     });
+  };
+
+  const zoneFee = (zone) => {
+    const data = settingsQuery.data ?? {};
+    if (zone === 'localFar') return Number(data.localFarDeliveryTax) || 0;
+    if (zone === 'far') return Number(data.farDeliveryTax) || 0;
+    return Number(data.localDeliveryTax) || 0;
   };
 
   return (
@@ -241,6 +273,87 @@ function CloseSaleModal({
             {formatCup(commission)}).
           </span>
         </label>
+
+        <div className="space-y-2 rounded-xl border border-line bg-canvas/30 p-3">
+          <label className="flex cursor-pointer items-start gap-2 text-xs text-ink">
+            <input
+              type="checkbox"
+              checked={requiresDelivery}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setRequiresDelivery(checked);
+                if (checked && !(Number(deliveryTax) > 0)) {
+                  setDeliveryTax(String(zoneFee(deliveryZone)));
+                }
+                setError('');
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+            />
+            <span>
+              <strong className="block font-semibold">
+                Entrega con mensajero
+              </strong>
+              <span className="mt-0.5 block text-[10px] text-ink-muted">
+                Al cerrar la venta se creará un pedido de entrega en Pedidos
+                para asignar mensajero.
+              </span>
+            </span>
+          </label>
+          {requiresDelivery ? (
+            <div className="space-y-2.5 border-t border-line/70 pt-2.5">
+              <Textarea
+                label="Dirección de entrega"
+                rows={2}
+                placeholder="Calle, número, referencias..."
+                value={deliveryAddress}
+                onChange={(event) => {
+                  setDeliveryAddress(event.target.value);
+                  setError('');
+                }}
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <Select
+                  label="Zona"
+                  options={[
+                    {
+                      value: 'local',
+                      label: `Local (${formatCup(zoneFee('local'))})`,
+                    },
+                    {
+                      value: 'localFar',
+                      label: `Local alejado (${formatCup(
+                        zoneFee('localFar'),
+                      )})`,
+                    },
+                    {
+                      value: 'far',
+                      label: `Fuera (${formatCup(zoneFee('far'))})`,
+                    },
+                  ]}
+                  value={deliveryZone}
+                  onChange={(event) => {
+                    const zone = event.target.value;
+                    setDeliveryZone(zone);
+                    setDeliveryTax(String(zoneFee(zone)));
+                  }}
+                />
+                <Input
+                  label="Costo de envío ($)"
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  step="1"
+                  prefix="$"
+                  value={deliveryTax}
+                  onChange={(event) => {
+                    setDeliveryTax(event.target.value);
+                    setError('');
+                  }}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
 
         <div className="space-y-2 rounded-xl border border-line bg-canvas/30 p-3">
           <p className="text-xs font-semibold text-ink">Cliente</p>
@@ -406,6 +519,16 @@ function SaleRequestCard({
             </p>
           ) : null}
 
+          {sale.requiresDelivery ? (
+            <p className="mt-2 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-2 text-[10px] leading-snug text-orange-900">
+              <strong>Entrega con mensajero</strong>
+              {sale.deliveryStatus ? ` · ${sale.deliveryStatus}` : ''}
+              {sale.deliveryAddress ? ` · ${sale.deliveryAddress}` : ''}
+              {Number(sale.deliveryTax) > 0
+                ? ` · Envío ${formatCup(sale.deliveryTax)}`
+                : ''}
+            </p>
+          ) : null}
           {sale.clientName || sale.clientPhone ? (
             <p className="mt-2 text-[11px] text-ink-muted">
               Cliente:{' '}

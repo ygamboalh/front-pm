@@ -153,6 +153,9 @@ function OrderDetailModal({
           <Badge variant={deliveredStatusVariant(order.status)}>
             {order.status}
           </Badge>
+          {order.orderType === 'gestor_delivery' ? (
+            <Badge variant="brand-light">Entrega gestor</Badge>
+          ) : null}
           {order.status === 'Entregada' ? (
             <Badge variant={order.saleClosed ? 'success' : 'warning'}>
               {order.saleClosed ? 'Venta registrada' : 'Venta pendiente'}
@@ -662,6 +665,14 @@ export default function OrdersPage() {
                             ? `Reserva hasta ${formatDate(order.reservationExpiresAt)}`
                             : order.status}
                         </p>
+                        {order.orderType === 'gestor_delivery' ? (
+                          <Badge
+                            variant="brand-light"
+                            className="mt-1 !px-1.5 !py-0 !text-[9px]"
+                          >
+                            Entrega gestor
+                          </Badge>
+                        ) : null}
                       </TableCell>
 
                       <TableCell>

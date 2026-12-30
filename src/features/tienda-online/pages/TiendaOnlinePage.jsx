@@ -58,7 +58,6 @@ import StoreVideoModal from '../components/StoreVideoModal';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
-import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
 import { useCartStore } from '@/features/cart/store';
 import { useStorefront } from '../hooks';
 import { resolveProductPricing } from '../pricing';
@@ -242,7 +241,6 @@ function HomeScreen({
   showRegistration = true,
   offline = false,
   gestorMode = false,
-  onGestorRequest,
 }) {
   return (
     <div className="space-y-4">
@@ -346,7 +344,6 @@ function HomeScreen({
                 onOpenProduct={onOpenProduct}
                 onAddToCart={onAddToCart}
                 gestorMode={gestorMode}
-                onGestorRequest={onGestorRequest}
               />
             ))}
           </div>
@@ -377,14 +374,7 @@ function HomeScreen({
               <Link
                 key={product.id}
                 to={storeProductPath(product.id)}
-                onClick={(event) => {
-                  if (gestorMode) {
-                    event.preventDefault();
-                    onGestorRequest?.(product);
-                    return;
-                  }
-                  onOpenProduct?.();
-                }}
+                onClick={() => onOpenProduct?.()}
                 className={cn(
                   'w-36 shrink-0 overflow-hidden rounded-2xl border text-left shadow-store-card transition active:scale-[0.99]',
                   pricing.hasDiscount
@@ -617,7 +607,6 @@ export default function TiendaOnlinePage() {
   const [videoProduct, setVideoProduct] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [gestorRequestProduct, setGestorRequestProduct] = useState(null);
 
   const cartItems = useCartStore((state) => state.items);
   const addToCart = useCartStore((state) => state.addItem);
@@ -978,15 +967,6 @@ export default function TiendaOnlinePage() {
     toast.error('No hay más unidades disponibles de este producto');
   };
 
-  const openGestorRequest = (product) => {
-    if (!isGestor) return;
-    if (isOffline) {
-      toast.error('Sin conexión: no puedes enviar solicitudes de venta');
-      return;
-    }
-    setGestorRequestProduct(product);
-  };
-
   const openCart = () => {
     if (isOffline) {
       toast.error('Sin conexión: solo puedes ver productos');
@@ -1134,7 +1114,6 @@ export default function TiendaOnlinePage() {
                 onOpenProduct={rememberScroll}
                 onAddToCart={handleAddToCart}
                 gestorMode={isGestor}
-                onGestorRequest={openGestorRequest}
               />
             ))}
           </div>
@@ -1198,7 +1177,6 @@ export default function TiendaOnlinePage() {
                 onWatchVideo={isOffline ? undefined : setVideoProduct}
                 onOpenProduct={rememberScroll}
                 gestorMode={isGestor}
-                onGestorRequest={openGestorRequest}
               />
             ))}
           </div>
@@ -1477,7 +1455,6 @@ export default function TiendaOnlinePage() {
             showRegistration={!isLoggedIn}
             offline={isOffline}
             gestorMode={isGestor}
-            onGestorRequest={openGestorRequest}
           />
         ) : tab === 'available' ? (
           renderAvailable()
@@ -1567,13 +1544,6 @@ export default function TiendaOnlinePage() {
             user={authUser}
             deliveryOptions={deliveryOptions}
           />
-          {isGestor && gestorRequestProduct ? (
-            <GestorSaleRequestModal
-              open
-              product={gestorRequestProduct}
-              onClose={() => setGestorRequestProduct(null)}
-            />
-          ) : null}
         </>
       ) : null}
     </div>

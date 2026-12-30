@@ -29,7 +29,6 @@ export default function StoreProductCard({
   onBuy,
   onAddToCart,
   gestorMode = false,
-  onGestorRequest,
 }) {
   const navigate = useNavigate();
   const coming = product.status === 'coming';
@@ -44,12 +43,7 @@ export default function StoreProductCard({
   const outOfStock = !coming && Number(stockCount) <= 0;
   const isLastUnit = !coming && Number(stockCount) === 1;
 
-  const handleLinkClick = (event) => {
-    if (gestorMode) {
-      event.preventDefault();
-      onGestorRequest?.(product);
-      return;
-    }
+  const handleLinkClick = () => {
     onOpenProduct?.();
   };
 
@@ -57,10 +51,6 @@ export default function StoreProductCard({
     <article
       onClick={(event) => {
         if (event.target.closest('a,button')) return;
-        if (gestorMode) {
-          onGestorRequest?.(product);
-          return;
-        }
         onOpenProduct?.();
         navigate(detailsHref);
       }}
@@ -215,17 +205,14 @@ export default function StoreProductCard({
               type="button"
               onClick={(event) => {
                 event.stopPropagation();
-                onGestorRequest?.(product);
+                onOpenProduct?.();
+                navigate(detailsHref);
               }}
-              disabled={offline || (!coming && outOfStock)}
+              disabled={offline}
               className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
             >
               <TbShoppingBag size={14} aria-hidden="true" />
-              {offline
-                ? 'Sin conexión'
-                : outOfStock
-                  ? 'Apartado'
-                  : 'Solicitar venta'}
+              {offline ? 'Sin conexión' : 'Ver producto'}
             </button>
           ) : coming ? (
             <span className="flex w-full items-center justify-center rounded-lg border border-store-line px-2 py-1.5 text-center text-[10px] font-medium text-store-price">

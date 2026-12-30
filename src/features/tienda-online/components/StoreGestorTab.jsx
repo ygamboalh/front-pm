@@ -32,6 +32,7 @@ import ClientAssociationFields from '@/features/orders/components/ClientAssociat
 import GestorBoard from '@/features/orders/components/GestorBoard';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
+import GestorProductPreviewModal from '@/features/gestor-sales/components/GestorProductPreviewModal';
 import {
   useCancelGestorPaymentRequest,
   useCancelGestorSale,
@@ -162,6 +163,13 @@ function SaleRequestRow({ sale, onCancel }) {
               reservado y seguro para tu venta.
             </p>
           ) : null}
+          {sale.requiresDelivery ? (
+            <p className="mt-1.5 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[10px] leading-snug text-orange-800">
+              <strong>Con envío a domicilio</strong> ·{' '}
+              {sale.deliveryStatus || 'Por asignar'}
+              {sale.deliveryAddress ? ` · ${sale.deliveryAddress}` : ''}
+            </p>
+          ) : null}
           {sale.status === 'Pendiente' && onCancel ? (
             <button
               type="button"
@@ -198,6 +206,7 @@ export default function StoreGestorTab() {
   const [reserveTarget, setReserveTarget] = useState(null);
   const [releaseTarget, setReleaseTarget] = useState(null);
   const [requestSaleProduct, setRequestSaleProduct] = useState(null);
+  const [previewProduct, setPreviewProduct] = useState(null);
   const [cancelSaleTarget, setCancelSaleTarget] = useState(null);
   const [cancelPaymentTarget, setCancelPaymentTarget] = useState(null);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -624,6 +633,7 @@ export default function StoreGestorTab() {
           onReserve={openReserve}
           onRelease={setReleaseTarget}
           onRequestSale={setRequestSaleProduct}
+          onPreview={setPreviewProduct}
           commissionPercent={commissionPercent}
           releasingId={
             releaseProduct.isPending ? releaseProduct.variables : null
@@ -778,6 +788,17 @@ export default function StoreGestorTab() {
         product={requestSaleProduct}
         forceMode="con_producto"
         onClose={() => setRequestSaleProduct(null)}
+      />
+
+      <GestorProductPreviewModal
+        open={Boolean(previewProduct)}
+        product={previewProduct}
+        commissionPercent={commissionPercent}
+        onClose={() => setPreviewProduct(null)}
+        onRequestSale={(product) => {
+          setPreviewProduct(null);
+          setRequestSaleProduct(product);
+        }}
       />
 
       <ConfirmDialog

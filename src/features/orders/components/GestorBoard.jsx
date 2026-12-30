@@ -8,6 +8,7 @@ import {
   TbCopy,
   TbPackage,
   TbPhone,
+  TbPhoto,
   TbRefresh,
   TbShoppingBag,
   TbTag,
@@ -106,6 +107,7 @@ function ProductCard({
   onReserve,
   onRelease,
   onRequestSale,
+  onPreview,
   commissionPercent = 5,
   releasingId = null,
 }) {
@@ -134,7 +136,12 @@ function ProductCard({
       <div className="h-1.5 w-full bg-gradient-to-r from-lime-400 via-emerald-500 to-teal-500" />
 
       <div className="flex gap-3 p-3">
-        <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-store-soft">
+        <button
+          type="button"
+          onClick={() => onPreview?.(product)}
+          className="relative h-24 w-20 shrink-0 overflow-hidden rounded-2xl bg-store-soft"
+          aria-label={`Ver imagen de ${product.description || 'producto'}`}
+        >
           {product.imageThumb || product.image ? (
             <img
               src={resolveStoreImage(product.imageThumb || product.image)}
@@ -146,7 +153,7 @@ function ProductCard({
               <TbPackage size={28} aria-hidden="true" />
             </span>
           )}
-        </div>
+        </button>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
@@ -246,6 +253,15 @@ function ProductCard({
       ) : null}
 
       <div className="mt-2.5 flex flex-wrap gap-1.5 px-3 pb-3">
+        {onPreview ? (
+          <button
+            type="button"
+            onClick={() => onPreview(product)}
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-store-line bg-store-surface px-2.5 text-[10px] font-semibold text-store-ink-soft transition hover:bg-store-soft"
+          >
+            <TbPhoto size={15} aria-hidden="true" /> Ver imagen y compartir
+          </button>
+        ) : null}
         {isActive ? (
           <>
             <button
@@ -369,6 +385,7 @@ export default function GestorBoard({
   onReserve,
   onRelease,
   onRequestSale,
+  onPreview,
   commissionPercent = 5,
   releasingId = null,
   preview = false,
@@ -620,6 +637,7 @@ export default function GestorBoard({
                 onReserve={onReserve}
                 onRelease={onRelease}
                 onRequestSale={onRequestSale}
+                onPreview={onPreview}
                 commissionPercent={commissionPercent}
                 releasingId={releasingId}
               />

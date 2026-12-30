@@ -3,7 +3,11 @@ import {
   TbCalendarMonth,
   TbCash,
   TbCheck,
+  TbDownload,
   TbPackage,
+  TbPhoto,
+  TbShare3,
+  TbShoppingBag,
   TbTag,
   TbWallet,
 } from 'react-icons/tb';
@@ -39,6 +43,9 @@ const SAMPLE_SALES = [
     price: 17500,
     commission: 875,
     mode: 'Con producto',
+    requiresDelivery: true,
+    deliveryStatus: 'En camino',
+    deliveryAddress: 'Calle 14 entre 1 y 2, Niquero',
   },
   {
     id: 'sale-2',
@@ -162,6 +169,100 @@ export default function GestorPreviewPage() {
               ))}
             </ol>
           ) : null}
+        </section>
+
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+              <TbPhoto size={17} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-store-ink">
+                Vista intermedia del producto (ejemplo)
+              </h2>
+              <p className="text-[10px] text-store-ink-muted">
+                Imagen completa, descargar, compartir y solicitar venta
+              </p>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
+            <div className="relative aspect-[4/5] bg-store-soft">
+              <img
+                src="/hero-shop.jpg"
+                alt="Producto de ejemplo"
+                className="h-full w-full object-cover"
+              />
+              <span className="absolute left-3 top-3">
+                <Badge variant="success-light">Disponible</Badge>
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 border-b border-store-line p-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  toast('Vista previa: se abriría la imagen completa')
+                }
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-1 text-[9px] font-semibold text-store-ink-soft"
+              >
+                <TbPhoto size={14} aria-hidden="true" /> Ver completa
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  toast('Vista previa: se descargaría la imagen del producto')
+                }
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-1 text-[9px] font-semibold text-store-ink-soft"
+              >
+                <TbDownload size={14} aria-hidden="true" /> Descargar
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  toast('Vista previa: se compartiría el enlace del producto')
+                }
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-1 text-[9px] font-semibold text-store-ink-soft"
+              >
+                <TbShare3 size={14} aria-hidden="true" /> Compartir
+              </button>
+            </div>
+            <div className="space-y-2 p-4">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-store-ink-faint">
+                Zapatos de hombre
+              </p>
+              <h3 className="text-lg font-semibold leading-snug text-store-ink">
+                Tenis deportivos negros 42
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-store-soft p-3">
+                  <p className="text-[9px] font-semibold uppercase tracking-wide text-store-ink-faint">
+                    Precio de venta
+                  </p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-store-price">
+                    {formatCup(18000)}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+                  <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
+                    Tu comisión (5%)
+                  </p>
+                  <p className="mt-1 text-lg font-bold tabular-nums text-store-gain">
+                    {formatCup(900)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  toast(
+                    'Vista previa: aquí se abriría la solicitud de venta con envío opcional',
+                  )
+                }
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-store-gain text-xs font-semibold text-white shadow-sm"
+              >
+                <TbShoppingBag size={18} aria-hidden="true" /> Solicitar venta
+              </button>
+            </div>
+          </div>
         </section>
 
         <section className="space-y-2.5">
@@ -315,6 +416,13 @@ export default function GestorPreviewPage() {
                   <p className="mt-1.5 rounded-xl border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] leading-snug text-sky-800">
                     Solicitud aceptada por el administrador. El producto está
                     reservado y seguro para tu venta.
+                  </p>
+                ) : null}
+                {sale.requiresDelivery ? (
+                  <p className="mt-1.5 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[10px] leading-snug text-orange-800">
+                    <strong>Con envío a domicilio</strong> ·{' '}
+                    {sale.deliveryStatus || 'Por asignar'} ·{' '}
+                    {sale.deliveryAddress}
                   </p>
                 ) : null}
                 {sale.status === 'Cerrada' ? (

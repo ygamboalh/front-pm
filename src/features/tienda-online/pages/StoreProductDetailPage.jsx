@@ -5,8 +5,11 @@ import {
   TbBuildingBank,
   TbCheck,
   TbClock,
+  TbCopy,
+  TbDownload,
   TbPackage,
   TbPackages,
+  TbPhoto,
   TbShare3,
   TbShieldCheck,
   TbShoppingCart,
@@ -16,6 +19,8 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import Badge from '@/shared/components/ui/Badge';
+import Button from '@/shared/components/ui/Button';
+import Modal from '@/shared/components/ui/Modal';
 import CategoryIcon from '@/shared/components/CategoryIcon';
 import GeneralMessageBanner from '@/shared/components/GeneralMessageBanner';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
@@ -24,6 +29,7 @@ import { formatCup, formatNumber } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import StoreCardImage from '../components/StoreCardImage';
 import StoreProductCard from '../components/StoreProductCard';
+import StoreImageModal from '../components/StoreImageModal';
 import StoreReserveModal from '../components/StoreReserveModal';
 import StoreOfflineBanner from '../components/StoreOfflineBanner';
 import { useStorefront } from '../hooks';
@@ -35,6 +41,8 @@ import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
 import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
 import { cartUnitCount, useCartStore } from '@/features/cart/store';
+import { useGestorSaleSettings } from '@/features/gestor-sales/hooks';
+import { downloadStoreImage } from '@/shared/lib/downloadImage';
 import {
   buildProductWhatsAppMessage,
   groupStorefrontProducts,
@@ -217,7 +225,12 @@ export default function StoreProductDetailPage() {
   const authUser = useAuthStore((state) => state.user);
   const isLoggedIn = Boolean(token && authUser);
   const isGestor = isGestorUser(authUser);
+  const gestorSettingsQuery = useGestorSaleSettings(isGestor);
+  const commissionPercent =
+    Number(gestorSettingsQuery.data?.commissionPercent) || 5;
   const [gestorRequestProduct, setGestorRequestProduct] = useState(null);
+  const [imageOpen, setImageOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [reserveOpen, setReserveOpen] = useState(false);
@@ -311,24 +324,8 @@ export default function StoreProductDetailPage() {
     ? storeShareUrl(product.publicCode)
     : null;
 
-  const handleShare = async () => {
-    if (!shareUrl || !product) return;
-
-    const payload = {
-      title: product.description,
-      text: `Mira este producto en ${APP_NAME}`,
-      url: shareUrl,
-    };
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share(payload);
-        return;
-      } catch (error) {
-        if (error?.name === 'AbortError') return;
-      }
-    }
-
+  const copyShareUrl = async () => {
+    if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
       toast.success('Enlace copiado');
@@ -336,6 +333,40 @@ export default function StoreProductDetailPage() {
       toast.error('No se pudo copiar el enlace');
     }
   };
+
+  const shareNative = async () => {
+    if (!shareUrl || !product) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: product.description,
+          text: `Mira este producto en ${APP_NAME}`,
+          url: shareUrl,
+        });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+    await copyShareUrl();
+  };
+
+  const handleShare = async () => {
+    if (!shareUrl || !product) return;
+    if (isGestor) {
+      setShareOpen(true);
+      return;
+    }
+    await shareNative();
+  };
+
+  const shareWhatsappHref = shareUrl
+    ? `https://wa.me/?text=${encodeURIComponent(
+        `Mira este producto en ${APP_NAME}: ${
+          product?.description || 'Producto'
+        } — ${shareUrl}`,
+      )}`
+    : '';
   const coming = product?.status === 'coming';
   const stockCount = coming
     ? Number(product?.quantity) || 0
@@ -475,6 +506,9 @@ export default function StoreProductDetailPage() {
       : product.imageLarge || product.image,
   );
   const pricing = resolveProductPricing(product);
+  const estimatedCommission = Math.round(
+    ((Number(pricing.finalPrice) || 0) * commissionPercent) / 100,
+  );
   const localPrice =
     Number(pricing.localPrice) > 0 ? pricing.localPrice : pricing.finalPrice;
   const whatsappMessage = coming
@@ -517,6 +551,16 @@ export default function StoreProductDetailPage() {
       return;
     }
     setGestorRequestProduct(target || product);
+  };
+
+  const handleDownloadImage = async () => {
+    if (!image) return;
+    const ok = await downloadStoreImage(
+      image,
+      product?.description || 'producto',
+    );
+    if (ok) toast.success('Imagen descargada');
+    else toast.error('No se pudo descargar la imagen');
   };
 
   const handleAddToCart = (target = product, { openAfter = false } = {}) => {
@@ -628,11 +672,26 @@ export default function StoreProductDetailPage() {
         <section className="relative overflow-hidden rounded-3xl border border-store-line bg-store-surface shadow-store-card">
           <div className="relative aspect-[4/5] bg-store-soft">
             {image ? (
-              <StoreCardImage
-                src={image}
-                alt={product.description}
-                loading="eager"
-              />
+              isGestor ? (
+                <button
+                  type="button"
+                  onClick={() => setImageOpen(true)}
+                  className="block h-full w-full"
+                  aria-label="Ver imagen completa"
+                >
+                  <StoreCardImage
+                    src={image}
+                    alt={product.description}
+                    loading="eager"
+                  />
+                </button>
+              ) : (
+                <StoreCardImage
+                  src={image}
+                  alt={product.description}
+                  loading="eager"
+                />
+              )
             ) : (
               <span className="flex h-full w-full items-center justify-center text-store-ink-faint">
                 <TbPackage size={64} aria-hidden="true" />
@@ -675,6 +734,32 @@ export default function StoreProductDetailPage() {
               </span>
             ) : null}
           </div>
+          {isGestor ? (
+            <div className="grid grid-cols-3 gap-1.5 border-t border-store-line p-2.5">
+              <button
+                type="button"
+                onClick={() => setImageOpen(true)}
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-2 text-[10px] font-semibold text-store-ink-soft"
+              >
+                <TbPhoto size={15} aria-hidden="true" /> Ver completa
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadImage}
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-2 text-[10px] font-semibold text-store-ink-soft"
+              >
+                <TbDownload size={15} aria-hidden="true" /> Descargar
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                disabled={!shareUrl}
+                className="flex h-9 items-center justify-center gap-1 rounded-xl border border-store-line bg-store-surface px-2 text-[10px] font-semibold text-store-ink-soft disabled:opacity-50"
+              >
+                <TbShare3 size={15} aria-hidden="true" /> Compartir
+              </button>
+            </div>
+          ) : null}
         </section>
 
         <section className="mt-3 rounded-3xl border border-store-line bg-store-surface p-4 shadow-store-card">
@@ -779,6 +864,23 @@ export default function StoreProductDetailPage() {
               </>
             )}
           </div>
+
+          {isGestor ? (
+            <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                Tu comisión estimada ({commissionPercent}%)
+              </p>
+              <p className="mt-0.5 text-xl font-bold tabular-nums text-store-gain">
+                {coming && !(Number(pricing.finalPrice) > 0)
+                  ? `${commissionPercent}% del precio final`
+                  : formatCup(estimatedCommission)}
+              </p>
+              <p className="text-[10px] leading-snug text-emerald-700/80">
+                Sobre el precio de venta, sin envío. El administrador confirma
+                el precio final al cerrar la venta.
+              </p>
+            </div>
+          ) : null}
 
           <div className="mt-3 grid grid-cols-3 gap-2">
             {HIGHLIGHTS.map(({ icon: Icon, label }) => (
@@ -981,7 +1083,6 @@ export default function StoreProductDetailPage() {
                   offline={isOffline}
                   onAddToCart={(target) => handleAddToCart(target)}
                   gestorMode={isGestor}
-                  onGestorRequest={handleGestorRequest}
                 />
               ))}
             </div>
@@ -1107,6 +1208,41 @@ export default function StoreProductDetailPage() {
               product={gestorRequestProduct}
               onClose={() => setGestorRequestProduct(null)}
             />
+          ) : null}
+          {isGestor && imageOpen && product ? (
+            <StoreImageModal
+              product={product}
+              onClose={() => setImageOpen(false)}
+            />
+          ) : null}
+          {isGestor && shareOpen && product ? (
+            <Modal
+              open
+              onClose={() => setShareOpen(false)}
+              title="Compartir producto"
+              description={product.description}
+              size="sm"
+              variant="light"
+            >
+              <div className="grid grid-cols-1 gap-2">
+                <Button variant="secondary-light" onClick={shareNative}>
+                  <TbShare3 size={17} aria-hidden="true" /> Compartir
+                </Button>
+                {shareWhatsappHref ? (
+                  <a
+                    href={shareWhatsappHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 text-xs font-semibold text-white"
+                  >
+                    <TbBrandWhatsapp size={17} aria-hidden="true" /> WhatsApp
+                  </a>
+                ) : null}
+                <Button variant="secondary-light" onClick={copyShareUrl}>
+                  <TbCopy size={16} aria-hidden="true" /> Copiar enlace
+                </Button>
+              </div>
+            </Modal>
           ) : null}
         </>
       ) : null}

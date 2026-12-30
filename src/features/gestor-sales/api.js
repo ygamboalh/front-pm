@@ -4,6 +4,9 @@ export async function fetchGestorSaleSettings() {
   const { data } = await strapiClient.get('/api/gestor-sales/settings');
   return {
     commissionPercent: Number(data?.data?.commissionPercent) || 0,
+    localDeliveryTax: Number(data?.data?.localDeliveryTax) || 0,
+    localFarDeliveryTax: Number(data?.data?.localFarDeliveryTax) || 0,
+    farDeliveryTax: Number(data?.data?.farDeliveryTax) || 0,
   };
 }
 
