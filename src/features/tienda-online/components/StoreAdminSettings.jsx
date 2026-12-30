@@ -28,6 +28,7 @@ const schema = z.object({
   gainPercentForBusiness: integerField.max(99, 'Máximo 99 %'),
   transferPercent: integerField.max(100, 'Máximo 100 %'),
   cardTax: numberField.max(100, 'Máximo 100 %'),
+  gestorCommissionPercent: numberField.max(100, 'Máximo 100 %'),
   localDeliveryTax: integerField,
   localFarDeliveryTax: integerField,
   farDeliveryTax: integerField,
@@ -56,6 +57,8 @@ function toFormValues(configuration) {
     gainPercentForBusiness: configuration?.gainPercentForBusiness ?? 0,
     transferPercent: configuration?.transferPercent ?? 0,
     cardTax: configuration?.cardTax ?? 0,
+    gestorCommissionPercent:
+      configuration?.gestorCommissionPercent ?? 5,
     localDeliveryTax: configuration?.localDeliveryTax ?? 0,
     localFarDeliveryTax: configuration?.localFarDeliveryTax ?? 0,
     farDeliveryTax: configuration?.farDeliveryTax ?? 0,
@@ -190,6 +193,20 @@ export default function StoreAdminSettings() {
             error={errors.cardTax?.message}
             {...register('cardTax', { valueAsNumber: true })}
           />
+          <div className="col-span-2">
+            <Input
+              label="Comisión gestores (%)"
+              variant="light"
+              type="number"
+              inputMode="decimal"
+              step="0.1"
+              min="0"
+              max="100"
+              hint="Porcentaje de la venta que gana el gestor, sin envío. Por defecto 5 %."
+              error={errors.gestorCommissionPercent?.message}
+              {...register('gestorCommissionPercent', { valueAsNumber: true })}
+            />
+          </div>
         </div>
       </section>
 

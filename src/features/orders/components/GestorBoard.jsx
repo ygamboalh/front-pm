@@ -104,6 +104,8 @@ function ProductCard({
   product,
   onReserve,
   onRelease,
+  onRequestSale,
+  commissionPercent = 5,
   releasingId = null,
 }) {
   const reservation = activeReservation(product);
@@ -113,6 +115,9 @@ function ProductCard({
   } — ${formatCup(product.sellPrice)}. ${link}`;
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
   const isActive = product.status !== 'Vendido' && !product.sold;
+  const estimatedCommission = Math.round(
+    ((Number(product.sellPrice) || 0) * commissionPercent) / 100,
+  );
 
   const handleCopy = async () => {
     try {
@@ -184,13 +189,13 @@ function ProductCard({
             </div>
             <div className="rounded-xl bg-emerald-50 px-2 py-1.5 ring-1 ring-inset ring-emerald-200">
               <p className="text-[8px] font-semibold uppercase tracking-wide text-emerald-700">
-                Tu ganancia
+                Tu comisión ({commissionPercent}%)
               </p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-store-gain">
-                {formatCup(product.gestorProfit)}
+                {formatCup(estimatedCommission)}
               </p>
               <p className="text-[8px] text-emerald-700/80">
-                Entregas {formatCup(product.gestorMinPrice)}
+                Estimada sobre la venta
               </p>
             </div>
           </div>
@@ -224,6 +229,18 @@ function ProductCard({
               ) : null}
             </div>
           </div>
+        </div>
+      ) : null}
+
+      {isActive && onRequestSale ? (
+        <div className="mt-3 px-3">
+          <button
+            type="button"
+            onClick={() => onRequestSale(product)}
+            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 text-xs font-semibold text-white shadow-sm transition active:scale-[0.99]"
+          >
+            <TbShoppingBag size={17} aria-hidden="true" /> Solicitar venta
+          </button>
         </div>
       ) : null}
 
@@ -269,12 +286,9 @@ function ProductCard({
 
       {isActive ? (
         <p className="mx-3 mb-3 rounded-xl bg-store-soft/70 px-2.5 py-1.5 text-[9px] leading-snug text-store-ink-muted">
-          El precio es fijo. Cuando vendas, entrega{' '}
-          <strong className="font-semibold text-store-ink">
-            {formatCup(product.gestorMinPrice)}
-          </strong>{' '}
-          al negocio y quédate con {formatCup(product.gestorProfit)}. El
-          administrador registra la venta.
+          Envía la solicitud de venta desde la app. El administrador confirma el
+          precio final y cierra la venta; tu comisión es del{' '}
+          {commissionPercent}% sobre la venta, sin envío.
         </p>
       ) : null}
     </article>
@@ -353,6 +367,8 @@ export default function GestorBoard({
   refreshing = false,
   onReserve,
   onRelease,
+  onRequestSale,
+  commissionPercent = 5,
   releasingId = null,
   preview = false,
   gestorName = '',
@@ -602,6 +618,8 @@ export default function GestorBoard({
                 product={product}
                 onReserve={onReserve}
                 onRelease={onRelease}
+                onRequestSale={onRequestSale}
+                commissionPercent={commissionPercent}
                 releasingId={releasingId}
               />
             ))

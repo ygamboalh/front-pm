@@ -36,6 +36,10 @@ const schema = z.object({
     .number({ invalid_type_error: 'Introduce un número válido' })
     .min(0, 'No puede ser negativo')
     .max(100, 'Máximo 100 %'),
+  gestorCommissionPercent: z
+    .number({ invalid_type_error: 'Introduce un número válido' })
+    .min(0, 'No puede ser negativo')
+    .max(100, 'Máximo 100 %'),
   localDeliveryTax: z
     .number({ invalid_type_error: 'Introduce un número válido' })
     .int('Debe ser un número entero')
@@ -72,6 +76,7 @@ const DEFAULT_VALUES = {
   gainPercentForBusiness: 0,
   transferPercent: 0,
   cardTax: 0,
+  gestorCommissionPercent: 5,
   localDeliveryTax: 0,
   localFarDeliveryTax: 0,
   farDeliveryTax: 0,
@@ -87,6 +92,8 @@ function toFormValues(configuration) {
     gainPercentForBusiness: configuration?.gainPercentForBusiness ?? 0,
     transferPercent: configuration?.transferPercent ?? 0,
     cardTax: configuration?.cardTax ?? 0,
+    gestorCommissionPercent:
+      configuration?.gestorCommissionPercent ?? 5,
     localDeliveryTax: configuration?.localDeliveryTax ?? 0,
     localFarDeliveryTax: configuration?.localFarDeliveryTax ?? 0,
     farDeliveryTax: configuration?.farDeliveryTax ?? 0,
@@ -296,6 +303,23 @@ export default function ConfiguracionPage() {
                         hint="Se suma al precio de tienda en cada encargo"
                         error={errors.cardTax?.message}
                         {...register('cardTax', { valueAsNumber: true })}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Input
+                        label="Comisión de gestores (%)"
+                        type="number"
+                        inputMode="decimal"
+                        step="0.1"
+                        min="0"
+                        max="100"
+                        tone="percent"
+                        suffix="%"
+                        hint="Porcentaje de la venta que gana el gestor, sin incluir envío. Por defecto 5 %."
+                        error={errors.gestorCommissionPercent?.message}
+                        {...register('gestorCommissionPercent', {
+                          valueAsNumber: true,
+                        })}
                       />
                     </div>
                   </div>

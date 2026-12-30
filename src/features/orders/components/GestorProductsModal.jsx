@@ -1,24 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   TbCash,
   TbCheck,
   TbClock,
   TbPackage,
-  TbShoppingCart,
   TbUser,
 } from 'react-icons/tb';
-import toast from 'react-hot-toast';
 import Modal from '@/shared/components/ui/Modal';
 import Button from '@/shared/components/ui/Button';
 import Badge from '@/shared/components/ui/Badge';
 import { Skeleton } from '@/shared/components/ui/Skeleton';
-import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDateTime } from '@/shared/lib/formatters';
-import {
-  useAdminGestorProducts,
-  useRegisterGestorSale,
-} from '../hooks';
-import GestorSaleModal from './GestorSaleModal';
+import { useAdminGestorProducts } from '../hooks';
+import { useGestorSaleSettings } from '@/features/gestor-sales/hooks';
 
 function activeReservation(product) {
   const reservation = product.reservation;
@@ -33,8 +27,9 @@ function activeReservation(product) {
 export default function GestorProductsModal({ gestor, onClose }) {
   const documentId = gestor?.documentId || gestor?.id || '';
   const productsQuery = useAdminGestorProducts(documentId, Boolean(gestor));
-  const registerSale = useRegisterGestorSale();
-  const [saleTarget, setSaleTarget] = useState(null);
+  const settingsQuery = useGestorSaleSettings(Boolean(gestor));
+  const commissionPercent =
+    Number(settingsQuery.data?.commissionPercent) || 5;
   const products = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
 
   const { activeProducts, soldProducts } = useMemo(() => {
@@ -49,29 +44,15 @@ export default function GestorProductsModal({ gestor, onClose }) {
 
   if (!gestor) return null;
 
-  const handleSale = async (clientValues) => {
-    if (!saleTarget) return;
-    try {
-      await registerSale.mutateAsync({
-        documentId: saleTarget.documentId || saleTarget.id,
-        ...clientValues,
-      });
-      toast.success('Venta registrada y dinero ingresado a Caja');
-      setSaleTarget(null);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, 'No se pudo registrar la venta'));
-    }
-  };
-
   return (
     <>
       <Modal
         open={Boolean(gestor)}
-        onClose={registerSale.isPending ? undefined : onClose}
+        onClose={onClose}
         title={`Gestoría de ${gestor.name}`}
         description="Productos asignados, reservas y ventas registradas"
         size="lg"
-        closeOnBackdrop={!registerSale.isPending}
+        closeOnBackdrop
         footer={
           <Button variant="secondary" onClick={onClose}>
             Cerrar
@@ -114,9 +95,8 @@ export default function GestorProductsModal({ gestor, onClose }) {
                 <div className="mt-2 space-y-2">
                   {activeProducts.map((product) => {
                     const reservation = activeReservation(product);
-                    const profit = Math.max(
-                      0,
-                      Number(product.sellPrice) - Number(product.gestorMinPrice),
+                    const profit = Math.round(
+                      (Number(product.sellPrice) * commissionPercent) / 100,
                     );
                     return (
                       <article
@@ -162,13 +142,13 @@ export default function GestorProductsModal({ gestor, onClose }) {
                                 </strong>
                               </span>
                               <span className="text-ink-muted">
-                                Negocio:{' '}
+                                Comisión config.:{' '}
                                 <strong className="text-ink">
-                                  {formatCup(product.gestorMinPrice)}
+                                  {commissionPercent}%
                                 </strong>
                               </span>
                               <span className="text-ink-muted">
-                                Gestor:{' '}
+                                Gestor est.:{' '}
                                 <strong className="text-gain">
                                   {formatCup(profit)}
                                 </strong>
@@ -191,16 +171,14 @@ export default function GestorProductsModal({ gestor, onClose }) {
                             ) : null}
                           </div>
                         </div>
-                        <div className="mt-2 flex justify-end">
-                          <Button
-                            size="sm"
-                            onClick={() => setSaleTarget(product)}
-                            disabled={Number(product.sellPrice) <= 0}
-                          >
-                            <TbShoppingCart size={16} aria-hidden="true" />
-                            Registrar venta
-                          </Button>
-                        </div>
+                        <p className="mt-2 rounded-lg bg-canvas/50 px-2.5 py-1.5 text-[10px] leading-snug text-ink-muted">
+                          Las ventas de gestor se solicitan desde la app y se
+                          cierran en{' '}
+                          <strong className="font-semibold text-ink">
+                            Solicitudes de venta
+                          </strong>
+                          .
+                        </p>
                       </article>
                     );
                   })}
@@ -259,16 +237,6 @@ export default function GestorProductsModal({ gestor, onClose }) {
           </div>
         )}
       </Modal>
-
-      <GestorSaleModal
-        open={Boolean(saleTarget)}
-        product={saleTarget}
-        loading={registerSale.isPending}
-        onClose={() => {
-          if (!registerSale.isPending) setSaleTarget(null);
-        }}
-        onSubmit={handleSale}
-      />
     </>
   );
 }

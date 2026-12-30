@@ -58,6 +58,7 @@ import StoreVideoModal from '../components/StoreVideoModal';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
+import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
 import { useCartStore } from '@/features/cart/store';
 import { useStorefront } from '../hooks';
 import { resolveProductPricing } from '../pricing';
@@ -240,6 +241,8 @@ function HomeScreen({
   cartQtyByKey,
   showRegistration = true,
   offline = false,
+  gestorMode = false,
+  onGestorRequest,
 }) {
   return (
     <div className="space-y-4">
@@ -342,6 +345,8 @@ function HomeScreen({
                 offline={offline}
                 onOpenProduct={onOpenProduct}
                 onAddToCart={onAddToCart}
+                gestorMode={gestorMode}
+                onGestorRequest={onGestorRequest}
               />
             ))}
           </div>
@@ -372,7 +377,14 @@ function HomeScreen({
               <Link
                 key={product.id}
                 to={storeProductPath(product.id)}
-                onClick={() => onOpenProduct?.()}
+                onClick={(event) => {
+                  if (gestorMode) {
+                    event.preventDefault();
+                    onGestorRequest?.(product);
+                    return;
+                  }
+                  onOpenProduct?.();
+                }}
                 className={cn(
                   'w-36 shrink-0 overflow-hidden rounded-2xl border text-left shadow-store-card transition active:scale-[0.99]',
                   pricing.hasDiscount
@@ -605,6 +617,7 @@ export default function TiendaOnlinePage() {
   const [videoProduct, setVideoProduct] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [gestorRequestProduct, setGestorRequestProduct] = useState(null);
 
   const cartItems = useCartStore((state) => state.items);
   const addToCart = useCartStore((state) => state.addItem);
@@ -965,6 +978,15 @@ export default function TiendaOnlinePage() {
     toast.error('No hay más unidades disponibles de este producto');
   };
 
+  const openGestorRequest = (product) => {
+    if (!isGestor) return;
+    if (isOffline) {
+      toast.error('Sin conexión: no puedes enviar solicitudes de venta');
+      return;
+    }
+    setGestorRequestProduct(product);
+  };
+
   const openCart = () => {
     if (isOffline) {
       toast.error('Sin conexión: solo puedes ver productos');
@@ -1111,6 +1133,8 @@ export default function TiendaOnlinePage() {
                 onWatchVideo={isOffline ? undefined : setVideoProduct}
                 onOpenProduct={rememberScroll}
                 onAddToCart={handleAddToCart}
+                gestorMode={isGestor}
+                onGestorRequest={openGestorRequest}
               />
             ))}
           </div>
@@ -1173,6 +1197,8 @@ export default function TiendaOnlinePage() {
                 offline={isOffline}
                 onWatchVideo={isOffline ? undefined : setVideoProduct}
                 onOpenProduct={rememberScroll}
+                gestorMode={isGestor}
+                onGestorRequest={openGestorRequest}
               />
             ))}
           </div>
@@ -1216,32 +1242,34 @@ export default function TiendaOnlinePage() {
           </a>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openCart}
-              disabled={isOffline}
-              title={
-                isOffline
-                  ? 'Sin conexión: solo puedes ver productos'
-                  : 'Abrir carrito'
-              }
-              aria-label={
-                isOffline
-                  ? 'Carrito no disponible sin conexión'
-                  : `Abrir carrito (${cartUnits} artículos)`
-              }
-              className={cn(
-                'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white transition hover:bg-orange-600',
-                isOffline && 'cursor-not-allowed opacity-45 hover:bg-orange-500',
-              )}
-            >
-              <TbShoppingCart size={19} aria-hidden="true" />
-              {!isOffline && cartUnits > 0 ? (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
-                  {cartUnits > 99 ? '99+' : cartUnits}
-                </span>
-              ) : null}
-            </button>
+            {!isGestor ? (
+              <button
+                type="button"
+                onClick={openCart}
+                disabled={isOffline}
+                title={
+                  isOffline
+                    ? 'Sin conexión: solo puedes ver productos'
+                    : 'Abrir carrito'
+                }
+                aria-label={
+                  isOffline
+                    ? 'Carrito no disponible sin conexión'
+                    : `Abrir carrito (${cartUnits} artículos)`
+                }
+                className={cn(
+                  'relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-orange-500 text-white transition hover:bg-orange-600',
+                  isOffline && 'cursor-not-allowed opacity-45 hover:bg-orange-500',
+                )}
+              >
+                <TbShoppingCart size={19} aria-hidden="true" />
+                {!isOffline && cartUnits > 0 ? (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-store-ink px-1 text-[9px] font-semibold leading-none text-white">
+                    {cartUnits > 99 ? '99+' : cartUnits}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
 
             {/*{whatsappHref ? (
               <a
@@ -1448,6 +1476,8 @@ export default function TiendaOnlinePage() {
             onOpenProduct={rememberScroll}
             showRegistration={!isLoggedIn}
             offline={isOffline}
+            gestorMode={isGestor}
+            onGestorRequest={openGestorRequest}
           />
         ) : tab === 'available' ? (
           renderAvailable()
@@ -1537,6 +1567,13 @@ export default function TiendaOnlinePage() {
             user={authUser}
             deliveryOptions={deliveryOptions}
           />
+          {isGestor && gestorRequestProduct ? (
+            <GestorSaleRequestModal
+              open
+              product={gestorRequestProduct}
+              onClose={() => setGestorRequestProduct(null)}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

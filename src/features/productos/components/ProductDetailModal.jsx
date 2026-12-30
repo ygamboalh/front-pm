@@ -331,29 +331,25 @@ export default function ProductDetailModal({
                     label="Gestor de venta"
                     value={product.gestorName || vendorName}
                   />
-                  <Field
-                    label="Precio mínimo negocio"
-                    value={formatCup(product.gestorMinPrice)}
-                    tone="text-price"
-                  />
-                  <Field
-                    label="Margen gestor"
-                    value={formatCup(
-                      isSold
-                        ? product.gestorProfit
-                        : Math.max(
-                            0,
-                            (Number(product.sellPrice) || 0) -
-                              (Number(product.gestorMinPrice) || 0),
-                          ),
-                    )}
-                    tone={
-                      Number(product.gestorProfit) >= 0 ||
-                      Number(product.sellPrice) >= Number(product.gestorMinPrice)
-                        ? 'text-gain'
-                        : 'text-danger'
-                    }
-                  />
+                  {isSold ? (
+                    <>
+                      <Field
+                        label="Monto negocio"
+                        value={formatCup(product.gestorMinPrice)}
+                        tone="text-price"
+                      />
+                      <Field
+                        label="Ganancia gestor"
+                        value={formatCup(product.gestorProfit)}
+                        tone="text-gain"
+                      />
+                    </>
+                  ) : (
+                    <Field
+                      label="Cierre de venta"
+                      value="Solicitud desde la app del gestor"
+                    />
+                  )}
                 </>
               ) : null}
               {product.dateReturnedFromVendor ? (

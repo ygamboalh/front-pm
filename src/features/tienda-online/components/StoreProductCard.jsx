@@ -28,6 +28,8 @@ export default function StoreProductCard({
   onOpenProduct,
   onBuy,
   onAddToCart,
+  gestorMode = false,
+  onGestorRequest,
 }) {
   const navigate = useNavigate();
   const coming = product.status === 'coming';
@@ -42,10 +44,23 @@ export default function StoreProductCard({
   const outOfStock = !coming && Number(stockCount) <= 0;
   const isLastUnit = !coming && Number(stockCount) === 1;
 
+  const handleLinkClick = (event) => {
+    if (gestorMode) {
+      event.preventDefault();
+      onGestorRequest?.(product);
+      return;
+    }
+    onOpenProduct?.();
+  };
+
   return (
     <article
       onClick={(event) => {
         if (event.target.closest('a,button')) return;
+        if (gestorMode) {
+          onGestorRequest?.(product);
+          return;
+        }
         onOpenProduct?.();
         navigate(detailsHref);
       }}
@@ -60,7 +75,7 @@ export default function StoreProductCard({
         {image ? (
           <Link
             to={detailsHref}
-            onClick={() => onOpenProduct?.()}
+            onClick={handleLinkClick}
             className="block h-full w-full cursor-pointer"
             aria-label={`Ver detalles de ${product.description}`}
           >
@@ -73,7 +88,7 @@ export default function StoreProductCard({
         ) : (
           <Link
             to={detailsHref}
-            onClick={() => onOpenProduct?.()}
+            onClick={handleLinkClick}
             aria-label={`Ver detalles de ${product.description}`}
             className="flex h-full w-full items-center justify-center text-store-ink-faint"
           >
@@ -119,7 +134,7 @@ export default function StoreProductCard({
         <h3 className="line-clamp-2 text-[12px] font-semibold leading-[1.25] text-store-ink">
           <Link
             to={detailsHref}
-            onClick={() => onOpenProduct?.()}
+            onClick={handleLinkClick}
             className="transition hover:text-brand-700"
           >
             {product.description}
@@ -195,7 +210,24 @@ export default function StoreProductCard({
             </div>
           )}
 
-          {coming ? (
+          {gestorMode ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onGestorRequest?.(product);
+              }}
+              disabled={offline || (!coming && outOfStock)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-store-gain px-2 py-1.5 text-[11px] font-semibold text-white transition hover:bg-store-gain/90 disabled:cursor-not-allowed disabled:bg-store-soft disabled:text-store-ink-faint"
+            >
+              <TbShoppingBag size={14} aria-hidden="true" />
+              {offline
+                ? 'Sin conexión'
+                : outOfStock
+                  ? 'Apartado'
+                  : 'Solicitar venta'}
+            </button>
+          ) : coming ? (
             <span className="flex w-full items-center justify-center rounded-lg border border-store-line px-2 py-1.5 text-center text-[10px] font-medium text-store-price">
               A la venta pronto
             </span>

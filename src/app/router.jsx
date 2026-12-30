@@ -32,6 +32,12 @@ const GestoresPage = lazyWithReload(
 const GestorPreviewPage = lazyWithReload(
   () => import('@/features/orders/pages/GestorPreviewPage'),
 );
+const GestorSaleRequestsPage = lazyWithReload(
+  () => import('@/features/gestor-sales/pages/GestorSaleRequestsPage'),
+);
+const GestorPaymentsPage = lazyWithReload(
+  () => import('@/features/gestor-sales/pages/GestorPaymentsPage'),
+);
 
 const ComprasPage = lazyWithReload(
   () => import('@/features/compras/pages/ComprasPage'),
@@ -108,6 +114,8 @@ export const router = createBrowserRouter([
           { path: 'mensajeros', element: <MessengersPage /> },
           { path: 'vista-mensajero', element: <MessengerPreviewPage /> },
           { path: 'gestores', element: <GestoresPage /> },
+          { path: 'solicitudes-venta', element: <GestorSaleRequestsPage /> },
+          { path: 'pagos-gestores', element: <GestorPaymentsPage /> },
           { path: 'vista-gestor', element: <GestorPreviewPage /> },
           { path: 'compras', element: <ComprasPage /> },
           { path: 'mis-compras', element: <MisComprasPage /> },

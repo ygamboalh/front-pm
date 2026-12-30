@@ -30,8 +30,10 @@ import { useStorefront } from '../hooks';
 import StoreWhatsAppFab from '../components/StoreWhatsAppFab';
 import { resolveProductPricing } from '../pricing';
 import { useAuthStore } from '@/features/auth/store/authStore';
+import { isGestorUser } from '@/features/auth/utils';
 import CartModal from '@/features/cart/CartModal';
 import CheckoutModal from '@/features/cart/CheckoutModal';
+import GestorSaleRequestModal from '@/features/gestor-sales/components/GestorSaleRequestModal';
 import { cartUnitCount, useCartStore } from '@/features/cart/store';
 import {
   buildProductWhatsAppMessage,
@@ -214,6 +216,8 @@ export default function StoreProductDetailPage() {
   const token = useAuthStore((state) => state.token);
   const authUser = useAuthStore((state) => state.user);
   const isLoggedIn = Boolean(token && authUser);
+  const isGestor = isGestorUser(authUser);
+  const [gestorRequestProduct, setGestorRequestProduct] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [reserveOpen, setReserveOpen] = useState(false);
@@ -507,7 +511,19 @@ export default function StoreProductDetailPage() {
     setCartOpen(true);
   };
 
+  const handleGestorRequest = (target) => {
+    if (isOffline) {
+      toast.error('Sin conexión: no puedes enviar solicitudes de venta');
+      return;
+    }
+    setGestorRequestProduct(target || product);
+  };
+
   const handleAddToCart = (target = product, { openAfter = false } = {}) => {
+    if (isGestor) {
+      handleGestorRequest(target);
+      return;
+    }
     if (isOffline) {
       toast.error('Sin conexión: solo puedes ver productos');
       return;
@@ -553,6 +569,10 @@ export default function StoreProductDetailPage() {
   };
 
   const handleReserve = () => {
+    if (isGestor) {
+      handleGestorRequest(product);
+      return;
+    }
     if (isOffline) {
       toast.error('Sin conexión: solo puedes ver productos');
       return;
@@ -585,8 +605,8 @@ export default function StoreProductDetailPage() {
         whatsappHref={isOffline ? null : whatsappLink || whatsappHref}
         onShare={shareUrl ? handleShare : undefined}
         onBack={goBack}
-        onOpenCart={isOffline ? undefined : openCart}
-        cartUnits={cartUnits}
+        onOpenCart={isGestor || isOffline ? undefined : openCart}
+        cartUnits={isGestor ? 0 : cartUnits}
       />
 
       <main className="mx-auto w-full max-w-md px-4 pb-32 pt-3">
@@ -912,6 +932,15 @@ export default function StoreProductDetailPage() {
                 <TbWifiOff size={18} aria-hidden="true" />
                 Sin conexión
               </button>
+            ) : isGestor ? (
+              <button
+                type="button"
+                onClick={() => handleGestorRequest(product)}
+                className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-store-gain text-sm font-semibold text-white"
+              >
+                <TbShoppingCart size={18} aria-hidden="true" />
+                Solicitar venta
+              </button>
             ) : coming ? (
               <button
                 type="button"
@@ -951,6 +980,8 @@ export default function StoreProductDetailPage() {
                   }
                   offline={isOffline}
                   onAddToCart={(target) => handleAddToCart(target)}
+                  gestorMode={isGestor}
+                  onGestorRequest={handleGestorRequest}
                 />
               ))}
             </div>
@@ -1002,6 +1033,14 @@ export default function StoreProductDetailPage() {
               className="flex h-11 flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-store-soft px-4 text-sm font-semibold text-store-ink-faint shadow-sm"
             >
               <TbWifiOff size={18} aria-hidden="true" /> Sin conexión
+            </button>
+          ) : isGestor ? (
+            <button
+              type="button"
+              onClick={() => handleGestorRequest(product)}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-store-gain px-4 text-sm font-semibold text-white shadow-sm transition active:scale-[0.99]"
+            >
+              <TbShoppingCart size={18} aria-hidden="true" /> Solicitar venta
             </button>
           ) : coming ? (
             <button
@@ -1062,6 +1101,13 @@ export default function StoreProductDetailPage() {
             product={product}
             user={authUser}
           />
+          {isGestor && gestorRequestProduct ? (
+            <GestorSaleRequestModal
+              open
+              product={gestorRequestProduct}
+              onClose={() => setGestorRequestProduct(null)}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

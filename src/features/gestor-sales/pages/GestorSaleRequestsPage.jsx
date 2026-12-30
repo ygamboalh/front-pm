@@ -1,0 +1,560 @@
+import { useEffect, useId, useMemo, useState } from 'react';
+import {
+  TbCash,
+  TbCheck,
+  TbClock,
+  TbPackage,
+  TbPercentage,
+  TbRefresh,
+  TbUser,
+  TbX,
+} from 'react-icons/tb';
+import toast from 'react-hot-toast';
+import PageHeader from '@/shared/components/ui/PageHeader';
+import Card from '@/shared/components/ui/Card';
+import Badge from '@/shared/components/ui/Badge';
+import Button from '@/shared/components/ui/Button';
+import Input from '@/shared/components/ui/Input';
+import Modal from '@/shared/components/ui/Modal';
+import ConfirmDialog from '@/shared/components/ui/ConfirmDialog';
+import { Skeleton } from '@/shared/components/ui/Skeleton';
+import { getApiErrorMessage } from '@/shared/api/strapiClient';
+import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
+import { useGestorClients } from '@/features/clientes/hooks';
+import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
+import {
+  useAdminGestorSales,
+  useCloseGestorSale,
+  useRejectGestorSale,
+} from '../hooks';
+
+const STATUS_FILTERS = [
+  { value: 'Pendiente', label: 'Pendientes' },
+  { value: 'Cerrada', label: 'Cerradas' },
+  { value: 'Rechazada', label: 'Rechazadas' },
+  { value: 'Cancelada', label: 'Canceladas' },
+  { value: '', label: 'Todas' },
+];
+
+const STATUS_VARIANTS = {
+  Pendiente: 'warning',
+  Cerrada: 'success',
+  Rechazada: 'danger',
+  Cancelada: 'neutral',
+};
+
+const PAYMENT_VARIANTS = {
+  'Por pagar': 'warning',
+  Solicitada: 'brand',
+  Pagada: 'success',
+};
+
+function CloseSaleModal({
+  sale,
+  defaultPercent,
+  loading,
+  onClose,
+  onSubmit,
+}) {
+  const formId = useId();
+  const clientsQuery = useGestorClients(Boolean(sale));
+  const clients = useMemo(
+    () => clientsQuery.data ?? [],
+    [clientsQuery.data],
+  );
+  const [finalSalePrice, setFinalSalePrice] = useState('');
+  const [commissionPercent, setCommissionPercent] = useState('5');
+  const [confirmedCommission, setConfirmedCommission] = useState(false);
+  const [clientForm, setClientForm] = useState({
+    clientDocumentId: '',
+    clientName: '',
+    clientPhone: '',
+  });
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!sale) return;
+    setFinalSalePrice(
+      String(Number(sale.estimatedPrice) || Number(sale.finalSalePrice) || ''),
+    );
+    setCommissionPercent(
+      String(
+        Number(sale.estimatedCommissionPercent) ||
+          Number(defaultPercent) ||
+          5,
+      ),
+    );
+    setConfirmedCommission(false);
+    setClientForm({
+      clientDocumentId: sale.clientDocumentId || '',
+      clientName: sale.clientName || '',
+      clientPhone: sale.clientPhone || '',
+    });
+    setError('');
+  }, [sale, defaultPercent]);
+
+  if (!sale) return null;
+
+  const price = Math.max(0, Math.round(Number(finalSalePrice) || 0));
+  const percent = Math.min(100, Math.max(0, Number(commissionPercent) || 0));
+  const commission = Math.round((price * percent) / 100);
+  const cost = Number(sale.productCost) || 0;
+  const netBusiness = price - cost - commission;
+  const phoneDigits = String(clientForm.clientPhone || '').replace(/\D/g, '');
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (price <= 0) {
+      setError('Escribe un precio final de venta válido');
+      return;
+    }
+    if (
+      clientForm.clientName.trim().length < 2 &&
+      phoneDigits.length < 6
+    ) {
+      setError('Escribe el nombre o teléfono del cliente');
+      return;
+    }
+    if (!confirmedCommission) {
+      setError('Confirma el porcentaje de comisión para esta venta');
+      return;
+    }
+    setError('');
+    await onSubmit({
+      finalSalePrice: price,
+      commissionPercent: percent,
+      confirmedCommission: true,
+      clientDocumentId: clientForm.clientDocumentId,
+      clientName: clientForm.clientName.trim(),
+      clientPhone: clientForm.clientPhone.trim(),
+    });
+  };
+
+  return (
+    <Modal
+      open
+      onClose={loading ? undefined : onClose}
+      title="Cerrar venta de gestor"
+      description={`${sale.productName} · ${sale.gestorName || 'Gestor'}`}
+      size="md"
+      closeOnBackdrop={!loading}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} loading={loading}>
+            <TbCheck size={18} aria-hidden="true" /> Cerrar venta
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="space-y-3.5" noValidate>
+        <div className="rounded-xl border border-line bg-canvas/40 p-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-ink-muted">Costo del producto</span>
+            <span className="font-semibold tabular-nums text-ink">
+              {formatCup(cost)}
+            </span>
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+            <span className="text-ink-muted">Precio de referencia</span>
+            <span className="font-semibold tabular-nums text-price">
+              {formatCup(sale.estimatedPrice)}
+            </span>
+          </div>
+          {sale.saleMode === 'con_producto' ? (
+            <p className="mt-2 text-[10px] text-ink-faint">
+              El gestor tiene el producto o la unidad está reservada para esta
+              solicitud.
+            </p>
+          ) : null}
+        </div>
+
+        <Input
+          label="Precio final de venta ($)"
+          type="number"
+          inputMode="numeric"
+          min="1"
+          step="1"
+          prefix="$"
+          tone="price"
+          hint="Solo el administrador define el precio final."
+          value={finalSalePrice}
+          error={error && price <= 0 ? error : undefined}
+          onChange={(event) => {
+            setFinalSalePrice(event.target.value);
+            setError('');
+          }}
+        />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Comisión del gestor (%)"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            max="100"
+            step="0.1"
+            suffix="%"
+            tone="percent"
+            hint={`Por defecto ${defaultPercent} %. Confirmado por venta.`}
+            value={commissionPercent}
+            onChange={(event) => {
+              setCommissionPercent(event.target.value);
+              setConfirmedCommission(false);
+              setError('');
+            }}
+          />
+          <div className="rounded-xl border border-gain/25 bg-gain/10 px-3 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+              Comisión gestor
+            </p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums text-gain">
+              {formatCup(commission)}
+            </p>
+            <p className="text-[10px] text-ink-muted">
+              Neto negocio aprox. {formatCup(netBusiness)}
+            </p>
+          </div>
+        </div>
+
+        <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-snug text-amber-900">
+          <input
+            type="checkbox"
+            checked={confirmedCommission}
+            onChange={(event) => {
+              setConfirmedCommission(event.target.checked);
+              setError('');
+            }}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-amber-600"
+          />
+          <span>
+            Confirmo que para esta venta la comisión del gestor será{' '}
+            <strong>{percent}%</strong> sobre el precio final (
+            {formatCup(commission)}).
+          </span>
+        </label>
+
+        <div className="space-y-2 rounded-xl border border-line bg-canvas/30 p-3">
+          <p className="text-xs font-semibold text-ink">Cliente</p>
+          <ClientAssociationFields
+            clients={clients}
+            value={clientForm}
+            onChange={(patch) => {
+              setClientForm((current) => ({ ...current, ...patch }));
+              setError('');
+            }}
+          />
+        </div>
+
+        {error ? (
+          <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-700">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </Modal>
+  );
+}
+
+function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
+  const isPending = sale.status === 'Pendiente';
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-canvas">
+          {sale.productImage ? (
+            <img
+              src={sale.productImage}
+              alt={sale.productName}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-ink-faint">
+              <TbPackage size={24} aria-hidden="true" />
+            </span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate font-mono text-[10px] font-semibold text-ink-faint">
+                {sale.saleCode}
+              </p>
+              <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">
+                {sale.productName}
+              </p>
+              <p className="mt-0.5 text-[10px] text-ink-muted">
+                {sale.productCategory || 'Sin categoría'}
+                {sale.productCondition ? ` · ${sale.productCondition}` : ''}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+              <Badge variant={STATUS_VARIANTS[sale.status] || 'neutral'}>
+                {sale.status}
+              </Badge>
+              {sale.status === 'Cerrada' && sale.paymentStatus ? (
+                <Badge variant={PAYMENT_VARIANTS[sale.paymentStatus] || 'neutral'}>
+                  {sale.paymentStatus}
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+            <span className="inline-flex items-center gap-1">
+              <TbUser size={13} aria-hidden="true" />
+              <strong className="font-medium text-ink">
+                {sale.gestorName || 'Gestor'}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <TbClock size={13} aria-hidden="true" />
+              {sale.requestedAt ? formatDateTime(sale.requestedAt) : '—'}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              {sale.saleMode === 'con_producto'
+                ? 'Con producto'
+                : sale.productStatus === 'coming'
+                  ? 'Preventa / Próximamente'
+                  : 'Sin producto'}
+            </span>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
+              <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                Precio ref.
+              </p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-price">
+                {sale.estimatedPrice > 0
+                  ? formatCup(sale.estimatedPrice)
+                  : 'Por definir'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-gain/25 bg-gain/10 px-2.5 py-2">
+              <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                {sale.status === 'Cerrada' ? 'Comisión final' : 'Comisión est.'}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold tabular-nums text-gain">
+                {sale.status === 'Cerrada'
+                  ? formatCup(sale.commissionAmount)
+                  : formatCup(sale.estimatedCommission)}
+              </p>
+              <p className="text-[9px] text-ink-faint">
+                {(sale.status === 'Cerrada'
+                  ? sale.commissionPercent
+                  : sale.estimatedCommissionPercent) || 0}
+                %
+              </p>
+            </div>
+            {sale.status === 'Cerrada' ? (
+              <>
+                <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
+                  <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                    Precio final
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
+                    {formatCup(sale.finalSalePrice)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
+                  <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                    Cerrada
+                  </p>
+                  <p className="mt-0.5 text-[11px] font-medium text-ink">
+                    {sale.closedAt ? formatDateTime(sale.closedAt) : '—'}
+                  </p>
+                </div>
+              </>
+            ) : null}
+          </div>
+
+          {sale.clientName || sale.clientPhone ? (
+            <p className="mt-2 text-[11px] text-ink-muted">
+              Cliente:{' '}
+              <span className="font-medium text-ink">
+                {sale.clientName || 'Cliente'}
+              </span>
+              {sale.clientPhone ? ` · ${sale.clientPhone}` : ''}
+            </p>
+          ) : null}
+          {sale.note ? (
+            <p className="mt-2 rounded-xl bg-amber-50 px-2.5 py-2 text-[10px] leading-snug text-amber-900 ring-1 ring-inset ring-amber-200">
+              Nota: {sale.note}
+            </p>
+          ) : null}
+          {sale.status === 'Rechazada' && sale.rejectionReason ? (
+            <p className="mt-2 text-[10px] text-danger">
+              Motivo: {sale.rejectionReason}
+            </p>
+          ) : null}
+
+          {isPending ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" onClick={onCloseSale} disabled={updating}>
+                <TbCash size={16} aria-hidden="true" /> Cerrar venta
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={onReject}
+                disabled={updating}
+              >
+                <TbX size={16} aria-hidden="true" /> Rechazar
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export default function GestorSaleRequestsPage() {
+  const [statusFilter, setStatusFilter] = useState('Pendiente');
+  const [closeTarget, setCloseTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const salesQuery = useAdminGestorSales({ status: statusFilter });
+  const closeSale = useCloseGestorSale();
+  const rejectSale = useRejectGestorSale();
+  const sales = salesQuery.data?.sales ?? [];
+  const defaultPercent = Number(salesQuery.data?.commissionPercent) || 5;
+
+  const handleClose = async (payload) => {
+    if (!closeTarget) return;
+    try {
+      await closeSale.mutateAsync({
+        documentId: closeTarget.documentId || closeTarget.id,
+        ...payload,
+      });
+      toast.success('Venta cerrada, producto vendido e ingreso en Caja');
+      setCloseTarget(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo cerrar la venta'),
+      );
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectTarget) return;
+    try {
+      await rejectSale.mutateAsync({
+        documentId: rejectTarget.documentId || rejectTarget.id,
+      });
+      toast.success('Solicitud rechazada y producto liberado');
+      setRejectTarget(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, 'No se pudo rechazar la solicitud'),
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Operaciones"
+        title="Solicitudes de venta"
+        description="Solicitudes creadas por los gestores desde la app. Aquí defines el precio final y cierras la venta."
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge variant="brand">
+              {formatNumber(sales.length)} en esta vista
+            </Badge>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => salesQuery.refetch()}
+              loading={salesQuery.isFetching}
+            >
+              <TbRefresh size={16} aria-hidden="true" /> Actualizar
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((filter) => (
+          <button
+            key={filter.value || 'all'}
+            type="button"
+            onClick={() => setStatusFilter(filter.value)}
+            className={
+              statusFilter === filter.value
+                ? 'rounded-full bg-brand-600 px-3 py-1.5 text-[11px] font-semibold text-white'
+                : 'rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-medium text-ink-muted transition hover:text-ink'
+            }
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
+      {salesQuery.isLoading ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, index) => (
+            <Skeleton key={index} className="h-64 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : sales.length === 0 ? (
+        <Card className="px-6 py-12 text-center">
+          <TbPackage size={40} className="mx-auto text-ink-faint" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-ink">
+            No hay solicitudes en esta vista
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Cuando un gestor envíe una solicitud desde la app aparecerá aquí.
+          </p>
+        </Card>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {sales.map((sale) => (
+            <SaleRequestCard
+              key={sale.documentId || sale.id}
+              sale={sale}
+              updating={
+                (closeSale.isPending &&
+                  closeSale.variables?.documentId === sale.documentId) ||
+                (rejectSale.isPending &&
+                  rejectSale.variables?.documentId === sale.documentId)
+              }
+              onCloseSale={() => setCloseTarget(sale)}
+              onReject={() => setRejectTarget(sale)}
+            />
+          ))}
+        </div>
+      )}
+
+      <CloseSaleModal
+        sale={closeTarget}
+        defaultPercent={defaultPercent}
+        loading={closeSale.isPending}
+        onClose={() => {
+          if (!closeSale.isPending) setCloseTarget(null);
+        }}
+        onSubmit={handleClose}
+      />
+
+      <ConfirmDialog
+        open={Boolean(rejectTarget)}
+        onClose={() => {
+          if (!rejectSale.isPending) setRejectTarget(null);
+        }}
+        onConfirm={handleReject}
+        title="Rechazar solicitud de venta"
+        description={`Vas a rechazar la solicitud de "${rejectTarget?.productName || ''}" de ${rejectTarget?.gestorName || 'el gestor'}. Si el producto estaba reservado, volverá a estar disponible.`}
+        confirmLabel="Sí, rechazar"
+        loading={rejectSale.isPending}
+      />
+
+      {closeSale.isError ? (
+        <p className="text-xs font-medium text-danger">
+          {getApiErrorMessage(closeSale.error, 'No se pudo cerrar la venta')}
+        </p>
+      ) : null}
+    </div>
+  );
+}

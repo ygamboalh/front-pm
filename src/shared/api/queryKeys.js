@@ -36,6 +36,17 @@ export const queryKeys = {
     messengers: ['orders', 'messengers'],
     gestores: ['orders', 'gestores'],
   },
+  gestorSales: {
+    all: ['gestor-sales'],
+    settings: ['gestor-sales', 'settings'],
+    mine: ['gestor-sales', 'mine'],
+    admin: (filters = {}) => ['gestor-sales', 'admin', filters],
+  },
+  gestorPayments: {
+    all: ['gestor-payments'],
+    mine: ['gestor-payments', 'mine'],
+    admin: (filters = {}) => ['gestor-payments', 'admin', filters],
+  },
   products: {
     all: ['products'],
     stats: (status) => ['products', 'stats', status || 'all'],

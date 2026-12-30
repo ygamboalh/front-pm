@@ -15,7 +15,12 @@ const INTEGER_FIELDS = [
   'farDeliveryTax',
 ];
 
-const DECIMAL_FIELDS = ['poundPrice', 'totalWeight', 'cardTax'];
+const DECIMAL_FIELDS = [
+  'poundPrice',
+  'totalWeight',
+  'cardTax',
+  'gestorCommissionPercent',
+];
 const STRING_FIELDS = ['contactPhone', 'generalMessage', 'messengerPhone'];
 
 export function normalizeConfiguration(entry) {
@@ -35,6 +40,14 @@ export function normalizeConfiguration(entry) {
   for (const field of DECIMAL_FIELDS) {
     normalized[field] = Number(entry[field]) || 0;
   }
+
+  const rawCommission = entry.gestorCommissionPercent;
+  normalized.gestorCommissionPercent =
+    rawCommission === null ||
+    rawCommission === undefined ||
+    rawCommission === ''
+      ? 5
+      : Math.min(100, Math.max(0, Number(rawCommission) || 0));
 
   for (const field of STRING_FIELDS) {
     normalized[field] = entry[field] ?? '';
@@ -60,6 +73,11 @@ function buildPayload(values, current) {
     usdPrice: Math.round(Number(values.usdPrice) || 0),
     poundPrice: Number(values.poundPrice) || 0,
     cardTax: Number(values.cardTax) || 0,
+    gestorCommissionPercent: (() => {
+      const value = Number(values.gestorCommissionPercent);
+      if (!Number.isFinite(value)) return 5;
+      return Math.min(100, Math.max(0, value));
+    })(),
     gainPercentForBusiness: Math.round(Number(values.gainPercentForBusiness) || 0),
     transferPercent: Math.round(Number(values.transferPercent) || 0),
     localDeliveryTax: Math.round(Number(values.localDeliveryTax) || 0),

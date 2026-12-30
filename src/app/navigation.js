@@ -4,6 +4,7 @@ import {
   TbBuildingStore,
   TbCalendarMonth,
   TbCash,
+  TbClipboardList,
   TbLayoutDashboard,
   TbPackage,
   TbPalette,
@@ -14,6 +15,7 @@ import {
   TbTag,
   TbTruckDelivery,
   TbUsers,
+  TbWallet,
   TbWorld,
 } from 'react-icons/tb';
 
@@ -48,6 +50,16 @@ const BASE_NAV_GROUPS = [
         icon: TbTruckDelivery,
       },
       { to: '/gestores', label: 'Gestores de venta', icon: TbTag },
+      {
+        to: '/solicitudes-venta',
+        label: 'Solicitudes de venta',
+        icon: TbClipboardList,
+      },
+      {
+        to: '/pagos-gestores',
+        label: 'Pagos a gestores',
+        icon: TbWallet,
+      },
       {
         to: '/vista-gestor',
         label: 'Vista gestor',

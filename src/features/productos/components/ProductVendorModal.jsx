@@ -16,24 +16,16 @@ import { formatCup, formatDate } from '@/shared/lib/formatters';
 import { deliveredStatusVariant, productStatusLabel } from '@/shared/lib/status';
 import { useAssignProductToVendor, useReturnProductFromVendor } from '../hooks';
 import { useGestores } from '@/features/orders/hooks';
+import { useGestorSaleSettings } from '@/features/gestor-sales/hooks';
 
-const schema = z
-  .object({
-    sellPrice: z
-      .number({ invalid_type_error: 'Introduce un precio' })
-      .int('Debe ser un número entero')
-      .min(0, 'No puede ser negativo'),
-    gestorMinPrice: z
-      .number({ invalid_type_error: 'Introduce un precio mínimo' })
-      .int('Debe ser un número entero')
-      .min(0, 'No puede ser negativo'),
-    gestorDocumentId: z.string().trim().min(1, 'Selecciona un gestor'),
-    dateTakenByVendor: z.string().min(1, 'Indica la fecha de entrega'),
-  })
-  .refine((values) => values.gestorMinPrice <= values.sellPrice, {
-    message: 'El precio mínimo no puede superar el precio de venta',
-    path: ['gestorMinPrice'],
-  });
+const schema = z.object({
+  sellPrice: z
+    .number({ invalid_type_error: 'Introduce un precio' })
+    .int('Debe ser un número entero')
+    .min(0, 'No puede ser negativo'),
+  gestorDocumentId: z.string().trim().min(1, 'Selecciona un gestor'),
+  dateTakenByVendor: z.string().min(1, 'Indica la fecha de entrega'),
+});
 
 function toDateInput(value) {
   if (!value) return '';
@@ -46,6 +38,9 @@ export default function ProductVendorModal({ open, onClose, product }) {
   const assignProduct = useAssignProductToVendor();
   const returnProduct = useReturnProductFromVendor();
   const gestoresQuery = useGestores(open);
+  const settingsQuery = useGestorSaleSettings(open);
+  const commissionPercent =
+    Number(settingsQuery.data?.commissionPercent) || 5;
   const gestores = useMemo(
     () => gestoresQuery.data ?? [],
     [gestoresQuery.data],
@@ -75,11 +70,10 @@ export default function ProductVendorModal({ open, onClose, product }) {
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      sellPrice: Number(product?.sellPrice) || 0,
-      gestorMinPrice:
-        Number(product?.gestorMinPrice) ||
-        Number(product?.totalCost) ||
+      sellPrice:
         Number(product?.sellPrice) ||
+        Number(product?.outPrice) ||
+        Number(product?.totalCost) ||
         0,
       gestorDocumentId: currentGestor?.documentId || '',
       dateTakenByVendor: toDateInput(product?.dateTakenByVendor) || toDateInput(new Date()),
@@ -95,11 +89,10 @@ export default function ProductVendorModal({ open, onClose, product }) {
             (!product?.gestorDocumentId && gestor.name === currentVendor),
         ) || null;
       reset({
-        sellPrice: Number(product?.sellPrice) || 0,
-        gestorMinPrice:
-          Number(product?.gestorMinPrice) ||
-          Number(product?.totalCost) ||
+        sellPrice:
           Number(product?.sellPrice) ||
+          Number(product?.outPrice) ||
+          Number(product?.totalCost) ||
           0,
         gestorDocumentId: matched?.documentId || '',
         dateTakenByVendor:
@@ -112,7 +105,6 @@ export default function ProductVendorModal({ open, onClose, product }) {
   }, [open, product, currentVendor, gestores, reset]);
 
   const watchedSellPrice = Number(watch('sellPrice')) || 0;
-  const watchedMinPrice = Number(watch('gestorMinPrice')) || 0;
   const watchedGestorId = watch('gestorDocumentId');
   const selectedGestor = gestores.find(
     (gestor) => gestor.documentId === watchedGestorId,
@@ -132,7 +124,6 @@ export default function ProductVendorModal({ open, onClose, product }) {
         documentId: product.documentId,
         values: {
           sellPrice: values.sellPrice,
-          gestorMinPrice: values.gestorMinPrice,
           gestorDocumentId: gestor.documentId,
           gestorName: gestor.name,
           gestorPhone: gestor.phone || '',
@@ -275,28 +266,20 @@ export default function ProductVendorModal({ open, onClose, product }) {
             error={errors.sellPrice?.message}
             {...register('sellPrice', { valueAsNumber: true })}
           />
-          <Input
-            label="Precio mínimo para el negocio ($)"
-            type="number"
-            inputMode="numeric"
-            step="1"
-            min="0"
-            tone="price"
-            prefix="$"
-            hint="Lo que el gestor debe entregarte al vender."
-            error={errors.gestorMinPrice?.message}
-            {...register('gestorMinPrice', { valueAsNumber: true })}
-          />
           <div className="flex items-center justify-between rounded-xl border border-gain/25 bg-gain/10 px-3 py-2 text-xs">
-            <span className="font-medium text-ink-soft">Ganancia del gestor</span>
-            <span
-              className={`font-semibold tabular-nums ${
-                watchedSellPrice - watchedMinPrice >= 0
-                  ? 'text-gain'
-                  : 'text-danger'
-              }`}
-            >
-              {formatCup(watchedSellPrice - watchedMinPrice)}
+            <div>
+              <span className="font-medium text-ink-soft">
+                Comisión estimada del gestor ({commissionPercent}%)
+              </span>
+              <p className="text-[10px] text-ink-faint">
+                Sobre el precio de venta, sin envío. Se confirma al cerrar la
+                venta.
+              </p>
+            </div>
+            <span className="shrink-0 font-semibold tabular-nums text-gain">
+              {formatCup(
+                Math.round((watchedSellPrice * commissionPercent) / 100),
+              )}
             </span>
           </div>
           <Input
