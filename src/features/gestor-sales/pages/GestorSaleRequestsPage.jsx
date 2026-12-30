@@ -261,6 +261,15 @@ function CloseSaleModal({
 
 function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
   const isPending = sale.status === 'Pendiente';
+  const isClosed = sale.status === 'Cerrada';
+  const price = isClosed
+    ? Number(sale.finalSalePrice) || 0
+    : Number(sale.estimatedPrice) || 0;
+  const commission = isClosed
+    ? Number(sale.commissionAmount) || 0
+    : Number(sale.estimatedCommission) || 0;
+  const cost = Number(sale.productCost) || 0;
+  const businessProfit = price - cost - commission;
   return (
     <Card className="p-4">
       <div className="flex items-start gap-3">
@@ -323,54 +332,54 @@ function SaleRequestCard({ sale, onCloseSale, onReject, updating }) {
             </span>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
               <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
-                Precio ref.
+                {isClosed ? 'Precio final' : 'Precio ref.'}
               </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-price">
-                {sale.estimatedPrice > 0
-                  ? formatCup(sale.estimatedPrice)
-                  : 'Por definir'}
+                {price > 0 ? formatCup(price) : 'Por definir'}
+              </p>
+              <p className="text-[9px] text-ink-faint">
+                Costo {formatCup(cost)}
               </p>
             </div>
             <div className="rounded-xl border border-gain/25 bg-gain/10 px-2.5 py-2">
               <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
-                {sale.status === 'Cerrada' ? 'Comisión final' : 'Comisión est.'}
+                {isClosed ? 'Comisión final' : 'Comisión est.'}
               </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-gain">
-                {sale.status === 'Cerrada'
-                  ? formatCup(sale.commissionAmount)
-                  : formatCup(sale.estimatedCommission)}
+                {formatCup(commission)}
               </p>
               <p className="text-[9px] text-ink-faint">
-                {(sale.status === 'Cerrada'
+                {(isClosed
                   ? sale.commissionPercent
                   : sale.estimatedCommissionPercent) || 0}
-                %
+                % · gestor
               </p>
             </div>
-            {sale.status === 'Cerrada' ? (
-              <>
-                <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
-                  <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
-                    Precio final
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
-                    {formatCup(sale.finalSalePrice)}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-line bg-canvas/40 px-2.5 py-2">
-                  <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
-                    Cerrada
-                  </p>
-                  <p className="mt-0.5 text-[11px] font-medium text-ink">
-                    {sale.closedAt ? formatDateTime(sale.closedAt) : '—'}
-                  </p>
-                </div>
-              </>
-            ) : null}
+            <div className="rounded-xl border border-price/25 bg-price/10 px-2.5 py-2">
+              <p className="text-[9px] font-medium uppercase tracking-wide text-ink-faint">
+                {isClosed ? 'Tu ganancia' : 'Tu ganancia est.'}
+              </p>
+              <p
+                className={`mt-0.5 text-sm font-semibold tabular-nums ${
+                  businessProfit >= 0 ? 'text-price' : 'text-danger'
+                }`}
+              >
+                {price > 0 ? formatCup(businessProfit) : 'Por definir'}
+              </p>
+              <p className="text-[9px] text-ink-faint">
+                Precio − costo − comisión
+              </p>
+            </div>
           </div>
+
+          {isClosed && sale.closedAt ? (
+            <p className="mt-2 text-[10px] text-ink-faint">
+              Cerrada: {formatDateTime(sale.closedAt)}
+            </p>
+          ) : null}
 
           {sale.clientName || sale.clientPhone ? (
             <p className="mt-2 text-[11px] text-ink-muted">
