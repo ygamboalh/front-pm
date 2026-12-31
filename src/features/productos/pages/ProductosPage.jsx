@@ -744,82 +744,6 @@ export default function ProductosPage({ mode = 'tienda' }) {
           description={`${formatNumber(meta.total)} productos en este filtro`}
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              {config.stockFilter ? (
-                <>
-                  <div className="w-52 max-w-full">
-                    <Input
-                      icon={TbSearch}
-                      placeholder="Buscar producto"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      aria-label="Buscar productos"
-                    />
-                  </div>
-                  <div className="w-52 max-w-full">
-                    <Select
-                      aria-label="Filtrar por categoría"
-                      placeholder="Todas las categorías"
-                      options={categoryOptions}
-                      value={category}
-                      onChange={(event) => setCategory(event.target.value)}
-                    />
-                  </div>
-                  <div className="w-52 max-w-full">
-                    <Select
-                      aria-label="Filtrar por origen de compra"
-                      options={PURCHASE_ORIGIN_OPTIONS}
-                      value={purchaseOrigin}
-                      onChange={(event) => setPurchaseOrigin(event.target.value)}
-                    />
-                  </div>
-                  <div className="w-44 max-w-full">
-                    <Select
-                      aria-label="Filtrar por ubicación"
-                      options={STOCK_OPTIONS}
-                      value={stock}
-                      onChange={(event) => setStock(event.target.value)}
-                    />
-                  </div>
-                  <div className="flex max-w-full items-center gap-1.5">
-                    <div className="w-48 max-w-full">
-                      <Select
-                        aria-label="Ordenar productos"
-                        options={TIENDA_SORT_FIELDS}
-                        value={sortField}
-                        onChange={(event) => setSortField(event.target.value)}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))
-                      }
-                      aria-label={
-                        sortDir === 'asc'
-                          ? 'Orden ascendente, cambiar a descendente'
-                          : 'Orden descendente, cambiar a ascendente'
-                      }
-                      title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
-                      className="inline-flex h-[42px] shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-raised px-3 text-[11px] font-semibold text-ink-soft transition hover:bg-surface-hover hover:text-ink"
-                    >
-                      {sortDir === 'asc' ? (
-                        <TbArrowUp size={16} aria-hidden="true" />
-                      ) : (
-                        <TbArrowDown size={16} aria-hidden="true" />
-                      )}
-                      {sortDir === 'asc' ? 'Asc' : 'Desc'}
-                    </button>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    onClick={clearFilters}
-                    disabled={!hasFilters}
-                    className="h-[42px] gap-1.5 px-3 text-xs"
-                  >
-                    <TbFilterOff size={18} /> Limpiar
-                  </Button>
-                </>
-              ) : null}
               {config.showStats ? (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-line bg-canvas/40 px-3 py-1.5">
                   <CompactStat
@@ -845,6 +769,84 @@ export default function ProductosPage({ mode = 'tienda' }) {
                 <Spinner size="sm" className="text-brand-500" label="Actualizando" />
               ) : null}
             </div>
+          }
+          below={
+            config.stockFilter ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="w-52 max-w-full">
+                  <Input
+                    icon={TbSearch}
+                    placeholder="Buscar producto"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    aria-label="Buscar productos"
+                  />
+                </div>
+                <div className="w-52 max-w-full">
+                  <Select
+                    aria-label="Filtrar por categoría"
+                    placeholder="Todas las categorías"
+                    options={categoryOptions}
+                    value={category}
+                    onChange={(event) => setCategory(event.target.value)}
+                  />
+                </div>
+                <div className="w-52 max-w-full">
+                  <Select
+                    aria-label="Filtrar por origen de compra"
+                    options={PURCHASE_ORIGIN_OPTIONS}
+                    value={purchaseOrigin}
+                    onChange={(event) => setPurchaseOrigin(event.target.value)}
+                  />
+                </div>
+                <div className="w-44 max-w-full">
+                  <Select
+                    aria-label="Filtrar por ubicación"
+                    options={STOCK_OPTIONS}
+                    value={stock}
+                    onChange={(event) => setStock(event.target.value)}
+                  />
+                </div>
+                <div className="flex max-w-full items-center gap-1.5">
+                  <div className="w-48 max-w-full">
+                    <Select
+                      aria-label="Ordenar productos"
+                      options={TIENDA_SORT_FIELDS}
+                      value={sortField}
+                      onChange={(event) => setSortField(event.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSortDir((current) => (current === 'asc' ? 'desc' : 'asc'))
+                    }
+                    aria-label={
+                      sortDir === 'asc'
+                        ? 'Orden ascendente, cambiar a descendente'
+                        : 'Orden descendente, cambiar a ascendente'
+                    }
+                    title={sortDir === 'asc' ? 'Ascendente' : 'Descendente'}
+                    className="inline-flex h-[42px] shrink-0 items-center gap-1 rounded-lg border border-line bg-surface-raised px-3 text-[11px] font-semibold text-ink-soft transition hover:bg-surface-hover hover:text-ink"
+                  >
+                    {sortDir === 'asc' ? (
+                      <TbArrowUp size={16} aria-hidden="true" />
+                    ) : (
+                      <TbArrowDown size={16} aria-hidden="true" />
+                    )}
+                    {sortDir === 'asc' ? 'Asc' : 'Desc'}
+                  </button>
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={clearFilters}
+                  disabled={!hasFilters}
+                  className="h-[42px] gap-1.5 px-3 text-xs"
+                >
+                  <TbFilterOff size={18} /> Limpiar
+                </Button>
+              </div>
+            ) : null
           }
         />
 
