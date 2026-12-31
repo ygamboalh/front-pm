@@ -92,6 +92,12 @@ function SectionTitle({ icon: Icon, title, hint }) {
 }
 
 function SaleRequestRow({ sale, onCancel }) {
+  const isClosed = sale.status === 'Cerrada';
+  const showEstimate =
+    !isClosed &&
+    sale.productStatus !== 'coming' &&
+    Number(sale.estimatedPrice) > 0;
+
   return (
     <article className="rounded-2xl border border-store-line bg-store-surface p-3 shadow-store-card">
       <div className="flex items-start gap-2.5">
@@ -130,19 +136,21 @@ function SaleRequestRow({ sale, onCancel }) {
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-store-ink-muted">
             <span>
-              {sale.status === 'Cerrada'
+              {isClosed
                 ? `Precio final ${formatCup(sale.finalSalePrice)}`
-                : sale.estimatedPrice > 0
+                : showEstimate
                   ? `Precio ref. ${formatCup(sale.estimatedPrice)}`
-                  : 'Precio por definir'}
+                  : 'Precio por determinar'}
             </span>
             <span className="font-semibold text-store-gain">
-              {sale.status === 'Cerrada'
+              {isClosed
                 ? `Comisión ${formatCup(sale.commissionAmount)}`
-                : `Comisión est. ${formatCup(sale.estimatedCommission)}`}
+                : showEstimate
+                  ? `Comisión est. ${formatCup(sale.estimatedCommission)}`
+                  : 'Comisión por determinar'}
             </span>
           </div>
-          {sale.status === 'Cerrada' ? (
+          {isClosed ? (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <Badge
                 variant={
@@ -153,7 +161,7 @@ function SaleRequestRow({ sale, onCancel }) {
                 {sale.paymentStatus || 'Por pagar'}
               </Badge>
               <span className="text-[9px] text-store-ink-faint">
-                {sale.commissionPercent}% · sin envío
+                Sin envío
               </span>
             </div>
           ) : null}
@@ -489,7 +497,7 @@ export default function StoreGestorTab() {
         <SectionTitle
           icon={TbWallet}
           title="Mis comisiones"
-          hint={`Comisión actual: ${commissionPercent}% de la venta · sin envío`}
+          hint="Comisión sobre la venta · sin envío"
         />
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-2.5">

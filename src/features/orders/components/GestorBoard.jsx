@@ -197,7 +197,7 @@ function ProductCard({
             </div>
             <div className="rounded-xl bg-emerald-50 px-2 py-1.5 ring-1 ring-inset ring-emerald-200">
               <p className="text-[8px] font-semibold uppercase tracking-wide text-emerald-700">
-                Tu comisión ({commissionPercent}%)
+                Tu comisión
               </p>
               <p className="mt-0.5 text-sm font-bold tabular-nums text-store-gain">
                 {formatCup(estimatedCommission)}
@@ -304,8 +304,8 @@ function ProductCard({
       {isActive ? (
         <p className="mx-3 mb-3 rounded-xl bg-store-soft/70 px-2.5 py-1.5 text-[9px] leading-snug text-store-ink-muted">
           Envía la solicitud de venta desde la app. El administrador confirma el
-          precio final y cierra la venta; tu comisión es del{' '}
-          {commissionPercent}% sobre la venta, sin envío.
+          precio final y cierra la venta; tu comisión se calcula sobre la venta,
+          sin envío.
         </p>
       ) : null}
     </article>

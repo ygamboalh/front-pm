@@ -45,6 +45,9 @@ export default function GestorProductPreviewModal({
   const link = productShareLink(product);
   const price = Number(product.sellPrice) || 0;
   const commission = Math.round((price * commissionPercent) / 100);
+  const coming =
+    product.productStatus === 'coming' ||
+    ['Comprado', 'Enviado'].includes(product.status);
   const shareText = `Mira este producto en Primera Mano: ${
     product.description || 'Producto'
   } — ${formatCup(price)}. ${link}`;
@@ -133,15 +136,15 @@ export default function GestorProductPreviewModal({
               Precio de venta
             </p>
             <p className="mt-1 text-lg font-bold tabular-nums text-store-price">
-              {formatCup(price)}
+              {coming ? 'Por determinar' : formatCup(price)}
             </p>
           </div>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
-              Tu comisión ({commissionPercent}%)
+              Tu comisión
             </p>
             <p className="mt-1 text-lg font-bold tabular-nums text-store-gain">
-              {formatCup(commission)}
+              {coming ? 'Por determinar' : formatCup(commission)}
             </p>
           </div>
         </div>

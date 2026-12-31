@@ -868,16 +868,15 @@ export default function StoreProductDetailPage() {
           {isGestor ? (
             <div className="mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                Tu comisión estimada ({commissionPercent}%)
+                Tu comisión estimada
               </p>
               <p className="mt-0.5 text-xl font-bold tabular-nums text-store-gain">
-                {coming && !(Number(pricing.finalPrice) > 0)
-                  ? `${commissionPercent}% del precio final`
-                  : formatCup(estimatedCommission)}
+                {coming ? 'Por determinar' : formatCup(estimatedCommission)}
               </p>
               <p className="text-[10px] leading-snug text-emerald-700/80">
-                Sobre el precio de venta, sin envío. El administrador confirma
-                el precio final al cerrar la venta.
+                {coming
+                  ? 'El precio y la comisión se confirmarán cuando el producto esté disponible.'
+                  : 'Sobre el precio de venta, sin envío. El administrador confirma el precio final al cerrar la venta.'}
               </p>
             </div>
           ) : null}

@@ -243,7 +243,7 @@ export default function GestorPreviewPage() {
                 </div>
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
                   <p className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
-                    Tu comisión (5%)
+                    Tu comisión
                   </p>
                   <p className="mt-1 text-lg font-bold tabular-nums text-store-gain">
                     {formatCup(900)}
@@ -275,7 +275,7 @@ export default function GestorPreviewPage() {
                 Mis comisiones
               </h2>
               <p className="text-[10px] text-store-ink-muted">
-                Comisión actual: 5% de la venta · sin envío
+                Comisión sobre la venta · sin envío
               </p>
             </div>
           </div>
@@ -438,7 +438,7 @@ export default function GestorPreviewPage() {
                       {sale.paymentStatus}
                     </Badge>
                     <span className="text-[9px] text-store-ink-faint">
-                      {sale.percent}% · sin envío
+                      Sin envío
                     </span>
                   </div>
                 ) : null}

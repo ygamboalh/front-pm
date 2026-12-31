@@ -249,7 +249,9 @@ export default function GestorSaleRequestModal({
               <TbCash size={13} aria-hidden="true" /> Precio de venta
             </p>
             <p className="mt-1 text-lg font-bold tabular-nums text-store-price">
-              {estimatedPrice > 0 ? formatCup(estimatedPrice) : 'Por definir'}
+              {!normalized.coming && estimatedPrice > 0
+                ? formatCup(estimatedPrice)
+                : 'Por determinar'}
             </p>
             <p className="mt-0.5 text-[9px] leading-tight text-store-ink-muted">
               El administrador confirmará el precio final al cerrar la venta.
@@ -257,16 +259,17 @@ export default function GestorSaleRequestModal({
           </div>
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
             <p className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide text-emerald-700">
-              <TbPercentage size={13} aria-hidden="true" /> Tu comisión (
-              {commissionPercent}%)
+              <TbPercentage size={13} aria-hidden="true" /> Tu comisión
             </p>
             <p className="mt-1 text-lg font-bold tabular-nums text-store-gain">
-              {estimatedPrice > 0
+              {!normalized.coming && estimatedPrice > 0
                 ? formatCup(estimatedCommission)
-                : `${commissionPercent}% final`}
+                : 'Por determinar'}
             </p>
             <p className="mt-0.5 text-[9px] leading-tight text-emerald-700/80">
-              Calculada sobre la venta, sin incluir envío.
+              {normalized.coming
+                ? 'El precio y la comisión se confirmarán cuando el producto esté disponible.'
+                : 'Calculada sobre la venta, sin incluir envío.'}
             </p>
           </div>
         </div>
