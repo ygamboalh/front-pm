@@ -35,6 +35,7 @@ import {
   useAcceptGestorSale,
   useAdminGestorSales,
 } from '@/features/gestor-sales/hooks';
+import GestorSaleAcceptModal from '@/features/gestor-sales/components/GestorSaleAcceptModal';
 import {
   useAssignOrderMessenger,
   useDeleteOrder,
@@ -430,6 +431,7 @@ function AdminHome({ onOpen }) {
   const assignOrder = useAssignOrderMessenger();
   const deleteOrder = useDeleteOrder();
   const [confirmDeliverOrder, setConfirmDeliverOrder] = useState(null);
+  const [acceptGestorSaleTarget, setAcceptGestorSaleTarget] = useState(null);
   const [assignmentOrder, setAssignmentOrder] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [manualOrderOpen, setManualOrderOpen] = useState(false);
@@ -491,17 +493,36 @@ function AdminHome({ onOpen }) {
     if (updated) setConfirmDeliverOrder(null);
   };
 
-  const handleAcceptGestorSale = async (sale) => {
+  const acceptGestorSaleRequest = async (sale, payload = {}) => {
     try {
-      await acceptGestorSale.mutateAsync(sale.documentId || sale.id);
+      await acceptGestorSale.mutateAsync({
+        documentId: sale.documentId || sale.id,
+        ...payload,
+      });
       toast.success(
-        'Solicitud aceptada. El gestor fue notificado y el producto queda reservado.',
+        payload.messengerDocumentId
+          ? 'Solicitud aceptada. Pedido de entrega asignado al mensajero.'
+          : 'Solicitud aceptada. El gestor fue notificado y el producto queda reservado.',
       );
+      setAcceptGestorSaleTarget(null);
     } catch (error) {
       toast.error(
         getApiErrorMessage(error, 'No se pudo aceptar la solicitud'),
       );
     }
+  };
+
+  const handleAcceptGestorSale = async (sale) => {
+    if (sale.requiresDelivery) {
+      setAcceptGestorSaleTarget(sale);
+      return;
+    }
+    await acceptGestorSaleRequest(sale);
+  };
+
+  const handleConfirmAcceptWithDelivery = async (payload) => {
+    if (!acceptGestorSaleTarget) return;
+    await acceptGestorSaleRequest(acceptGestorSaleTarget, payload);
   };
 
   const confirmDelete = async () => {
@@ -840,7 +861,7 @@ function AdminHome({ onOpen }) {
                 const businessProfit = price - cost - commission;
                 const accepting =
                   acceptGestorSale.isPending &&
-                  acceptGestorSale.variables === sale.documentId;
+                  acceptGestorSale.variables?.documentId === sale.documentId;
                 return (
                   <article
                     key={sale.documentId || sale.id}
@@ -890,6 +911,17 @@ function AdminHome({ onOpen }) {
                         aria-hidden="true"
                       />
                     </a>
+                    {sale.requiresDelivery ? (
+                      <p className="mt-2 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-1.5 text-[9px] leading-snug text-orange-900">
+                        <strong>Cliente necesita mensajería</strong>
+                        {sale.deliveryAddress
+                          ? ` · ${sale.deliveryAddress}`
+                          : ''}
+                        {Number(sale.deliveryTax) > 0
+                          ? ` · Envío ${formatCup(sale.deliveryTax)}`
+                          : ''}
+                      </p>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => handleAcceptGestorSale(sale)}
@@ -899,7 +931,9 @@ function AdminHome({ onOpen }) {
                       <TbCheck size={15} aria-hidden="true" />
                       {accepting
                         ? 'Aceptando...'
-                        : 'Aceptar solicitud y reservar producto'}
+                        : sale.requiresDelivery
+                          ? 'Aceptar y asignar mensajero'
+                          : 'Aceptar solicitud y reservar producto'}
                     </button>
                   </article>
                 );
@@ -923,6 +957,14 @@ function AdminHome({ onOpen }) {
                         ? ' · producto reservado'
                         : ' · producto confirmado'}
                     </span>
+                    {sale.requiresDelivery ? (
+                      <span className="mt-0.5 block truncate text-[9px] font-semibold text-orange-700">
+                        Envío · {sale.deliveryStatus || 'En camino'}
+                        {sale.deliveryMessengerName
+                          ? ` · ${sale.deliveryMessengerName}`
+                          : ''}
+                      </span>
+                    ) : null}
                   </span>
                   <TbExternalLink
                     size={15}
@@ -995,6 +1037,17 @@ function AdminHome({ onOpen }) {
         description={`Vas a eliminar el pedido ${deleteTarget?.code || ''} de forma permanente. Si tenía productos reservados, volverán a quedar disponibles.`}
         confirmLabel="Sí, eliminar"
         loading={deleteOrder.isPending}
+      />
+
+      <GestorSaleAcceptModal
+        open={Boolean(acceptGestorSaleTarget)}
+        sale={acceptGestorSaleTarget}
+        messengers={messengers}
+        loading={acceptGestorSale.isPending}
+        onClose={() => {
+          if (!acceptGestorSale.isPending) setAcceptGestorSaleTarget(null);
+        }}
+        onConfirm={handleConfirmAcceptWithDelivery}
       />
 
       <OrderAssignmentModal

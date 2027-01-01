@@ -55,6 +55,7 @@ function useInvalidateGestorSales() {
     queryClient.invalidateQueries({ queryKey: queryKeys.gestorSales.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.products.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.storefront.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.orders.gestores });
     queryClient.invalidateQueries({ queryKey: queryKeys.cash.all });
     queryClient.invalidateQueries({ queryKey: queryKeys.reports.all });

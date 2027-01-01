@@ -25,7 +25,9 @@ import { getApiErrorMessage } from '@/shared/api/strapiClient';
 import { formatCup, formatDateTime, formatNumber } from '@/shared/lib/formatters';
 import { useGestorClients } from '@/features/clientes/hooks';
 import ClientAssociationFields from '@/features/orders/components/ClientAssociationFields';
+import { useMessengers } from '@/features/orders/hooks';
 import { resolveStoreImage } from '@/features/tienda-online/api';
+import GestorSaleAcceptModal from '../components/GestorSaleAcceptModal';
 import {
   useAcceptGestorSale,
   useAdminGestorSales,
@@ -520,14 +522,27 @@ function SaleRequestCard({
           ) : null}
 
           {sale.requiresDelivery ? (
-            <p className="mt-2 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-2 text-[10px] leading-snug text-orange-900">
-              <strong>Entrega con mensajero</strong>
-              {sale.deliveryStatus ? ` · ${sale.deliveryStatus}` : ''}
-              {sale.deliveryAddress ? ` · ${sale.deliveryAddress}` : ''}
-              {Number(sale.deliveryTax) > 0
-                ? ` · Envío ${formatCup(sale.deliveryTax)}`
-                : ''}
-            </p>
+            <div className="mt-2 rounded-xl border border-orange-200 bg-orange-50 px-2.5 py-2 text-[10px] leading-snug text-orange-900">
+              <p>
+                <strong>Entrega con mensajero</strong>
+                {sale.deliveryStatus ? ` · ${sale.deliveryStatus}` : ''}
+                {sale.deliveryAddress ? ` · ${sale.deliveryAddress}` : ''}
+                {Number(sale.deliveryTax) > 0
+                  ? ` · Envío ${formatCup(sale.deliveryTax)}`
+                  : ''}
+              </p>
+              {sale.deliveryMessengerName ? (
+                <p className="mt-1 font-medium text-orange-800">
+                  Mensajero: {sale.deliveryMessengerName}
+                  {sale.deliveryMessengerPhone
+                    ? ` · ${sale.deliveryMessengerPhone}`
+                    : ''}
+                  {Number(sale.deliveryMessengerFee) > 0
+                    ? ` · Tarifa ${formatCup(sale.deliveryMessengerFee)}`
+                    : ''}
+                </p>
+              ) : null}
+            </div>
           ) : null}
           {sale.clientName || sale.clientPhone ? (
             <p className="mt-2 text-[11px] text-ink-muted">
@@ -597,10 +612,13 @@ function SaleRequestCard({
 
 export default function GestorSaleRequestsPage() {
   const [statusFilter, setStatusFilter] = useState('Pendiente');
+  const [acceptTarget, setAcceptTarget] = useState(null);
   const [closeTarget, setCloseTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const salesQuery = useAdminGestorSales({ status: statusFilter });
+  const messengersQuery = useMessengers();
+  const messengers = messengersQuery.data ?? [];
   const acceptSale = useAcceptGestorSale();
   const closeSale = useCloseGestorSale();
   const rejectSale = useRejectGestorSale();
@@ -608,17 +626,36 @@ export default function GestorSaleRequestsPage() {
   const sales = salesQuery.data?.sales ?? [];
   const defaultPercent = Number(salesQuery.data?.commissionPercent) || 5;
 
-  const handleAccept = async (sale) => {
+  const acceptSaleRequest = async (sale, payload = {}) => {
     try {
-      await acceptSale.mutateAsync(sale.documentId || sale.id);
+      await acceptSale.mutateAsync({
+        documentId: sale.documentId || sale.id,
+        ...payload,
+      });
       toast.success(
-        'Solicitud aceptada. El gestor fue notificado y el producto quedó reservado.',
+        payload.messengerDocumentId
+          ? 'Solicitud aceptada. Pedido de entrega creado y asignado al mensajero.'
+          : 'Solicitud aceptada. El gestor fue notificado y el producto quedó reservado.',
       );
+      setAcceptTarget(null);
     } catch (error) {
       toast.error(
         getApiErrorMessage(error, 'No se pudo aceptar la solicitud'),
       );
     }
+  };
+
+  const handleAccept = async (sale) => {
+    if (sale.requiresDelivery) {
+      setAcceptTarget(sale);
+      return;
+    }
+    await acceptSaleRequest(sale);
+  };
+
+  const handleConfirmAcceptWithDelivery = async (payload) => {
+    if (!acceptTarget) return;
+    await acceptSaleRequest(acceptTarget, payload);
   };
 
   const handleClose = async (payload) => {
@@ -736,7 +773,7 @@ export default function GestorSaleRequestsPage() {
               sale={sale}
               updating={
                 (acceptSale.isPending &&
-                  acceptSale.variables === sale.documentId) ||
+                  acceptSale.variables?.documentId === sale.documentId) ||
                 (closeSale.isPending &&
                   closeSale.variables?.documentId === sale.documentId) ||
                 (rejectSale.isPending &&
@@ -752,6 +789,17 @@ export default function GestorSaleRequestsPage() {
           ))}
         </div>
       )}
+
+      <GestorSaleAcceptModal
+        open={Boolean(acceptTarget)}
+        sale={acceptTarget}
+        messengers={messengers}
+        loading={acceptSale.isPending}
+        onClose={() => {
+          if (!acceptSale.isPending) setAcceptTarget(null);
+        }}
+        onConfirm={handleConfirmAcceptWithDelivery}
+      />
 
       <CloseSaleModal
         sale={closeTarget}

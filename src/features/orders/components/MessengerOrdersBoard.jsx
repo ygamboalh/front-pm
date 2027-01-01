@@ -201,6 +201,11 @@ function OrderCard({ order, onDeliver, deliveringId = null, preview = false }) {
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <StatusBadge status={order.status} />
+              {order.orderType === 'gestor_delivery' ? (
+                <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wide text-violet-700">
+                  Entrega gestor
+                </span>
+              ) : null}
               {order.assignedAt && !isDelivered ? (
                 <span className="text-[9px] text-store-ink-faint">
                   Asignado {formatDateTime(order.assignedAt)}
