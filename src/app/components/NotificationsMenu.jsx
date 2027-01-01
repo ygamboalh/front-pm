@@ -96,7 +96,7 @@ export default function NotificationsMenu() {
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
         aria-label="Notificaciones"
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink-muted transition hover:bg-surface-hover hover:text-ink"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-orange-500/40 bg-orange-500/10 text-orange-500 transition hover:border-orange-400 hover:bg-orange-500/15 hover:text-orange-400"
       >
         <TbBell size={18} aria-hidden="true" />
         {unreadCount > 0 ? (

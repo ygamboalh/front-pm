@@ -29,6 +29,27 @@ export function storeShareUrl(publicCode) {
   return `${STORE_PUBLIC_URL}${storeSharePath(publicCode)}`;
 }
 
+export function buildStoreProductShareMessage(product, link) {
+  const category = String(product?.category || '').trim() || 'Productos';
+  const coming =
+    product?.status === 'coming' ||
+    product?.productStatus === 'coming' ||
+    ['Comprado', 'Enviado'].includes(product?.status);
+  const availability = coming ? 'Próximamente' : 'Disponible ahora';
+  const url =
+    link ||
+    (product?.publicCode ? storeShareUrl(product.publicCode) : '') ||
+    '';
+
+  return [
+    'Primera Mano Niquero',
+    `${category} - ${availability}`,
+    url,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 function normalizeResourceKey(value) {
   return String(value ?? '')
     .normalize('NFD')

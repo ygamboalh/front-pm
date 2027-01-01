@@ -45,6 +45,7 @@ import { useGestorSaleSettings } from '@/features/gestor-sales/hooks';
 import { downloadStoreImage } from '@/shared/lib/downloadImage';
 import {
   buildProductWhatsAppMessage,
+  buildStoreProductShareMessage,
   groupStorefrontProducts,
   normalizeWhatsAppNumber,
   resolveStoreImage,
@@ -323,6 +324,10 @@ export default function StoreProductDetailPage() {
   const shareUrl = product?.publicCode
     ? storeShareUrl(product.publicCode)
     : null;
+  const shareMessage =
+    shareUrl && product
+      ? buildStoreProductShareMessage(product, shareUrl)
+      : '';
 
   const copyShareUrl = async () => {
     if (!shareUrl) return;
@@ -339,9 +344,8 @@ export default function StoreProductDetailPage() {
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: product.description,
-          text: `Mira este producto en ${APP_NAME}`,
-          url: shareUrl,
+          title: 'Primera Mano Niquero',
+          text: shareMessage,
         });
         return;
       } catch (error) {
@@ -360,12 +364,8 @@ export default function StoreProductDetailPage() {
     await shareNative();
   };
 
-  const shareWhatsappHref = shareUrl
-    ? `https://wa.me/?text=${encodeURIComponent(
-        `Mira este producto en ${APP_NAME}: ${
-          product?.description || 'Producto'
-        } — ${shareUrl}`,
-      )}`
+  const shareWhatsappHref = shareMessage
+    ? `https://wa.me/?text=${encodeURIComponent(shareMessage)}`
     : '';
   const coming = product?.status === 'coming';
   const stockCount = coming

@@ -25,6 +25,7 @@ import {
 } from '@/shared/lib/formatters';
 import { cn } from '@/shared/lib/cn';
 import {
+  buildStoreProductShareMessage,
   resolveStoreImage,
   storeProductPath,
   storeShareUrl,
@@ -113,9 +114,7 @@ function ProductCard({
 }) {
   const reservation = activeReservation(product);
   const link = productLink(product);
-  const shareMessage = `Mira este producto en Primera Mano: ${
-    product.description
-  } — ${formatCup(product.sellPrice)}. ${link}`;
+  const shareMessage = buildStoreProductShareMessage(product, link);
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
   const isActive = product.status !== 'Vendido' && !product.sold;
   const estimatedCommission = Math.round(

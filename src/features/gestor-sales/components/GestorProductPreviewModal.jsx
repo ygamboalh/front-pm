@@ -12,6 +12,7 @@ import Button from '@/shared/components/ui/Button';
 import { formatCup } from '@/shared/lib/formatters';
 import { downloadStoreImage } from '@/shared/lib/downloadImage';
 import {
+  buildStoreProductShareMessage,
   resolveStoreImage,
   storeProductPath,
   storeShareUrl,
@@ -48,9 +49,7 @@ export default function GestorProductPreviewModal({
   const coming =
     product.productStatus === 'coming' ||
     ['Comprado', 'Enviado'].includes(product.status);
-  const shareText = `Mira este producto en Primera Mano: ${
-    product.description || 'Producto'
-  } — ${formatCup(price)}. ${link}`;
+  const shareText = buildStoreProductShareMessage(product, link);
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
 
   const handleCopy = async () => {
@@ -80,11 +79,8 @@ export default function GestorProductPreviewModal({
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: product.description || 'Producto',
-          text: `Mira este producto en Primera Mano: ${
-            product.description || 'Producto'
-          }`,
-          url: link,
+          title: 'Primera Mano Niquero',
+          text: shareText,
         });
         return;
       } catch (error) {
