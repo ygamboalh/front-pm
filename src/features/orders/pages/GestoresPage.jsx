@@ -10,6 +10,7 @@ import {
   TbPlus,
   TbShoppingBag,
   TbUsers,
+  TbWallet,
 } from 'react-icons/tb';
 import toast from 'react-hot-toast';
 import PageHeader from '@/shared/components/ui/PageHeader';
@@ -113,7 +114,7 @@ function GestorCard({ gestor, onEdit, onManage }) {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <GestorStat
           icon={TbShoppingBag}
           label="Productos activos"
@@ -136,6 +137,22 @@ function GestorCard({ gestor, onEdit, onManage }) {
           value={formatCup(gestor.totalProfit)}
           hint="Margen del gestor"
           tone="text-gain"
+        />
+        <GestorStat
+          icon={TbWallet}
+          label="Ya recibido"
+          value={formatCup(gestor.totalReceived)}
+          hint="Pagos cerrados"
+          tone="text-brand-300"
+        />
+        <GestorStat
+          icon={TbClock}
+          label="Por recibir"
+          value={formatCup(gestor.pendingProfit)}
+          hint="Pendiente de pago"
+          tone={
+            Number(gestor.pendingProfit) > 0 ? 'text-price' : 'text-ink-faint'
+          }
         />
         <GestorStat
           icon={TbCash}
