@@ -17,6 +17,13 @@ export async function createGestorSale(payload) {
   return data?.data ?? null;
 }
 
+export async function createManualGestorSale(payload) {
+  const { data } = await strapiClient.post('/api/gestor-sales/manual', {
+    data: payload,
+  });
+  return data?.data ?? null;
+}
+
 export async function fetchMyGestorSales() {
   const { data } = await strapiClient.get('/api/gestor-sales/mine');
   return {

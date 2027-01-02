@@ -9,6 +9,7 @@ import {
   closeGestorSale,
   createGestorPaymentRequest,
   createGestorSale,
+  createManualGestorSale,
   createMonthlyGestorPayment,
   deleteGestorSale,
   fetchAdminGestorPayments,
@@ -69,6 +70,14 @@ export function useCreateGestorSale() {
   const invalidate = useInvalidateGestorSales();
   return useMutation({
     mutationFn: createGestorSale,
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateManualGestorSale() {
+  const invalidate = useInvalidateGestorSales();
+  return useMutation({
+    mutationFn: createManualGestorSale,
     onSuccess: invalidate,
   });
 }

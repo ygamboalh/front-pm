@@ -5,6 +5,7 @@ import {
   TbClock,
   TbPackage,
   TbPercentage,
+  TbPlus,
   TbRefresh,
   TbTrash,
   TbUser,
@@ -28,6 +29,7 @@ import ClientAssociationFields from '@/features/orders/components/ClientAssociat
 import { useMessengers } from '@/features/orders/hooks';
 import { resolveStoreImage } from '@/features/tienda-online/api';
 import GestorSaleAcceptModal from '../components/GestorSaleAcceptModal';
+import GestorSaleManualCreateModal from '../components/GestorSaleManualCreateModal';
 import {
   useAcceptGestorSale,
   useAdminGestorSales,
@@ -612,6 +614,7 @@ function SaleRequestCard({
 
 export default function GestorSaleRequestsPage() {
   const [statusFilter, setStatusFilter] = useState('Pendiente');
+  const [manualOpen, setManualOpen] = useState(false);
   const [acceptTarget, setAcceptTarget] = useState(null);
   const [closeTarget, setCloseTarget] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
@@ -716,7 +719,7 @@ export default function GestorSaleRequestsPage() {
         title="Solicitudes de venta"
         description="Solicitudes creadas por los gestores desde la app. Aquí defines el precio final y cierras la venta."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="brand">
               {formatNumber(sales.length)} en esta vista
             </Badge>
@@ -727,6 +730,9 @@ export default function GestorSaleRequestsPage() {
               loading={salesQuery.isFetching}
             >
               <TbRefresh size={16} aria-hidden="true" /> Actualizar
+            </Button>
+            <Button size="sm" onClick={() => setManualOpen(true)}>
+              <TbPlus size={16} aria-hidden="true" /> Nueva solicitud
             </Button>
           </div>
         }
@@ -789,6 +795,12 @@ export default function GestorSaleRequestsPage() {
           ))}
         </div>
       )}
+
+      <GestorSaleManualCreateModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onCreated={() => setStatusFilter('Pendiente')}
+      />
 
       <GestorSaleAcceptModal
         open={Boolean(acceptTarget)}
