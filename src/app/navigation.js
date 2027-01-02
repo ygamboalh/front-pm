@@ -13,7 +13,6 @@ import {
   TbShoppingBag,
   TbShoppingCart,
   TbTag,
-  TbTruckDelivery,
   TbUsers,
   TbWallet,
   TbWorld,
@@ -44,11 +43,6 @@ const BASE_NAV_GROUPS = [
       { to: '/encargos', label: 'Encargos', icon: TbPackage },
       { to: '/pedidos', label: 'Pedidos', icon: TbShoppingBag },
       { to: '/mensajeros', label: 'Mensajeros', icon: TbUsers },
-      {
-        to: '/vista-mensajero',
-        label: 'Vista mensajero',
-        icon: TbTruckDelivery,
-      },
       { to: '/gestores', label: 'Gestores de venta', icon: TbTag },
       {
         to: '/solicitudes-venta',
@@ -59,11 +53,6 @@ const BASE_NAV_GROUPS = [
         to: '/pagos-gestores',
         label: 'Pagos a gestores',
         icon: TbWallet,
-      },
-      {
-        to: '/vista-gestor',
-        label: 'Vista gestor',
-        icon: TbTag,
       },
       { to: '/compras', label: 'Compras', icon: TbShoppingCart },
       { to: '/mis-compras', label: 'Mis compras', icon: TbBasket },
